@@ -3,9 +3,11 @@ const { promisify } = require("node:util");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const database = require("../config/database");
+const passwordResetEmailSender = require("../services/passwordResetEmailSender");
 
 const pbkdf2 = promisify(crypto.pbkdf2);
 const REFRESH_TOKEN_PROVIDER = "ERPAurstech.Refresh";
+const PASSWORD_RESET_TOKEN_PROVIDER = "ERPAurstech.PasswordReset";
 const LOCKOUT_MAX_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
 const AUTHENTICATION_PROBLEM_TYPE = "https://www.rfc-editor.org/rfc/rfc9110#section-15.5.2";
@@ -52,6 +54,18 @@ async function verifyAspNetPasswordHash(password, encodedHash) {
   const storedSubkey = bytes.subarray(subkeyOffset);
   const derived = await pbkdf2(password, salt, iterations, storedSubkey.length, digest);
   return crypto.timingSafeEqual(derived, storedSubkey);
+}
+
+async function hashAspNetPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const iterations = 100000;
+  const subkey = await pbkdf2(password, salt, iterations, 32, "sha512");
+  const header = Buffer.alloc(13);
+  header[0] = 1;
+  header.writeUInt32BE(2, 1);
+  header.writeUInt32BE(iterations, 5);
+  header.writeUInt32BE(salt.length, 9);
+  return Buffer.concat([header, salt, subkey]).toString("base64");
 }
 
 async function verifyPassword(password, passwordHash) {
@@ -496,6 +510,75 @@ function fixedTimeHexEqual(left, right) {
   return crypto.timingSafeEqual(Buffer.from(left, "hex"), Buffer.from(right, "hex"));
 }
 
+function validatePasswordResetRequest(req, res, complete = false) {
+  const body = req.body || {};
+  const emailValue = body.email === undefined ? body.Email : body.email;
+  const email = typeof emailValue === "string" ? emailValue : "";
+  const errors = {};
+  if (!email) errors.Email = ["'Email' must not be empty."];
+  else {
+    if (!/^[^@\s]+@[^@\s]+$/.test(email)) errors.Email = ["'Email' is not a valid email address."];
+    if (email.length > 256) {
+      errors.Email = [
+        ...(errors.Email || []),
+        `The length of 'Email' must be 256 characters or fewer. You entered ${email.length} characters.`,
+      ];
+    }
+  }
+
+  if (!complete) {
+    if (Object.keys(errors).length) {
+      res.status(400).json(problemDetails(req, 400, "One or more validation errors occurred.", {
+        type: "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        errors,
+      }));
+      return null;
+    }
+    return { email };
+  }
+
+  const tokenValue = body.token === undefined ? body.Token : body.token;
+  const passwordValue = body.newPassword === undefined ? body.NewPassword : body.newPassword;
+  const token = typeof tokenValue === "string" ? tokenValue : "";
+  const newPassword = typeof passwordValue === "string" ? passwordValue : "";
+  if (!token) errors.Token = ["'Token' must not be empty."];
+  else if (token.length > 4096) {
+    errors.Token = [`The length of 'Token' must be 4096 characters or fewer. You entered ${token.length} characters.`];
+  }
+  if (!newPassword) errors.NewPassword = ["'New Password' must not be empty."];
+  else if (newPassword.length < 12 || newPassword.length > 128) {
+    errors.NewPassword = ["The new password must be between 12 and 128 characters."];
+  }
+
+  if (Object.keys(errors).length) {
+    res.status(400).json(problemDetails(req, 400, "One or more validation errors occurred.", {
+      type: "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+      errors,
+    }));
+    return null;
+  }
+  return { email, token, newPassword };
+}
+
+function passwordPolicyErrors(password) {
+  const errors = [];
+  if (!/[A-Z]/.test(password)) errors.push("Passwords must have at least one uppercase ('A'-'Z').");
+  if (!/[a-z]/.test(password)) errors.push("Passwords must have at least one lowercase ('a'-'z').");
+  if (!/[0-9]/.test(password)) errors.push("Passwords must have at least one digit ('0'-'9').");
+  if (!/[^\p{L}\p{Nd}]/u.test(password)) errors.push("Passwords must have at least one non alphanumeric character.");
+  return errors;
+}
+
+function parsePasswordResetToken(token) {
+  if (typeof token !== "string" || token.length > 256) return null;
+  const separator = token.indexOf(".");
+  if (separator <= 0 || separator === token.length - 1) return null;
+  const tokenId = token.slice(0, separator);
+  const secret = token.slice(separator + 1);
+  if (!/^[0-9a-f]{32}$/i.test(tokenId) || !/^[A-Za-z0-9_-]{43}$/.test(secret)) return null;
+  return { tokenId, secret };
+}
+
 async function refresh(req, res, next) {
   const token = parseCookie(req.headers.cookie, "erp.refresh");
   const parsedToken = parseRefreshToken(token);
@@ -604,20 +687,185 @@ async function refresh(req, res, next) {
   }
 }
 
-function requestPasswordReset(req, res) {
-  res.status(503).json(problemDetails(
-    req,
-    503,
-    "Password reset email delivery is not available in the Node API.",
-  ));
+async function requestPasswordReset(req, res, next) {
+  const request = validatePasswordResetRequest(req, res);
+  if (!request) return;
+  if (!passwordResetEmailSender.isConfigured()) {
+    res.status(503).json(problemDetails(req, 503, "Password reset email delivery is not configured."));
+    return;
+  }
+
+  const genericResponse = {
+    message: "If an active account matches this email, a password reset link will be sent.",
+  };
+  try {
+    const lookup = await execute(
+      database,
+      `SELECT \`Id\`, \`Email\`, \`SecurityStamp\`
+       FROM \`AspNetUsers\`
+       WHERE \`NormalizedEmail\` = ? AND \`IsActive\` = 1
+       LIMIT 2`,
+      [request.email.trim().toUpperCase()],
+    );
+    const users = getRows(lookup);
+    if (users.length !== 1) {
+      res.json(genericResponse);
+      return;
+    }
+
+    const user = users[0];
+    const tokenId = crypto.randomUUID().replace(/-/g, "");
+    const secret = crypto.randomBytes(32).toString("base64url");
+    const token = `${tokenId}.${secret}`;
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const storedValue = [
+      hashToken(secret),
+      Math.floor(expiresAt.getTime() / 1000),
+      user.SecurityStamp || "",
+    ].join("|");
+
+    await withTransaction(async (transaction) => {
+      await execute(
+        transaction,
+        `DELETE FROM \`AspNetUserTokens\`
+         WHERE \`UserId\` = ? AND \`LoginProvider\` = ?`,
+        [user.Id, PASSWORD_RESET_TOKEN_PROVIDER],
+      );
+      await execute(
+        transaction,
+        `INSERT INTO \`AspNetUserTokens\` (\`UserId\`, \`LoginProvider\`, \`Name\`, \`Value\`)
+         VALUES (?, ?, ?, ?)`,
+        [user.Id, PASSWORD_RESET_TOKEN_PROVIDER, tokenId, storedValue],
+      );
+    });
+
+    try {
+      await passwordResetEmailSender.sendPasswordResetEmail(user.Email, token);
+    } catch {
+      await withTransaction(async (transaction) => {
+        await execute(
+          transaction,
+          `DELETE FROM \`AspNetUserTokens\`
+           WHERE \`UserId\` = ? AND \`LoginProvider\` = ? AND \`Name\` = ?`,
+          [user.Id, PASSWORD_RESET_TOKEN_PROVIDER, tokenId],
+        );
+      });
+      console.error("Password reset email delivery failed.");
+      res.status(503).json(problemDetails(req, 503, "Password reset email delivery is unavailable."));
+      return;
+    }
+
+    res.json(genericResponse);
+  } catch (error) {
+    next(error);
+  }
 }
 
-function completePasswordReset(req, res) {
-  res.status(503).json(problemDetails(
-    req,
-    503,
-    "Password reset token compatibility is not available in the Node API.",
-  ));
+async function completePasswordReset(req, res, next) {
+  const request = validatePasswordResetRequest(req, res, true);
+  if (!request) return;
+  const parsedToken = parsePasswordResetToken(request.token);
+  if (!parsedToken) {
+    res.status(400).json(problemDetails(req, 400, "Password reset could not be completed.", {
+      detail: "The reset request is invalid or has expired.",
+    }));
+    return;
+  }
+
+  const policyErrors = passwordPolicyErrors(request.newPassword);
+  if (policyErrors.length) {
+    res.status(400).json(problemDetails(req, 400, "Password reset could not be completed.", {
+      detail: policyErrors.join(" "),
+    }));
+    return;
+  }
+
+  try {
+    const normalizedEmail = request.email.trim().toUpperCase();
+    const result = await withTransaction(async (transaction) => {
+      const lookup = await execute(
+        transaction,
+        `SELECT t.\`UserId\`, t.\`Value\`, u.\`Id\`, u.\`SecurityStamp\`,
+           u.\`IsActive\`, u.\`EmailConfirmed\`
+         FROM \`AspNetUserTokens\` AS t
+         INNER JOIN \`AspNetUsers\` AS u ON u.\`Id\` = t.\`UserId\`
+         WHERE t.\`LoginProvider\` = ? AND t.\`Name\` = ?
+           AND u.\`NormalizedEmail\` = ?
+         LIMIT 1
+         FOR UPDATE`,
+        [PASSWORD_RESET_TOKEN_PROVIDER, parsedToken.tokenId, normalizedEmail],
+      );
+      const row = getRows(lookup)[0];
+      const stored = parseStoredRefreshToken(row?.Value);
+      if (
+        !row ||
+        !stored ||
+        stored.expiresAt <= new Date() ||
+        !fixedTimeHexEqual(stored.hash, hashToken(parsedToken.secret)) ||
+        stored.securityStamp !== (row.SecurityStamp || "")
+      ) {
+        return false;
+      }
+
+      if (!row.IsActive) {
+        const employeeRole = await execute(
+          transaction,
+          `SELECT 1
+           FROM \`AspNetUserRoles\` AS ur
+           INNER JOIN \`AspNetRoles\` AS r ON r.\`Id\` = ur.\`RoleId\`
+           WHERE ur.\`UserId\` = ? AND r.\`Name\` = 'Employee'
+           LIMIT 1`,
+          [row.UserId],
+        );
+        const employee = getRows(employeeRole).length
+          ? await execute(
+            transaction,
+            `SELECT 1 FROM \`Employees\`
+             WHERE \`UserId\` = ?
+               AND \`RegistrationStatus\` <> 'Rejected'
+               AND \`EmploymentStatus\` NOT IN ('Inactive', 'Terminated')
+             LIMIT 1`,
+            [row.UserId],
+          )
+          : [];
+        if (!getRows(employee).length) return false;
+      }
+
+      const passwordHash = await hashAspNetPassword(request.newPassword);
+      await execute(
+        transaction,
+        `UPDATE \`AspNetUsers\`
+         SET \`PasswordHash\` = ?, \`SecurityStamp\` = LOWER(UUID()),
+             \`ConcurrencyStamp\` = LOWER(UUID()), \`EmailConfirmed\` = 1
+         WHERE \`Id\` = ?`,
+        [passwordHash, row.UserId],
+      );
+      await execute(
+        transaction,
+        `DELETE FROM \`AspNetUserTokens\`
+         WHERE \`UserId\` = ? AND \`LoginProvider\` IN (?, ?)`,
+        [row.UserId, REFRESH_TOKEN_PROVIDER, PASSWORD_RESET_TOKEN_PROVIDER],
+      );
+      await execute(
+        transaction,
+        `INSERT INTO \`AuditLogs\`
+         (\`Id\`, \`ActorUserId\`, \`Action\`, \`EntityName\`, \`EntityId\`, \`OccurredAt\`, \`CorrelationId\`, \`Changes\`)
+         VALUES (UUID(), ?, 'PasswordResetCompleted', 'Authentication', ?, UTC_TIMESTAMP(6), NULL, NULL)`,
+        [row.UserId, row.UserId],
+      );
+      return true;
+    });
+
+    if (!result) {
+      res.status(400).json(problemDetails(req, 400, "Password reset could not be completed.", {
+        detail: "The reset request is invalid or has expired.",
+      }));
+      return;
+    }
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
 }
 
 async function logout(req, res, next) {
@@ -665,10 +913,15 @@ async function logout(req, res, next) {
 
 module.exports = {
   completePasswordReset,
+  execute,
+  getRows,
+  hashAspNetPassword,
   login,
   logout,
   parseRefreshToken,
+  passwordPolicyErrors,
   refresh,
   requestPasswordReset,
   verifyAspNetPasswordHash,
+  withTransaction,
 };

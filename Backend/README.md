@@ -6,8 +6,10 @@ access uses MySQL (`mysql2`) and the `ERPDelivery` database. The MySQL schema wa
 the legacy database; no legacy database connection is required at runtime.
 
 Authentication verifies ASP.NET Core Identity password hashes and preserves login lockout,
-refresh-token rotation, and security-stamp behavior using MySQL. Password reset and client
-OTP/setup workflows remain incomplete and return explicit service-unavailable responses.
+refresh-token rotation, and security-stamp behavior using MySQL. Global password-reset
+requests and completions use single-use, hashed tokens stored in MySQL. Client OTP/setup
+workflows use hashed OTP challenges in MySQL and require configured SMTP and Brevo SMS
+delivery.
 The API also applies the source API's 300-request/minute global and 10-request/minute
 authentication limits, and rejects browser origins not listed in `CORS_ORIGINS`.
 
@@ -26,6 +28,11 @@ Copy `.env.example` to `.env`, then configure `MYSQL_HOST`, `MYSQL_PORT`,
 `MYSQL_DATABASE=ERPDelivery`, `MYSQL_USER`, and `MYSQL_PASSWORD`. Never commit `.env` or use
 production credentials for testing. Configure `JWT_SECRET` with at least 32 bytes and set
 issuer/audience values to match the original API.
+To enable global password reset, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SENDER_ADDRESS`,
+and an HTTPS `FRONTEND_BASE_URL` (HTTP localhost is allowed only in development). If SMTP
+authentication is used, set both `SMTP_USER` and `SMTP_PASSWORD`. Client first-login and
+password-reset verification also require `BREVO_API_KEY` and `BREVO_SMS_SENDER`; OTP timing
+and lockout settings have defaults in `.env.example`.
 
 From this directory, install dependencies and run the test suite:
 

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const jwt = require("jsonwebtoken");
 const database = require("../config/database");
 const authenticateJwt = require("../middleware/authenticateJwt");
+const authenticateClientSetup = require("../middleware/authenticateClientSetup");
 
 const userId = "6a0ad3ad-9a47-4be2-88d0-76e676495105";
 
@@ -36,6 +37,30 @@ function makeResponse() {
     body: undefined,
     status(code) { this.statusCode = code; return this; },
     json(value) { this.body = value; return this; },
+  };
+}
+
+function makeSetupRequest(secret, overrides = {}) {
+  const token = jwt.sign(
+    {
+      sub: userId,
+      security_stamp: "security-stamp",
+      purpose: "client-password-setup",
+      ...overrides,
+    },
+    secret,
+    {
+      algorithm: "HS256",
+      issuer: "ERP",
+      audience: "ERP.Client",
+      expiresIn: "5m",
+    },
+  );
+  return {
+    user: undefined,
+    get(name) {
+      return name.toLowerCase() === "authorization" ? `Bearer ${token}` : undefined;
+    },
   };
 }
 
@@ -115,6 +140,47 @@ test("JWT middleware rejects restricted setup tokens on ordinary routes", async 
     );
     assert.equal(response.statusCode, 401);
   } finally {
+    if (originalSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = originalSecret;
+  }
+});
+
+test("setup-token middleware accepts only eligible first-login client accounts", async () => {
+  const originalQuery = database.query;
+  const originalSecret = process.env.JWT_SECRET;
+  const secret = "test-signing-key-that-is-at-least-thirty-two-bytes";
+  process.env.JWT_SECRET = secret;
+  database.query = async () => [[{
+    Id: userId,
+    SecurityStamp: "security-stamp",
+    IsActive: true,
+    ClientAccountStatus: "ApprovedPasswordSetupPending",
+    FirstTimeLogin: true,
+    MustChangePassword: true,
+    TemporaryPasswordExpiresAt: new Date(Date.now() + 60 * 1000),
+  }]];
+
+  try {
+    const request = makeSetupRequest(secret);
+    const response = makeResponse();
+    let nextCalled = false;
+    await authenticateClientSetup(request, response, (error) => {
+      if (error) throw error;
+      nextCalled = true;
+    });
+    assert.equal(nextCalled, true);
+    assert.equal(request.user.purpose, "client-password-setup");
+    assert.equal(response.statusCode, undefined);
+
+    const ordinaryToken = makeResponse();
+    await authenticateClientSetup(
+      makeRequest(secret),
+      ordinaryToken,
+      () => assert.fail("an ordinary access token must not authorize setup"),
+    );
+    assert.equal(ordinaryToken.statusCode, 401);
+  } finally {
+    database.query = originalQuery;
     if (originalSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = originalSecret;
   }

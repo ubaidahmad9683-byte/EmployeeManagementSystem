@@ -1,9 +1,16 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
+const bcrypt = require("bcrypt");
 const database = require("../config/database");
 const auth = require("../controllers/authController");
 const clientAuth = require("../controllers/clientAuthController");
+const clientAuthenticationService = require("../services/clientAuthenticationService");
+const brevoSmsSender = require("../services/brevoSmsSender");
+const smtpMailer = require("../services/smtpMailer");
+const passwordResetEmailSender = require("../services/passwordResetEmailSender");
+const UUID_PATTERN_FOR_TEST =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function makeIdentityV3Hash(password, prf = 2, iterations = 10000) {
   const salt = Buffer.from("0123456789abcdef");
@@ -200,32 +207,474 @@ test("refresh validates the ASP.NET token format and rotates it transactionally"
   }
 });
 
-test("password reset endpoints fail explicitly instead of using the MySQL schema", () => {
-  const response = makeResponse();
-  auth.requestPasswordReset({ path: "/api/v1/auth/password-reset/request" }, response);
-  assert.equal(response.statusCode, 503);
-  assert.match(response.body.title, /not available/i);
+test("password reset request does not disclose unknown accounts", async () => {
+  const originalQuery = database.query;
+  const originalConfigured = passwordResetEmailSender.isConfigured;
+  const originalSend = passwordResetEmailSender.sendPasswordResetEmail;
+  let sent = false;
+  database.query = async () => [[]];
+  passwordResetEmailSender.isConfigured = () => true;
+  passwordResetEmailSender.sendPasswordResetEmail = async () => { sent = true; };
 
-  const completion = makeResponse();
-  auth.completePasswordReset({ path: "/api/v1/auth/password-reset/complete" }, completion);
-  assert.equal(completion.statusCode, 503);
-  assert.match(completion.body.title, /not available/i);
+  try {
+    const response = makeResponse();
+    await auth.requestPasswordReset(
+      { body: { email: "missing@example.test" }, path: "/api/v1/auth/password-reset/request" },
+      response,
+      (error) => { throw error; },
+    );
+    assert.equal(response.statusCode, undefined);
+    assert.deepEqual(response.body, {
+      message: "If an active account matches this email, a password reset link will be sent.",
+    });
+    assert.equal(sent, false);
+  } finally {
+    database.query = originalQuery;
+    passwordResetEmailSender.isConfigured = originalConfigured;
+    passwordResetEmailSender.sendPasswordResetEmail = originalSend;
+  }
 });
 
-test("client reset and OTP placeholders never report successful delivery", () => {
-  const originalSmtpHost = process.env.SMTP_HOST;
-  process.env.SMTP_HOST = "smtp.example.test";
-  try {
-    const reset = makeResponse();
-    clientAuth.forgotPassword({ path: "/forgot-password" }, reset);
-    assert.equal(reset.statusCode, 503);
+test("password reset stores only a token hash and sends a one-time link", async () => {
+  const originalQuery = database.query;
+  const originalGetConnection = database.getConnection;
+  const originalConfigured = passwordResetEmailSender.isConfigured;
+  const originalSend = passwordResetEmailSender.sendPasswordResetEmail;
+  const userId = "6a0ad3ad-9a47-4be2-88d0-76e676495105";
+  const statements = [];
+  let sentEmail;
+  database.query = async () => [[{
+    Id: userId,
+    Email: "test-admin@example.test",
+    SecurityStamp: "test-security-stamp",
+  }]];
+  database.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (statement, parameters) => {
+      statements.push({ statement, parameters });
+      return [{ affectedRows: 1 }];
+    },
+  });
+  passwordResetEmailSender.isConfigured = () => true;
+  passwordResetEmailSender.sendPasswordResetEmail = async (email, token) => {
+    sentEmail = { email, token };
+  };
 
-    const otp = makeResponse();
-    clientAuth.notImplemented({ path: "/send-setup-otp" }, otp);
-    assert.equal(otp.statusCode, 503);
-    assert.match(otp.body.detail, /not been migrated/i);
+  try {
+    const response = makeResponse();
+    await auth.requestPasswordReset(
+      { body: { email: "test-admin@example.test" }, path: "/api/v1/auth/password-reset/request" },
+      response,
+      (error) => { throw error; },
+    );
+    assert.equal(response.statusCode, undefined);
+    assert.equal(sentEmail.email, "test-admin@example.test");
+    const [tokenId, secret] = sentEmail.token.split(".");
+    assert.match(tokenId, /^[0-9a-f]{32}$/);
+    assert.match(secret, /^[A-Za-z0-9_-]{43}$/);
+    const tokenInsert = statements.find(({ statement }) => statement.startsWith("INSERT INTO"));
+    assert.equal(tokenInsert.parameters[2], tokenId);
+    assert.equal(tokenInsert.parameters[3].split("|")[0],
+      crypto.createHash("sha256").update(secret).digest("hex").toUpperCase());
+    assert.ok(!tokenInsert.parameters[3].includes(secret));
   } finally {
-    if (originalSmtpHost === undefined) delete process.env.SMTP_HOST;
-    else process.env.SMTP_HOST = originalSmtpHost;
+    database.query = originalQuery;
+    database.getConnection = originalGetConnection;
+    passwordResetEmailSender.isConfigured = originalConfigured;
+    passwordResetEmailSender.sendPasswordResetEmail = originalSend;
+  }
+});
+
+test("password reset consumes its token and writes an ASP.NET Identity hash", async () => {
+  const originalGetConnection = database.getConnection;
+  const tokenId = "6a0ad3ad9a474be288d076e676495105";
+  const secret = Buffer.alloc(32, 9).toString("base64url");
+  const userId = "6a0ad3ad-9a47-4be2-88d0-76e676495105";
+  const storedValue = [
+    crypto.createHash("sha256").update(secret).digest("hex").toUpperCase(),
+    Math.floor((Date.now() + 60 * 60 * 1000) / 1000),
+    "test-security-stamp",
+  ].join("|");
+  const statements = [];
+  database.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (statement, parameters) => {
+      statements.push({ statement, parameters });
+      if (statement.includes("FROM `AspNetUserTokens` AS t")) {
+        return [[{
+          UserId: userId,
+          Value: storedValue,
+          Id: userId,
+          SecurityStamp: "test-security-stamp",
+          IsActive: true,
+          EmailConfirmed: false,
+        }]];
+      }
+      return [{ affectedRows: 1 }];
+    },
+  });
+
+  try {
+    const response = makeResponse();
+    await auth.completePasswordReset(
+      {
+        body: {
+          email: "test-admin@example.test",
+          token: `${tokenId}.${secret}`,
+          newPassword: "NewPassword!2026",
+        },
+        path: "/api/v1/auth/password-reset/complete",
+      },
+      response,
+      (error) => { throw error; },
+    );
+    assert.equal(response.statusCode, 204);
+    const update = statements.find(({ statement }) => statement.startsWith("UPDATE `AspNetUsers`"));
+    assert.ok(update);
+    assert.equal(await auth.verifyAspNetPasswordHash("NewPassword!2026", update.parameters[0]), true);
+    assert.ok(statements.some(({ statement }) => statement.includes("PasswordResetCompleted")));
+    assert.ok(statements.some(({ statement }) => statement.includes("DELETE FROM `AspNetUserTokens`")));
+  } finally {
+    database.getConnection = originalGetConnection;
+  }
+});
+
+test("client password reset preserves the generic response for unknown accounts", async () => {
+  const originalQuery = database.query;
+  database.query = async () => [[]];
+  try {
+    const response = makeResponse();
+    await clientAuth.forgotPassword(
+      { body: { identifier: "missing@example.test" }, path: "/api/v1/client-auth/forgot-password" },
+      response,
+      (error) => { throw error; },
+    );
+    assert.equal(response.statusCode, 202);
+    assert.match(response.body.message, /If an approved client account matches/i);
+    assert.match(response.body.flowId, /^[0-9a-f-]{36}$/i);
+  } finally {
+    database.query = originalQuery;
+  }
+});
+
+test("client setup OTP verifies both channels and stores an ASP.NET-compatible password", async () => {
+  const originalGetConnection = database.getConnection;
+  const originalSmtpConfigured = smtpMailer.isConfigured;
+  const originalSendMessage = smtpMailer.sendMessage;
+  const originalSmsConfigured = brevoSmsSender.isConfigured;
+  const originalSendOtp = brevoSmsSender.sendOtp;
+  const userId = "6a0ad3ad-9a47-4be2-88d0-76e676495105";
+  const account = {
+    Id: userId,
+    Email: "client@example.test",
+    IsActive: true,
+    ClientAccountStatus: "ApprovedPasswordSetupPending",
+    FirstTimeLogin: true,
+    MustChangePassword: true,
+    TemporaryPasswordExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    SecurityStamp: "client-security-stamp",
+    LockoutEnabled: true,
+    LockoutEnd: null,
+    AccessFailedCount: 0,
+    MobileNumber: "+15551234567",
+  };
+  let challenge;
+  let emailOtp;
+  let mobileOtp;
+  let savedPasswordHash;
+
+  database.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (statement, parameters) => {
+      if (statement.includes("FROM `AspNetUsers` AS u")) return [[account]];
+      if (statement.startsWith("SELECT * FROM `ClientAuthChallenges`")) {
+        if (statement.includes("WHERE `UserId` = ?")) {
+          return [challenge ? [challenge] : []];
+        }
+        return [challenge && challenge.Id === parameters[0] ? [challenge] : []];
+      }
+      if (statement.startsWith("INSERT INTO `ClientAuthChallenges`")) {
+        challenge = {
+          Id: parameters[0],
+          UserId: parameters[1],
+          Purpose: parameters[2],
+          ConsumedAt: null,
+          FailedAttempts: 0,
+        };
+        return [{ affectedRows: 1 }];
+      }
+      if (
+        statement.startsWith("UPDATE `ClientAuthChallenges`") &&
+        statement.includes("SET `EmailOtpHash` = ?, `MobileOtpHash` = ?")
+      ) {
+        [
+          challenge.EmailOtpHash,
+          challenge.MobileOtpHash,
+          challenge.ExpiresAt,
+          challenge.LastSentAt,
+          challenge.ResendAvailableAt,
+        ] = parameters;
+        return [{ affectedRows: 1 }];
+      }
+      if (statement.startsWith("UPDATE `ClientAuthChallenges`") &&
+        statement.includes("SET `EmailVerifiedAt` = ?")) {
+        challenge.EmailVerifiedAt = parameters[0];
+        challenge.MobileVerifiedAt = parameters[1];
+        challenge.ResetTokenHash = parameters[2];
+        challenge.ResetTokenExpiresAt = parameters[3];
+        return [{ affectedRows: 1 }];
+      }
+      if (statement.startsWith("UPDATE `AspNetUsers`") && statement.includes("`PasswordHash`")) {
+        savedPasswordHash = parameters[0];
+        return [{ affectedRows: 1 }];
+      }
+      if (statement.startsWith("SELECT `Id` FROM `ClientAuthChallenges`")) {
+        return [[challenge && !challenge.ConsumedAt ? { Id: challenge.Id } : null].filter(Boolean)];
+      }
+      if (statement.startsWith("UPDATE `ClientAuthChallenges`") &&
+        statement.includes("SET `EmailOtpHash` = NULL")) {
+        challenge.ConsumedAt = parameters[0];
+        return [{ affectedRows: 1 }];
+      }
+      return [{ affectedRows: 1 }];
+    },
+  });
+  smtpMailer.isConfigured = () => true;
+  smtpMailer.sendMessage = async (_recipient, _subject, text) => {
+    emailOtp = text.match(/\b[0-9]{6}\b/)?.[0];
+  };
+  brevoSmsSender.isConfigured = () => true;
+  brevoSmsSender.sendOtp = async (_recipient, otp) => { mobileOtp = otp; };
+
+  try {
+    const setup = await clientAuthenticationService.sendSetupOtp(userId);
+    assert.match(setup.flowId, UUID_PATTERN_FOR_TEST);
+    assert.equal(setup.maskedEmail, "cl***@example.test");
+    assert.equal(setup.maskedMobile, "***67");
+    assert.match(emailOtp, /^[0-9]{6}$/);
+    assert.match(mobileOtp, /^[0-9]{6}$/);
+    assert.equal(await require("bcrypt").compare(emailOtp, challenge.EmailOtpHash), true);
+    assert.equal(await require("bcrypt").compare(mobileOtp, challenge.MobileOtpHash), true);
+
+    const verification = await clientAuthenticationService.verifySetupOtp(userId, {
+      flowId: setup.flowId,
+      emailOtp,
+      mobileOtp,
+    });
+    assert.equal(verification.verified, true);
+
+    await clientAuthenticationService.setSetupPassword(userId, {
+      flowId: setup.flowId,
+      newPassword: "ClientPassword!2026",
+      confirmNewPassword: "ClientPassword!2026",
+    });
+    assert.equal(
+      await auth.verifyAspNetPasswordHash("ClientPassword!2026", savedPasswordHash),
+      true,
+    );
+    assert.ok(challenge.ConsumedAt);
+  } finally {
+    database.getConnection = originalGetConnection;
+    smtpMailer.isConfigured = originalSmtpConfigured;
+    smtpMailer.sendMessage = originalSendMessage;
+    brevoSmsSender.isConfigured = originalSmsConfigured;
+    brevoSmsSender.sendOtp = originalSendOtp;
+  }
+});
+
+test("client password reset issues a hashed one-time token and rejects token reuse", async () => {
+  const originalGetConnection = database.getConnection;
+  const userId = "6a0ad3ad-9a47-4be2-88d0-76e676495105";
+  const flowId = "ed874af7-fd46-4a33-a732-cb1254d8e072";
+  const account = {
+    Id: userId,
+    Email: "client@example.test",
+    IsActive: true,
+    ClientAccountStatus: "Active",
+    FirstTimeLogin: false,
+    MustChangePassword: false,
+    TemporaryPasswordExpiresAt: null,
+    SecurityStamp: "client-security-stamp",
+    LockoutEnabled: true,
+    LockoutEnd: null,
+    AccessFailedCount: 0,
+    MobileNumber: "+15551234567",
+  };
+  const challenge = {
+    Id: flowId,
+    UserId: userId,
+    Purpose: "PasswordReset",
+    EmailOtpHash: await bcrypt.hash("123456", 10),
+    MobileOtpHash: await bcrypt.hash("654321", 10),
+    ExpiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    ConsumedAt: null,
+    FailedAttempts: 0,
+  };
+  let savedPasswordHash;
+  database.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (statement, parameters) => {
+      if (statement.startsWith("SELECT * FROM `ClientAuthChallenges`")) {
+        return [[challenge.Id === parameters[0] ? challenge : null].filter(Boolean)];
+      }
+      if (statement.includes("FROM `AspNetUsers` AS u")) return [[account]];
+      if (statement.includes("SET `EmailVerifiedAt` = ?")) {
+        challenge.EmailVerifiedAt = parameters[0];
+        challenge.MobileVerifiedAt = parameters[1];
+        challenge.ResetTokenHash = parameters[2];
+        challenge.ResetTokenExpiresAt = parameters[3];
+        return [{ affectedRows: 1 }];
+      }
+      if (statement.startsWith("UPDATE `AspNetUsers`") && statement.includes("`PasswordHash`")) {
+        savedPasswordHash = parameters[0];
+        return [{ affectedRows: 1 }];
+      }
+      if (statement.startsWith("SELECT `Id` FROM `ClientAuthChallenges`")) {
+        return [[challenge.ConsumedAt ? null : { Id: challenge.Id }].filter(Boolean)];
+      }
+      if (statement.startsWith("UPDATE `ClientAuthChallenges`") &&
+        statement.includes("SET `EmailOtpHash` = NULL")) {
+        challenge.ConsumedAt = parameters[0];
+        return [{ affectedRows: 1 }];
+      }
+      return [{ affectedRows: 1 }];
+    },
+  });
+
+  try {
+    const verification = await clientAuthenticationService.verifyPasswordResetOtp({
+      flowId,
+      emailOtp: "123456",
+      mobileOtp: "654321",
+    });
+    assert.equal(verification.verified, true);
+    assert.match(verification.resetToken, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(
+      challenge.ResetTokenHash,
+      crypto.createHash("sha256").update(verification.resetToken).digest("hex").toUpperCase(),
+    );
+    const wrongResetToken =
+      `${verification.resetToken[0] === "A" ? "B" : "A"}${verification.resetToken.slice(1)}`;
+
+    await assert.rejects(
+      clientAuthenticationService.setResetPassword({
+        flowId,
+        newPassword: "ClientPassword!2026",
+        confirmNewPassword: "ClientPassword!2026",
+        resetToken: wrongResetToken,
+      }),
+      (error) => error.code === "InvalidFlow",
+    );
+
+    await clientAuthenticationService.setResetPassword({
+      flowId,
+      newPassword: "ClientPassword!2026",
+      confirmNewPassword: "ClientPassword!2026",
+      resetToken: verification.resetToken,
+    });
+    assert.equal(
+      await auth.verifyAspNetPasswordHash("ClientPassword!2026", savedPasswordHash),
+      true,
+    );
+    assert.ok(challenge.ConsumedAt);
+  } finally {
+    database.getConnection = originalGetConnection;
+  }
+});
+
+test("client OTP failures lock the account after the configured attempt limit", async () => {
+  const originalGetConnection = database.getConnection;
+  const originalMaxAttempts = process.env.CLIENT_OTP_MAX_ATTEMPTS;
+  process.env.CLIENT_OTP_MAX_ATTEMPTS = "5";
+  const userId = "6a0ad3ad-9a47-4be2-88d0-76e676495105";
+  const flowId = "ed874af7-fd46-4a33-a732-cb1254d8e072";
+  const account = {
+    Id: userId,
+    Email: "client@example.test",
+    IsActive: true,
+    ClientAccountStatus: "Active",
+    FirstTimeLogin: false,
+    MustChangePassword: false,
+    TemporaryPasswordExpiresAt: null,
+    SecurityStamp: "client-security-stamp",
+    LockoutEnabled: true,
+    LockoutEnd: null,
+    AccessFailedCount: 0,
+    MobileNumber: "+15551234567",
+  };
+  const challenge = {
+    Id: flowId,
+    UserId: userId,
+    Purpose: "PasswordReset",
+    EmailOtpHash: await bcrypt.hash("123456", 10),
+    MobileOtpHash: await bcrypt.hash("654321", 10),
+    ExpiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    ConsumedAt: null,
+    FailedAttempts: 0,
+  };
+  database.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (statement, parameters) => {
+      if (statement.startsWith("SELECT * FROM `ClientAuthChallenges`")) {
+        return [[challenge.Id === parameters[0] ? challenge : null].filter(Boolean)];
+      }
+      if (statement.includes("FROM `AspNetUsers` AS u")) return [[account]];
+      if (statement.startsWith("UPDATE `AspNetUsers`") &&
+        statement.includes("SET `AccessFailedCount` = ?, `LockoutEnd` = ?")) {
+        account.AccessFailedCount = parameters[0];
+        account.LockoutEnd = parameters[1];
+        return [{ affectedRows: 1 }];
+      }
+      if (statement.startsWith("UPDATE `ClientAuthChallenges`") &&
+        statement.includes("SET `FailedAttempts` = ?")) {
+        challenge.FailedAttempts = parameters[0];
+        challenge.ConsumedAt = parameters[1];
+        return [{ affectedRows: 1 }];
+      }
+      return [{ affectedRows: 1 }];
+    },
+  });
+
+  try {
+    for (let attempt = 1; attempt < 5; attempt += 1) {
+      await assert.rejects(
+        clientAuthenticationService.verifyPasswordResetOtp({
+          flowId,
+          emailOtp: "000000",
+          mobileOtp: "000001",
+        }),
+        (error) => error.code === "InvalidOtp",
+      );
+    }
+    await assert.rejects(
+      clientAuthenticationService.verifyPasswordResetOtp({
+        flowId,
+        emailOtp: "000000",
+        mobileOtp: "000001",
+      }),
+      (error) => error.code === "AttemptsExceeded",
+    );
+    assert.equal(challenge.FailedAttempts, 5);
+    assert.ok(challenge.ConsumedAt);
+    assert.ok(account.LockoutEnd > new Date());
+  } finally {
+    database.getConnection = originalGetConnection;
+    if (originalMaxAttempts === undefined) delete process.env.CLIENT_OTP_MAX_ATTEMPTS;
+    else process.env.CLIENT_OTP_MAX_ATTEMPTS = originalMaxAttempts;
   }
 });
