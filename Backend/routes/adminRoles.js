@@ -1,9 +1,10 @@
 const express = require("express");
 const c = require("../controllers/portedController");
 const authenticateJwt = require("../middleware/authenticateJwt");
+const authorizeRoles = require("../middleware/authorizeRoles");
 const router = express.Router();
-router.use(authenticateJwt);
-router.get("/", c.list("AspNetRoles"));
+router.use(authenticateJwt, authorizeRoles("Super Admin"));
+router.get("/", c.listAdminRoles);
 router.get("/:roleId", c.getById("AspNetRoles", "Id"));
 router.post("/", c.insert("AspNetRoles"));
 router.put("/:roleId", c.update("AspNetRoles", "Id"));

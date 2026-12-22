@@ -1,6 +1,17 @@
 const pool = require("../config/database");
 
 const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const builtInRoles = new Set([
+  "Admin",
+  "Super Admin",
+  "Manager",
+  "HR",
+  "Reviewer",
+  "Finance",
+  "Employee",
+  "Operations",
+  "Client",
+]);
 const allowedTables = new Set([
   "Approvers","Employees","AspNetRoles","AspNetUsers","Modules","States","Districts","BillingTaxRules","BillingRecords","Invoices","Payments","AuditLogs",
   "SafetySlips","PerformanceSheets","Referrals","ReferralRewards","Clients","ClientApprovalHistory","ClientDocuments",
@@ -19,6 +30,142 @@ function camelCaseRecord(row) {
       value,
     ]),
   );
+}
+
+function asBoolean(value) {
+  return value === true || value === 1 || value === "1";
+}
+
+function pageNumber(value, fallback, maximum) {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0
+    ? Math.min(parsed, maximum)
+    : fallback;
+}
+
+async function userRolesByIds(userIds) {
+  if (!userIds.length) return new Map();
+  const placeholders = userIds.map(() => "?").join(", ");
+  const [rows] = await pool.execute(
+    `SELECT ur.UserId AS userId, r.Name AS roleName
+     FROM \`AspNetUserRoles\` AS ur
+     INNER JOIN \`AspNetRoles\` AS r ON r.Id = ur.RoleId
+     WHERE ur.UserId IN (${placeholders})
+     ORDER BY r.Name`,
+    userIds,
+  );
+  const rolesByUser = new Map();
+  for (const row of rows) {
+    const roles = rolesByUser.get(row.userId) || [];
+    roles.push(row.roleName);
+    rolesByUser.set(row.userId, roles);
+  }
+  return rolesByUser;
+}
+
+async function listAdminUsers(req, res, next) {
+  try {
+    const page = pageNumber(req.query.page, 1, 1000000);
+    const pageSize = pageNumber(req.query.pageSize, 25, 100);
+    const offset = (page - 1) * pageSize;
+    const search = String(req.query.search || "").trim();
+    const role = String(req.query.role || "").trim();
+    const sortColumns = {
+      email: "u.Email",
+      createdAt: "u.CreatedAt",
+      isActive: "u.IsActive",
+    };
+    const sortColumn = sortColumns[req.query.sortBy] || sortColumns.email;
+    const sortDirection = String(req.query.sortDirection).toLowerCase() === "desc"
+      ? "DESC"
+      : "ASC";
+    const conditions = [];
+    const params = [];
+    if (search) {
+      conditions.push("(u.Email LIKE ? OR u.PhoneNumber LIKE ?)");
+      params.push(`%${search}%`, `%${search}%`);
+    }
+    if (role) {
+      conditions.push(`EXISTS (
+        SELECT 1
+        FROM \`AspNetUserRoles\` AS filterUr
+        INNER JOIN \`AspNetRoles\` AS filterRole ON filterRole.Id = filterUr.RoleId
+        WHERE filterUr.UserId = u.Id AND filterRole.Name = ?
+      )`);
+      params.push(role);
+    }
+    const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+    const [[countRow]] = await pool.execute(
+      `SELECT COUNT(*) AS totalCount FROM \`AspNetUsers\` AS u ${where}`,
+      params,
+    );
+    const [rows] = await pool.execute(
+      `SELECT u.Id AS id, u.Email AS email, u.PhoneNumber AS phoneNumber,
+              u.IsActive AS isActive, u.CreatedAt AS createdAt
+       FROM \`AspNetUsers\` AS u
+       ${where}
+       ORDER BY ${sortColumn} ${sortDirection}, u.Id
+       LIMIT ? OFFSET ?`,
+      [...params, pageSize, offset],
+    );
+    const rolesByUser = await userRolesByIds(rows.map((row) => row.id));
+    const items = rows.map((row) => ({
+      ...row,
+      isActive: asBoolean(row.isActive),
+      roles: rolesByUser.get(row.id) || [],
+    }));
+    res.json({ items, page, pageSize, totalCount: Number(countRow?.totalCount || 0) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function getAdminUser(req, res, next) {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT Id AS id, Email AS email, PhoneNumber AS phoneNumber,
+              IsActive AS isActive, CreatedAt AS createdAt
+       FROM \`AspNetUsers\`
+       WHERE Id = ?
+       LIMIT 1`,
+      [req.params.userId],
+    );
+    if (!rows.length) return res.status(404).json({ error: "Not found" });
+    const user = rows[0];
+    const rolesByUser = await userRolesByIds([user.id]);
+    res.json({
+      ...user,
+      isActive: asBoolean(user.isActive),
+      roles: rolesByUser.get(user.id) || [],
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function listAdminRoles(req, res, next) {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT r.Id AS id, r.Name AS name,
+              COUNT(DISTINCT ur.UserId) AS assignedUserCount,
+              COUNT(DISTINCT CASE
+                WHEN rp.\`Grant\` <> 'No' THEN rp.PermissionId
+              END) AS permissionCount
+       FROM \`AspNetRoles\` AS r
+       LEFT JOIN \`AspNetUserRoles\` AS ur ON ur.RoleId = r.Id
+       LEFT JOIN \`RolePermissions\` AS rp ON rp.RoleId = r.Id
+       GROUP BY r.Id, r.Name
+       ORDER BY r.Name`,
+    );
+    res.json(rows.map((row) => ({
+      ...row,
+      isBuiltIn: builtInRoles.has(row.name),
+      assignedUserCount: Number(row.assignedUserCount || 0),
+      permissionCount: Number(row.permissionCount || 0),
+    })));
+  } catch (error) {
+    next(error);
+  }
 }
 
 async function querySafe(res, next, sql, params = []) {
@@ -647,8 +794,39 @@ function notImplemented(name) {
 
 async function permissionMatrix(req, res, next) {
   try {
-    const [rows] = await pool.execute("SELECT r.Name AS RoleName, p.`Key` AS Permission, rp.`Grant` FROM AspNetRoles r LEFT JOIN RolePermissions rp ON rp.RoleId = r.Id LEFT JOIN Permissions p ON p.Id = rp.PermissionId");
-    res.json(rows);
+    const [definitions] = await pool.execute(
+      "SELECT Id AS id, `Key` AS permission, Description AS description FROM `Permissions` ORDER BY `Key`",
+    );
+    const [rows] = await pool.execute(
+      `SELECT r.Name AS role, p.\`Key\` AS permission, rp.\`Grant\` AS grantValue
+       FROM \`AspNetRoles\` AS r
+       INNER JOIN \`RolePermissions\` AS rp ON rp.RoleId = r.Id
+       INNER JOIN \`Permissions\` AS p ON p.Id = rp.PermissionId
+       ORDER BY p.\`Key\`, r.Name`,
+    );
+    const grantsByPermission = new Map();
+    for (const row of rows) {
+      if (!row.grantValue || row.grantValue === "No" || row.grantValue === "Yes") continue;
+      const grants = grantsByPermission.get(row.permission) || new Set();
+      grants.add(row.grantValue);
+      grantsByPermission.set(row.permission, grants);
+    }
+    res.json({
+      definitions: definitions.map((definition) => ({
+        key: definition.permission,
+        description: definition.description,
+        allowedGrants: [
+          "No",
+          "Yes",
+          ...[...(grantsByPermission.get(definition.permission) || [])].sort(),
+        ],
+      })),
+      grants: rows.map((row) => ({
+        role: row.role,
+        permission: row.permission,
+        grant: row.grantValue,
+      })),
+    });
   } catch (error) { next(error); }
 }
 
@@ -666,4 +844,4 @@ async function currentPermissions(req, res, next) {
   } catch (error) { next(error); }
 }
 
-module.exports = { list, listSafetySlips, listPerformanceSheets, listReferrals, listBy, getById, getByKey, insert, insertFor, update, remove, activate, deactivate, notImplemented, permissionMatrix, updatePermission, currentPermissions, listClientEnquiries, listEmployeeApplications, listInvoices, listApplications, listApprovers, listBillings, listReviewerDirectory, manpowerOverview, manpowerAvailability };
+module.exports = { list, listAdminUsers, getAdminUser, listAdminRoles, listSafetySlips, listPerformanceSheets, listReferrals, listBy, getById, getByKey, insert, insertFor, update, remove, activate, deactivate, notImplemented, permissionMatrix, updatePermission, currentPermissions, listClientEnquiries, listEmployeeApplications, listInvoices, listApplications, listApprovers, listBillings, listReviewerDirectory, manpowerOverview, manpowerAvailability };
