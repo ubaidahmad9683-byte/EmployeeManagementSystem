@@ -1,0 +1,80 @@
+<section class="catalog-page" aria-label="Employee dropdown catalogs">
+      <mat-tab-group
+        [selectedIndex]="selectedIndex()"
+        (selectedIndexChange)="selectCatalog($event)"
+        animationDuration="0ms">
+        @for (catalog of catalogs; track catalog.key) {
+          <mat-tab [label]="catalog.label">
+            <section class="catalog-content" [attr.aria-label]="catalog.label">
+              <div class="catalog-toolbar">
+                <p>{{ items().length }} {{ catalog.label.toLowerCase() }} available.</p>
+                <button mat-flat-button color="primary" type="button" (click)="startCreate()">
+                  <mat-icon>add</mat-icon>
+                  Add {{ catalog.singular }}
+                </button>
+              </div>
+
+              @if (error()) {
+                <p class="error-message" role="alert">{{ error() }}</p>
+              }
+
+              @if (loading()) {
+                <p class="loading-message" role="status">Loading {{ catalog.label.toLowerCase() }}...</p>
+              } @else if (items().length) {
+                <ul class="catalog-list">
+                  @for (item of items(); track item.id) {
+                    <li class="catalog-row">
+                      <span class="catalog-name">{{ item.name }}</span>
+                      @if (pendingDeleteId() === item.id) {
+                        <div class="delete-confirmation" role="group" [attr.aria-label]="'Confirm deletion of ' + item.name">
+                          <span>Delete this option?</span>
+                          <button mat-button color="warn" type="button" [disabled]="saving()" (click)="deleteOption(item)">
+                            Delete
+                          </button>
+                          <button mat-button type="button" [disabled]="saving()" (click)="cancelDelete()">
+                            Cancel
+                          </button>
+                        </div>
+                      } @else {
+                        <div class="row-actions">
+                          <button mat-icon-button type="button" [attr.aria-label]="'Edit ' + item.name" (click)="startEdit(item)">
+                            <mat-icon>edit</mat-icon>
+                          </button>
+                          <button mat-icon-button type="button" [attr.aria-label]="'Delete ' + item.name" (click)="confirmDelete(item)">
+                            <mat-icon>delete</mat-icon>
+                          </button>
+                        </div>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="empty-state">No {{ catalog.label.toLowerCase() }} yet. Add one to make it available in employee forms.</p>
+              }
+
+              @if (editorOpen()) {
+                <form class="catalog-editor" [formGroup]="form" (ngSubmit)="save()" novalidate>
+                  <h2>{{ editingId() ? 'Edit' : 'Add' }} {{ selectedCatalog().singular }}</h2>
+                  <mat-form-field appearance="outline">
+                    <mat-label>{{ selectedCatalog().singular }} name</mat-label>
+                    <input matInput formControlName="name" [maxlength]="selectedCatalog().maxLength" required />
+                    @if (form.controls.name.hasError('required') && form.controls.name.touched) {
+                      <mat-error>Name is required.</mat-error>
+                    }
+                    @if (form.controls.name.hasError('maxlength')) {
+                      <mat-error>Name must be {{ selectedCatalog().maxLength }} characters or fewer.</mat-error>
+                    }
+                  </mat-form-field>
+                  <div class="editor-actions">
+                    <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
+                      {{ saving() ? 'Saving...' : (editingId() ? 'Save changes' : 'Add option') }}
+                    </button>
+                    <button mat-button type="button" [disabled]="saving()" (click)="cancelEditor()">Cancel</button>
+                  </div>
+                </form>
+              }
+            </section>
+          </mat-tab>
+        }
+      </mat-tab-group>
+    </section>

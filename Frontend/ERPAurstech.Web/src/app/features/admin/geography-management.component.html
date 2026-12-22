@@ -1,0 +1,188 @@
+<section class="geography-page" aria-label="Geography catalog">
+  <header class="geography-header">
+    <div class="geography-heading-copy">
+      <p class="geography-eyebrow">
+        <mat-icon aria-hidden="true">public</mat-icon>
+        Location management
+      </p>
+      <h1>Geography Catalog</h1>
+      <p>Organize the countries, states, and districts used throughout the application.</p>
+    </div>
+    <div class="geography-count" aria-label="Current catalog item count">
+      <span>{{ activeLabel() }} in catalog</span>
+      <strong>{{ activeItems().length }}</strong>
+    </div>
+  </header>
+
+  <section class="geography-workspace">
+    <mat-tab-group
+      class="geography-tabs"
+      [selectedIndex]="selectedTab()"
+      (selectedIndexChange)="selectTab($event)"
+      animationDuration="0ms"
+    >
+      <mat-tab label="Countries"></mat-tab>
+      <mat-tab label="States"></mat-tab>
+      <mat-tab label="Districts"></mat-tab>
+    </mat-tab-group>
+
+    <section class="catalog-content" [attr.aria-label]="activeLabel()">
+      @if (selectedTab() > 0) {
+        <div class="parent-selection">
+          <div class="parent-selection-copy">
+            <span class="parent-selection-icon"
+              ><mat-icon aria-hidden="true">account_tree</mat-icon></span
+            >
+            <div>
+              <p class="geography-section-eyebrow">Location hierarchy</p>
+              <h2>{{ selectedTab() === 1 ? 'Choose a country' : 'Choose a state' }}</h2>
+              <p>Select a parent location to manage its {{ activeLabel().toLowerCase() }}.</p>
+            </div>
+          </div>
+          <mat-form-field appearance="outline" class="parent-selector">
+            <mat-label>{{ selectedTab() === 1 ? 'Country' : 'State' }}</mat-label>
+            <mat-select
+              [value]="selectedTab() === 1 ? selectedCountryId() : selectedStateId()"
+              (selectionChange)="
+                selectedTab() === 1 ? selectCountry($event.value) : selectState($event.value)
+              "
+            >
+              @if (selectedTab() === 1) {
+                @for (country of countries(); track country.id) {
+                  <mat-option [value]="country.id">{{ country.name }}</mat-option>
+                }
+              } @else {
+                @for (state of states(); track state.id) {
+                  <mat-option [value]="state.id">{{ state.name }}</mat-option>
+                }
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        @if (selectedTab() === 1 && !countries().length && !loadingCountries()) {
+          <p class="empty-state">Add a country before managing states.</p>
+        }
+        @if (selectedTab() === 2 && !states().length && !loadingStates()) {
+          <p class="empty-state">Add a state before managing districts.</p>
+        }
+      }
+
+      <div class="catalog-toolbar">
+        <div class="catalog-toolbar-copy">
+          <p class="geography-section-eyebrow">Location collection</p>
+          <h2>{{ activeLabel() }}</h2>
+          <p>
+            {{ activeItems().length }} {{ activeLabel().toLowerCase() }} available to the
+            application.
+          </p>
+        </div>
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          (click)="startCreate()"
+          [disabled]="!canCreate()"
+        >
+          <mat-icon>add</mat-icon>
+          Add {{ activeSingular() }}
+        </button>
+      </div>
+
+      @if (error()) {
+        <p class="error-message" role="alert">{{ error() }}</p>
+      }
+
+      @if (activeLoading()) {
+        <p class="loading-message" role="status">Loading {{ activeLabel().toLowerCase() }}...</p>
+      } @else if (activeItems().length) {
+        <ul class="catalog-list">
+          @for (item of activeItems(); track item.id) {
+            <li class="catalog-row">
+              <span class="catalog-name">{{ item.name }}</span>
+              @if (pendingDeleteId() === item.id) {
+                <div
+                  class="delete-confirmation"
+                  role="group"
+                  [attr.aria-label]="'Confirm deletion of ' + item.name"
+                >
+                  <span>Delete this option?</span>
+                  <button
+                    mat-button
+                    color="warn"
+                    type="button"
+                    [disabled]="saving()"
+                    (click)="deleteOption(item)"
+                  >
+                    Delete
+                  </button>
+                  <button mat-button type="button" [disabled]="saving()" (click)="cancelDelete()">
+                    Cancel
+                  </button>
+                </div>
+              } @else {
+                <div class="row-actions">
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="'Edit ' + item.name"
+                    (click)="startEdit(item)"
+                  >
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="'Delete ' + item.name"
+                    (click)="confirmDelete(item)"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      } @else if (!activeLoading() && canCreate()) {
+        <p class="empty-state">
+          No {{ activeLabel().toLowerCase() }} yet. Add one to make it available in employee forms.
+        </p>
+      }
+
+      @if (editorOpen()) {
+        <form class="catalog-editor" [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <h2>{{ editingId() ? 'Edit' : 'Add' }} {{ activeSingular() }}</h2>
+          @if (selectedTab() === 1 && editingId()) {
+            <p>Country: {{ selectedCountryName() }}</p>
+          }
+          @if (selectedTab() === 2 && editingId()) {
+            <p>State: {{ selectedStateName() }}</p>
+          }
+          <mat-form-field appearance="outline">
+            <mat-label>{{ activeSingular() }} name</mat-label>
+            <input matInput formControlName="name" maxlength="100" required />
+            @if (form.controls.name.hasError('required') && form.controls.name.touched) {
+              <mat-error>Name is required.</mat-error>
+            }
+            @if (form.controls.name.hasError('maxlength')) {
+              <mat-error>Name must be 100 characters or fewer.</mat-error>
+            }
+          </mat-form-field>
+          <div class="editor-actions">
+            <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
+              {{
+                saving()
+                  ? 'Saving...'
+                  : editingId()
+                    ? 'Save changes'
+                    : 'Add ' + activeSingular().toLowerCase()
+              }}
+            </button>
+            <button mat-button type="button" [disabled]="saving()" (click)="cancelEditor()">
+              Cancel
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  </section>
+</section>

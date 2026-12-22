@@ -1,0 +1,66 @@
+.client-enquiry-edit-content {
+  max-height: min(72vh, 760px);
+}
+
+.client-enquiry-edit-grid,
+.client-requirement-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 0.9rem;
+  padding-top: 0.25rem;
+}
+
+.client-requirement-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+}
+
+.client-requirement-card {
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  padding: 0.75rem;
+  background: #fff;
+}
+
+.client-requirement-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.client-requirement-heading h3 {
+  margin: 0 0 0.25rem;
+  color: #203452;
+  font-size: 0.96rem;
+}
+
+.client-add-requirement {
+  justify-self: start;
+}
+
+.client-enquiry-edit-error,
+.client-requirements-error {
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  background: #fff5f5;
+  color: #a32121;
+}
+
+.client-enquiry-edit-error {
+  margin-bottom: 0.75rem;
+  border: 1px solid #efb4b4;
+}
+
+.client-requirements-error {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 640px) {
+  .client-enquiry-edit-grid,
+  .client-requirement-grid {
+    grid-template-columns: 1fr;
+  }
+}

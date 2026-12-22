@@ -1,0 +1,22 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies and generated output
+**/node_modules/
+**/.angular/
+**/dist/
+**/coverage/
+**/uploads/
+**/logs/
+artifacts/
+
+# Machine-specific configuration and placeholder/demo records
+.vscode/
+Database/026_dummy_public_submissions.sql
+docs/architecture.md
+/package-lock.json

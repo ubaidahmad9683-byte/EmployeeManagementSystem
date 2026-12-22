@@ -1,0 +1,13 @@
+const express = require("express");
+const c = require("../controllers/portedController");
+const authenticateJwt = require("../middleware/authenticateJwt");
+const router = express.Router();
+router.use(authenticateJwt);
+router.get("/", c.list("Clients"));
+router.get("/:clientId", c.getById("Clients", "Id"));
+router.post("/", c.insert("Clients"));
+router.put("/:clientId", c.update("Clients", "Id"));
+router.post("/:clientId/activate", c.activate("Clients", "Id"));
+router.post("/:clientId/deactivate", c.deactivate("Clients", "Id"));
+router.get("/:clientId/history", c.listBy("ClientApprovalHistory", "ClientId"));
+module.exports = router;

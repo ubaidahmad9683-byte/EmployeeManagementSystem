@@ -1,0 +1,43 @@
+.admin-module { display: grid; gap: 1.25rem; }
+.loading-state { border: 1px solid var(--app-border); border-radius: 18px; padding: 2rem; background: #fff; color: var(--app-muted); }
+.module-heading { display: flex; min-height: 150px; align-items: center; justify-content: space-between; gap: 2rem; border: 1px solid #dde6f7; border-radius: 22px; padding: clamp(1.25rem, 3vw, 2rem); background: linear-gradient(120deg, #fff, #f3f6ff); }
+.eyebrow { margin: 0 0 .55rem; color: var(--app-primary); font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+h1 { margin: 0; color: var(--app-ink); font-size: clamp(1.8rem, 3vw, 2.6rem); letter-spacing: -.05em; }
+.module-heading p:last-child { max-width: 680px; margin: .6rem 0 0; color: var(--app-muted); }
+.module-icon { display: grid; width: 72px; height: 72px; flex: 0 0 auto; place-items: center; border-radius: 20px; background: #edf2ff; color: var(--app-primary); }
+.module-icon mat-icon { width: 34px; height: 34px; font-size: 34px; }
+.metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .9rem; }
+.metric-card { display: grid; min-height: 105px; gap: .45rem; border: 1px solid var(--app-border); border-radius: 16px; padding: 1rem 1.1rem; background: #fff; }
+.metric-card span { color: var(--app-muted); font-size: .78rem; font-weight: 700; }
+.metric-card strong { color: var(--app-ink); font-size: 1.65rem; }
+.primary-metric { background: #25304e; }
+.primary-metric span, .primary-metric strong { color: #fff; }
+.module-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 1rem; }
+.content-card { border: 1px solid var(--app-border); border-radius: 16px; padding: 1.15rem; background: #fff; }
+.card-heading h2, .quick-actions h2 { margin: 0; color: var(--app-ink); font-size: 1rem; }
+.card-heading p { margin: .35rem 0 0; color: var(--app-muted); font-size: .78rem; }
+.activity-list { display: grid; gap: .5rem; margin-top: 1rem; }
+.activity-row { display: grid; grid-template-columns: 95px minmax(0, 1fr); align-items: center; gap: .75rem; border-bottom: 1px solid #edf1f7; padding: .65rem 0; }
+.activity-row:last-child { border-bottom: 0; }
+.activity-status { overflow: hidden; border-radius: 999px; padding: .35rem .5rem; background: #edf2ff; color: var(--app-primary); font-size: .66rem; font-weight: 800; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.activity-row div { display: grid; gap: .15rem; }
+.activity-row strong { color: var(--app-ink); font-size: .82rem; }
+.activity-row small { color: var(--app-muted); }
+.quick-actions { display: grid; align-content: start; gap: .75rem; }
+.quick-actions a, .quick-actions button { width: 100%; min-height: 44px; }
+.action-note { color: var(--app-muted); font-size: .72rem; line-height: 1.5; }
+.empty-state { display: grid; min-height: 180px; place-items: center; align-content: center; gap: .45rem; color: var(--app-muted); text-align: center; }
+.empty-state mat-icon { color: #9aa6bb; }
+.permission-panel { display: grid; gap: 1rem; }
+.permission-table-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--app-border); border-radius: 12px; }
+.permission-table { width: 100%; min-width: 900px; border-collapse: collapse; background: #fff; }
+.permission-table th, .permission-table td { border-bottom: 1px solid #edf1f7; padding: .65rem .75rem; text-align: left; }
+.permission-table thead th { position: sticky; top: 0; z-index: 1; background: #f7f9fd; color: var(--app-muted); font-size: .75rem; }
+.permission-table tbody th { min-width: 230px; }
+.permission-table tbody th strong, .permission-table tbody th small { display: block; }
+.permission-table tbody th strong { color: var(--app-ink); font-size: .78rem; }
+.permission-table tbody th small { margin-top: .2rem; color: var(--app-muted); font-size: .68rem; font-weight: 400; }
+.permission-table select { max-width: 150px; }
+.permission-error { margin: 0; color: #b42318; font-size: .82rem; }
+.module-not-found { border: 1px solid var(--app-border); border-radius: 16px; background: #fff; }
+@media (max-width: 800px) { .module-layout { grid-template-columns: 1fr; } }

@@ -1,0 +1,266 @@
+<section class="client-management" aria-labelledby="client-title">
+      @if (message()) {
+        <div class="notice success" role="status">
+          <mat-icon>check_circle</mat-icon>
+          {{ message() }}
+          <a mat-button routerLink="/registrations">Open Client Approvals</a>
+        </div>
+      }
+      @if (error()) {
+        <div class="notice error" role="alert"><mat-icon>error_outline</mat-icon>{{ error() }}</div>
+      }
+
+      <ng-template #clientEditorDialog>
+        <div mat-dialog-title class="editor-heading">
+          <h2 id="client-editor-title">{{ editingId() ? 'Edit client' : 'Create client' }}</h2>
+          <button mat-icon-button type="button" aria-label="Close editor" (click)="closeEditor()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <form [formGroup]="form" (ngSubmit)="save()">
+          <mat-dialog-content class="editor-dialog-content">
+            @if (error()) {
+              <div class="notice error" role="alert"><mat-icon>error_outline</mat-icon>{{ error() }}</div>
+            }
+            <div class="form-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Company Name</mat-label>
+                <input matInput formControlName="companyName" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Contact Person</mat-label>
+                <input matInput formControlName="contactPersonName" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Mobile Number</mat-label>
+                <input matInput type="tel" formControlName="mobileNumber" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="address-field">
+                <mat-label>Company Address</mat-label>
+                <textarea matInput rows="3" formControlName="companyAddress"></textarea>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Email Address</mat-label>
+                <input matInput type="email" formControlName="email" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>GST Number</mat-label>
+                <input matInput formControlName="gstNumber" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Business Category</mat-label>
+                <mat-select formControlName="businessCategory">
+                  <mat-option value="Staffing">Staffing</mat-option>
+                  <mat-option value="IT Services">IT Services</mat-option>
+                  <mat-option value="Manufacturing">Manufacturing</mat-option>
+                  <mat-option value="Business Services">Business Services</mat-option>
+                </mat-select>
+              </mat-form-field>
+              <p class="full-width">New clients are submitted for Admin approval and can sign in only after approval.</p>
+              @if (!editingId()) {
+                <div class="upload-field full-width">
+                  <div class="upload-heading">
+                    <div>
+                      <label for="company-document-upload">Company documents</label>
+                      <small>PDF, PNG, or JPEG · up to 5 files · 10 MB each · 25 MB total</small>
+                    </div>
+                    <span class="upload-count">{{ files().length }}/{{ maxDocumentCount }} selected</span>
+                  </div>
+                  <input
+                    id="company-document-upload"
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                    multiple
+                    [disabled]="loading()"
+                    (change)="setFiles($event)"
+                  />
+                  @if (uploadError()) {
+                    <p class="upload-error" role="alert">{{ uploadError() }}</p>
+                  }
+                  @if (files().length) {
+                    <ul class="selected-files" aria-label="Selected company documents">
+                      @for (file of files(); track $index) {
+                        <li>
+                          <mat-icon>description</mat-icon>
+                          <span class="selected-file-name">
+                            <strong>{{ file.name }}</strong>
+                            <small>{{ formatFileSize(file.size) }}</small>
+                          </span>
+                          <button
+                            mat-icon-button
+                            type="button"
+                            [disabled]="loading()"
+                            [attr.aria-label]="'Remove ' + file.name"
+                            (click)="removeFile($index)"
+                          >
+                            <mat-icon>close</mat-icon>
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </div>
+              }
+            </div>
+          </mat-dialog-content>
+          <mat-dialog-actions align="end" class="editor-actions">
+            <button mat-button type="button" (click)="closeEditor()">Cancel</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="loading() || form.invalid || !!uploadError()">
+              {{ loading() ? 'Saving...' : editingId() ? 'Save changes' : 'Create client' }}
+            </button>
+          </mat-dialog-actions>
+        </form>
+      </ng-template>
+
+      <ng-template #clientHistoryDialog>
+        <div mat-dialog-title class="history-dialog-heading">
+          <div>
+            <p class="eyebrow">Audit log</p>
+            <h2 id="client-history-title">Client history</h2>
+            <p class="history-client-name">{{ historyClient()?.companyName }}</p>
+          </div>
+          <button mat-icon-button mat-dialog-close type="button" aria-label="Close client history">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <mat-dialog-content class="history-dialog-content">
+          @if (historyLoading()) {
+            <div class="history-state" role="status"><mat-icon>hourglass_top</mat-icon>Loading history…</div>
+          } @else if (historyError()) {
+            <div class="notice error" role="alert"><mat-icon>error_outline</mat-icon>{{ historyError() }}</div>
+          } @else if (history().length) {
+            <div class="history-table-scroll">
+              <table class="history-table" [attr.aria-label]="'History for ' + historyClient()?.companyName">
+                <thead>
+                  <tr><th scope="col">Action</th><th scope="col">Changes</th><th scope="col">Date and time</th></tr>
+                </thead>
+                <tbody>
+                  @for (item of history(); track item.occurredAt + item.action) {
+                    <tr>
+                      <td><span class="history-action">{{ item.action }}</span></td>
+                      <td>{{ item.changes || '—' }}</td>
+                      <td class="history-date">{{ item.occurredAt | appDate:'dateTime' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="history-state"><mat-icon>history</mat-icon>No history entries.</div>
+          }
+        </mat-dialog-content>
+        <mat-dialog-actions align="end">
+          <button mat-stroked-button mat-dialog-close type="button">Close</button>
+        </mat-dialog-actions>
+      </ng-template>
+
+      @if (view() !== 'overview') {
+        <div class="workspace-toolbar">
+          <div class="view-caption">
+            <span class="live-indicator"></span>
+            {{ view() === 'onboarding' ? 'Registration workflow' : 'All client accounts' }}
+          </div>
+          <mat-form-field appearance="outline" class="search-field">
+            <mat-icon matPrefix>search</mat-icon>
+            <input matInput [value]="search()" (input)="updateSearch($event)" aria-label="Search clients" placeholder="Search clients by name, ID, email or phone" />
+            @if (search()) {
+              <button mat-icon-button matSuffix type="button" aria-label="Clear search" (click)="search.set('')">
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </mat-form-field>
+        </div>
+      }
+
+      @if (loading() && clients().length === 0) {
+        <div class="loading-panel" role="status"><mat-icon>hourglass_top</mat-icon><span>Loading client accounts…</span></div>
+      } @else if (view() === 'onboarding') {
+        <section class="workflow-view" aria-label="Client onboarding workflow">
+          <div class="workflow-intro"><div><p class="eyebrow">Registration pipeline</p><h2>Client onboarding</h2><p>Follow each request from submission through approval and account activation.</p></div><span class="workflow-total"><strong>{{ clients().length }}</strong> total {{ clients().length === 1 ? 'client' : 'clients' }}</span></div>
+          <div class="workflow-board">
+            @for (stage of onboardingStages; track stage.title) {
+              <section class="workflow-column">
+                <header class="workflow-column-heading"><div class="workflow-stage-icon"><mat-icon>{{ stage.icon }}</mat-icon></div><div><h3>{{ stage.title }}</h3><span>{{ clientsForStatuses(stage.statuses).length }} {{ clientsForStatuses(stage.statuses).length === 1 ? 'client' : 'clients' }}</span></div><mat-icon class="stage-chevron">chevron_right</mat-icon></header>
+                <p class="workflow-description">{{ stage.description }}</p>
+                <div class="workflow-cards">
+                  @for (client of clientsForStatuses(stage.statuses); track client.id) {
+                    <article class="workflow-card">
+                      <div class="workflow-card-top"><span class="company-avatar">{{ companyInitials(client.companyName) }}</span><span [class]="statusClass(client.registrationStatus)">{{ client.registrationStatus }}</span></div>
+                      <strong>{{ client.companyName }}</strong><span class="workflow-code">{{ client.clientCode }}</span>
+                      <div class="workflow-contact"><mat-icon>person_outline</mat-icon>{{ client.contactPersonName }}</div>
+                      <div class="workflow-card-actions"><span>{{ client.documents.length }} {{ client.documents.length === 1 ? 'document' : 'documents' }}</span><button mat-icon-button type="button" [attr.aria-label]="'Edit ' + client.companyName" (click)="openEdit(client)"><mat-icon>arrow_forward</mat-icon></button></div>
+                    </article>
+                  } @empty {
+                    <div class="workflow-empty"><mat-icon>inbox</mat-icon><span>No clients at this stage</span></div>
+                  }
+                </div>
+              </section>
+            }
+          </div>
+          <section class="panel attention-panel workflow-attention">
+            <div class="panel-heading"><div><h2>Requires follow-up</h2><p>Rejected registrations and inactive client accounts</p></div><span class="count-pill">{{ filteredFollowUpClients().length }} clients</span></div>
+            @if (filteredFollowUpClients().length) {
+              <div class="follow-up-list">
+                @for (client of filteredFollowUpClients(); track client.id) {
+                  <div class="follow-up-row"><span class="company-avatar">{{ companyInitials(client.companyName) }}</span><div><strong>{{ client.companyName }}</strong><small>{{ client.clientCode }} · {{ client.registrationStatus }}</small></div><button mat-stroked-button type="button" (click)="openEdit(client)">Review <mat-icon>arrow_forward</mat-icon></button></div>
+                }
+              </div>
+            } @else {
+              <div class="panel-empty"><mat-icon>task_alt</mat-icon><span>No follow-ups at this time.</span></div>
+            }
+          </section>
+        </section>
+      } @else if (view() === 'portfolio') {
+        <section class="portfolio-view" aria-label="Client directory">
+          <div class="metric-grid compact-metrics">
+            <article class="metric-card"><span class="metric-label">All clients</span><strong>{{ clients().length }}</strong><small>Across every registration stage</small></article>
+            <article class="metric-card"><span class="metric-label">In progress</span><strong>{{ inProgressClients().length }}</strong><small>Draft, submitted, or under review</small></article>
+            <article class="metric-card"><span class="metric-label">Approved</span><strong>{{ approvedClients().length }}</strong><small>Registration complete</small></article>
+            <article class="metric-card"><span class="metric-label">Active access</span><strong>{{ activeClients().length }}</strong><small>Portal accounts enabled</small></article>
+          </div>
+          <section class="panel pipeline-panel" aria-labelledby="pipeline-title">
+            <div class="panel-heading"><div><h2 id="pipeline-title">Client lifecycle</h2><p>Current registrations grouped by the status recorded on each account</p></div></div>
+            <div class="pipeline-board">
+              @for (stage of pipelineStages; track stage.title) {
+                <div class="pipeline-stage"><div><span>{{ stage.title }}</span><strong>{{ clientsForStatuses(stage.statuses).length }}</strong></div><small>{{ stage.caption }}</small><div class="pipeline-track"><span [class]="stage.tone" [style.width.%]="chartWidth(clientsForStatuses(stage.statuses).length)"></span></div></div>
+              }
+            </div>
+          </section>
+          <section class="panel directory-panel" aria-labelledby="directory-title">
+            <div class="panel-heading directory-heading">
+              <div><h2 id="directory-title">All client accounts</h2><p>Search, edit, and review client account history</p></div>
+              <div class="directory-actions">
+                <span class="count-pill">{{ filteredClients().length }} records</span>
+                <a mat-stroked-button class="directory-action-button" routerLink="/registrations">
+                  <mat-icon>fact_check</mat-icon>
+                  <span>Client Approvals</span>
+                </a>
+                <button mat-flat-button color="primary" class="directory-action-button" type="button" (click)="openCreate()">
+                  <mat-icon>person_add</mat-icon>
+                  <span>New Client</span>
+                </button>
+              </div>
+            </div>
+            @if (filteredClients().length === 0) {
+              <div class="panel-empty"><mat-icon>search_off</mat-icon><span>{{ search() ? 'No clients match your search.' : 'No client accounts yet.' }}</span></div>
+            } @else {
+              <div class="table-scroll">
+                <table mat-table [dataSource]="filteredClients()">
+                  <ng-container matColumnDef="company"><th mat-header-cell *matHeaderCellDef>Client</th><td mat-cell *matCellDef="let client"><strong>{{ client.companyName }}</strong><small>{{ client.clientCode }}</small></td></ng-container>
+                  <ng-container matColumnDef="contact"><th mat-header-cell *matHeaderCellDef>Contact</th><td mat-cell *matCellDef="let client"><strong>{{ client.contactPersonName }}</strong><small>{{ client.mobileNumber }}</small></td></ng-container>
+                  <ng-container matColumnDef="email"><th mat-header-cell *matHeaderCellDef>Email</th><td mat-cell *matCellDef="let client">{{ client.email }}<small>{{ client.businessCategory || 'Category not provided' }}</small></td></ng-container>
+                  <ng-container matColumnDef="status"><th mat-header-cell *matHeaderCellDef>Status</th><td mat-cell *matCellDef="let client"><span [class]="statusClass(client.registrationStatus)">{{ client.registrationStatus }}</span></td></ng-container>
+                  <ng-container matColumnDef="actions"><th mat-header-cell *matHeaderCellDef>Actions</th><td mat-cell *matCellDef="let client" class="row-actions"><button mat-icon-button type="button" [attr.aria-label]="'Edit ' + client.companyName" (click)="openEdit(client)"><mat-icon>edit</mat-icon></button><button mat-icon-button type="button" [attr.aria-label]="client.isActive ? 'Deactivate ' + client.companyName : 'Activate ' + client.companyName" (click)="toggleActive(client)"><mat-icon>{{ client.isActive ? 'toggle_on' : 'toggle_off' }}</mat-icon></button><button mat-icon-button type="button" [attr.aria-label]="'View history for ' + client.companyName" (click)="viewHistory(client)"><mat-icon>history</mat-icon></button></td></ng-container>
+                  <tr mat-header-row *matHeaderRowDef="columns"></tr><tr mat-row *matRowDef="let row; columns: columns"></tr>
+                </table>
+              </div>
+            }
+          </section>
+        </section>
+      }
+
+      @if (loading() && clients().length > 0) {
+        <div class="refresh-indicator" role="status"><mat-icon>sync</mat-icon>Refreshing client records…</div>
+      }
+
+    </section>

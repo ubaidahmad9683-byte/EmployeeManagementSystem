@@ -1,0 +1,130 @@
+.geography-page {
+  display: grid;
+  min-width: 0;
+  gap: 1.1rem;
+  margin: 0;
+  max-width: none;
+  padding: 0;
+}
+
+.page-heading h1 {
+  margin: 0.2rem 0 0.5rem;
+}
+
+.geography-page .page-heading .eyebrow {
+  color: #dcfff0;
+}
+
+.page-heading p:not(.eyebrow) {
+  color: #dcfff0;
+  margin: 0;
+}
+
+.eyebrow {
+  color: #2563eb;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.catalog-content {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+}
+
+.parent-selector {
+  max-width: 520px;
+  width: 100%;
+}
+
+.catalog-toolbar,
+.catalog-row,
+.row-actions,
+.delete-confirmation,
+.editor-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.catalog-toolbar {
+  justify-content: space-between;
+}
+
+.catalog-toolbar p,
+.loading-message,
+.empty-state {
+  color: #64748b;
+  margin: 0;
+}
+
+.catalog-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.catalog-row {
+  border-bottom: 1px solid #e2e8f0;
+  justify-content: space-between;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.catalog-name {
+  font-weight: 600;
+}
+
+.row-actions {
+  justify-content: flex-end;
+}
+
+.delete-confirmation {
+  color: #991b1b;
+  justify-content: flex-end;
+}
+
+.catalog-editor {
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 520px;
+  padding: 1rem;
+}
+
+.catalog-editor h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.catalog-editor mat-form-field {
+  width: 100%;
+}
+
+.catalog-editor p {
+  color: #64748b;
+  margin: 0;
+}
+
+.error-message {
+  color: #b91c1c;
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .catalog-toolbar {
+    align-items: stretch;
+  }
+
+  .catalog-toolbar button {
+    width: 100%;
+  }
+
+  .catalog-row {
+    align-items: flex-start;
+  }
+}

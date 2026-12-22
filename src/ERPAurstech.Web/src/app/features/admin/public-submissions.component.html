@@ -1,0 +1,377 @@
+<section class="operations public-submissions">
+      @if (error()) { <div class="notice error">{{ error() }}</div> }
+      @if (locationError()) { <div class="notice error">{{ locationError() }}</div> }
+      @if (loading()) { <div class="workspace-message">Loading submissions...</div> }
+
+      <mat-tab-group (selectedIndexChange)="onTabChange($event)">
+        <mat-tab label="Manpower requirements">
+          <div class="submission-toolbar">
+            <mat-form-field appearance="outline">
+              <mat-label>Search manpower requirements</mat-label>
+              <input matInput [value]="clientSearch()" (input)="onClientSearch($event)" />
+              <mat-icon matSuffix>search</mat-icon>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="location-field">
+              <mat-label>Location</mat-label>
+              <mat-select [value]="locationFilter()" (selectionChange)="onLocationFilterChange($event.value)">
+                <mat-option value="">All locations</mat-option>
+                @for (location of clientLocations(); track location) {
+                  <mat-option [value]="location">{{ location }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="filter-field">
+              <mat-label>Status</mat-label>
+              <mat-select [value]="requirementFilter()" (selectionChange)="onRequirementFilterChange($event.value)">
+                <mat-option [value]="null">All submissions</mat-option>
+                <mat-option [value]="true">Requirements available</mat-option>
+                <mat-option [value]="false">No requirements</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <div class="excel-actions" role="group" aria-label="Manpower requirement Excel actions">
+              <button
+                mat-flat-button
+                class="export-button download-button"
+                type="button"
+                [disabled]="exportingRequirements()"
+                (click)="downloadRequirementsExcel()">
+                <mat-icon>download</mat-icon>
+                {{ exportingRequirements() ? 'Preparing...' : 'Download Excel' }}
+              </button>
+              <button
+                mat-flat-button
+                class="export-button upload-button"
+                type="button"
+                [disabled]="importingRequirements()"
+                (click)="requirementsFileInput.click()">
+                <mat-icon>upload</mat-icon>
+                {{ importingRequirements() ? 'Importing...' : 'Upload Excel' }}
+              </button>
+              <input
+                #requirementsFileInput
+                class="excel-file-input"
+                type="file"
+                accept=".xlsx,.xls"
+                (change)="uploadRequirementsExcel($event)" />
+            </div>
+          </div>
+          @if (clientEnquiries().length) {
+            <div class="table-wrap">
+              <table class="submission-table">
+                <thead>
+                  <tr><th>Company</th><th>Location</th><th>Contact person</th><th>Status</th><th>Submitted</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  @for (item of clientEnquiries(); track item.id) {
+                    <tr>
+                      <td><strong>{{ item.companyName }}</strong><small>{{ item.email }}</small></td>
+                      <td>{{ item.location }}</td>
+                      <td><strong>{{ item.contactPersonName }}</strong><small>{{ item.contactPersonPosition }}</small></td>
+                      <td><span class="status-pill">{{ item.requirementAvailable ? 'Requirements available' : 'No requirements' }}</span></td>
+                      <td>{{ item.submittedAt | appDate:'dateTime' }}</td>
+                      <td><button mat-flat-button class="view-button" type="button" (click)="viewClientEnquiry(item)"><mat-icon>visibility</mat-icon>View</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (!loading()) { <p class="empty-note">No manpower requirement submissions found.</p> }
+          <mat-paginator
+            [length]="clientTotalCount()"
+            [pageIndex]="clientPageIndex()"
+            [pageSize]="clientPageSize()"
+            [pageSizeOptions]="[10, 25, 50]"
+            (page)="onClientPage($event)"
+            showFirstLastButtons>
+          </mat-paginator>
+        </mat-tab>
+
+        <mat-tab label="Candidate Information">
+          <div class="submission-toolbar">
+            <mat-form-field appearance="outline">
+              <mat-label>Search candidates</mat-label>
+              <input matInput [value]="employeeSearch()" (input)="onEmployeeSearch($event)" />
+              <mat-icon matSuffix>search</mat-icon>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="filter-field">
+              <mat-label>Experience</mat-label>
+              <mat-select [value]="experienceFilter()" (selectionChange)="onExperienceFilterChange($event.value)">
+                <mat-option value="">All experience types</mat-option>
+                @for (type of experienceTypes; track type) {
+                  <mat-option [value]="type">{{ type }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <div class="excel-actions" role="group" aria-label="Candidate Excel actions">
+              <button
+                mat-flat-button
+                class="export-button download-button"
+                type="button"
+                [disabled]="exportingCandidates()"
+                (click)="downloadCandidatesExcel()">
+                <mat-icon>download</mat-icon>
+                {{ exportingCandidates() ? 'Preparing...' : 'Download Excel' }}
+              </button>
+              <button
+                mat-flat-button
+                class="export-button upload-button"
+                type="button"
+                [disabled]="importingCandidates()"
+                (click)="candidateFileInput.click()">
+                <mat-icon>upload</mat-icon>
+                {{ importingCandidates() ? 'Importing...' : 'Upload Excel' }}
+              </button>
+              <input
+                #candidateFileInput
+                class="excel-file-input"
+                type="file"
+                accept=".xlsx,.xls"
+                (change)="uploadCandidatesExcel($event)" />
+            </div>
+          </div>
+          @if (employeeApplications().length) {
+            <div class="table-wrap">
+              <table class="submission-table">
+                <thead>
+                  <tr><th>Name</th><th>Qualification</th><th>Experience</th><th>Contact</th><th>Submitted</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  @for (item of employeeApplications(); track item.id) {
+                    <tr>
+                      <td><strong>{{ item.fullName }}</strong><small>{{ item.email }}</small></td>
+                      <td>{{ item.qualification }}</td>
+                      <td><span class="status-pill">{{ item.experienceType }}</span></td>
+                      <td><strong>{{ item.contactNumber }}</strong></td>
+                      <td>{{ item.submittedAt | appDate:'dateTime' }}</td>
+                      <td class="action-cell">
+                        <button mat-flat-button class="view-button" type="button" (click)="viewEmployeeApplication(item)"><mat-icon>visibility</mat-icon>View</button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (!loading()) { <p class="empty-note">No candidates found.</p> }
+          <mat-paginator
+            [length]="employeeTotalCount()"
+            [pageIndex]="employeePageIndex()"
+            [pageSize]="employeePageSize()"
+            [pageSizeOptions]="[10, 25, 50]"
+            (page)="onEmployeePage($event)"
+            showFirstLastButtons>
+          </mat-paginator>
+        </mat-tab>
+      </mat-tab-group>
+
+      <ng-template #clientEnquiryDetails>
+        @if (selectedClientEnquiry(); as item) {
+          <h2 mat-dialog-title>Manpower Requirement Details</h2>
+          <mat-dialog-content>
+            <div class="detail-grid client-enquiry-detail-grid">
+              <div class="detail-field"><small>Company name</small><strong>{{ item.companyName }}</strong></div>
+              <div class="detail-field"><small>Company type</small><strong>{{ item.otherCompanyType || item.companyType }}</strong></div>
+              <div class="detail-field"><small>Location</small><strong>{{ item.location }}</strong></div>
+              <div class="detail-field"><small>Contact person</small><strong>{{ item.contactPersonName }}</strong></div>
+              <div class="detail-field"><small>Position</small><strong>{{ item.contactPersonPosition }}</strong></div>
+              <div class="detail-field"><small>Contact number</small><strong>{{ item.contactNumber }}</strong></div>
+              <div class="detail-field"><small>Email</small><strong>{{ item.email }}</strong></div>
+              <div class="detail-field"><small>Submitted</small><strong>{{ item.submittedAt | appDate:'dateTime' }}</strong></div>
+            </div>
+            @if (clientEnquiryActionError()) {
+              <div class="notice error" role="alert">{{ clientEnquiryActionError() }}</div>
+            }
+            <section class="candidate-documents-details identity-documents-details detail-wide" aria-label="Manpower Requirement Documents">
+              <h3>Identity Documents</h3>
+              <ul>
+                <li>
+                  <span class="candidate-document-label">Aadhaar Card Photo</span>
+                  <span class="candidate-document-status">
+                    @if (item.hasAadhaarCardPhoto) {
+                      <span>Uploaded</span>
+                      <span class="candidate-document-actions">
+                        <button mat-icon-button type="button" aria-label="View Aadhaar Card Photo" title="View" (click)="viewClientEnquiryIdentityDocument(item, 'aadhaar-card-photo')">
+                          <mat-icon>visibility</mat-icon>
+                        </button>
+                        <button mat-icon-button type="button" aria-label="Download Aadhaar Card Photo" title="Download" (click)="downloadClientEnquiryIdentityDocument(item, 'aadhaar-card-photo')">
+                          <mat-icon>download</mat-icon>
+                        </button>
+                      </span>
+                    } @else {
+                      <span>Not uploaded</span>
+                    }
+                  </span>
+                </li>
+                <li>
+                  <span class="candidate-document-label">PAN Card Photo</span>
+                  <span class="candidate-document-status">
+                    @if (item.hasPanCardPhoto) {
+                      <span>Uploaded</span>
+                      <span class="candidate-document-actions">
+                        <button mat-icon-button type="button" aria-label="View PAN Card Photo" title="View" (click)="viewClientEnquiryIdentityDocument(item, 'pan-card-photo')">
+                          <mat-icon>visibility</mat-icon>
+                        </button>
+                        <button mat-icon-button type="button" aria-label="Download PAN Card Photo" title="Download" (click)="downloadClientEnquiryIdentityDocument(item, 'pan-card-photo')">
+                          <mat-icon>download</mat-icon>
+                        </button>
+                      </span>
+                    } @else {
+                      <span>Not uploaded</span>
+                    }
+                  </span>
+                </li>
+              </ul>
+            </section>
+            @if (item.requirements.length) {
+              <h3 class="detail-section-title"><mat-icon>assignment</mat-icon> Requirements</h3>
+              <div class="table-wrap">
+                <table class="submission-table detail-table">
+                  <thead><tr><th>Type</th><th>Count</th><th>Shift</th><th>Hours</th><th>Salary</th><th>Experience</th></tr></thead>
+                  <tbody>
+                    @for (requirement of item.requirements; track requirement.id) {
+                      <tr>
+                        <td>{{ requirement.otherCategory || requirement.category }}</td>
+                        <td>{{ requirement.quantity }}</td>
+                        <td>{{ requirement.workingShift }}</td>
+                        <td>{{ requirement.workingHours }}</td>
+                        <td>{{ requirement.salaryRange }}</td>
+                        <td>{{ requirement.experienceRequirement }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </mat-dialog-content>
+          <mat-dialog-actions align="end">
+            @if (pendingClientEnquiryDeleteId() === item.id) {
+              <div class="delete-confirmation" role="group" [attr.aria-label]="'Confirm permanent deletion of ' + item.companyName">
+                <span>Permanently delete this manpower requirement?</span>
+                <button mat-button color="warn" type="button" [disabled]="deletingClientEnquiryId() === item.id" (click)="deleteClientEnquiry(item)">
+                  {{ deletingClientEnquiryId() === item.id ? 'Deleting…' : 'Delete permanently' }}
+                </button>
+                <button mat-button type="button" [disabled]="deletingClientEnquiryId() === item.id" (click)="cancelDeleteClientEnquiry()">
+                  Cancel
+                </button>
+              </div>
+            } @else {
+              <button mat-flat-button class="view-button" type="button" (click)="editClientEnquiry(item)">
+                <mat-icon>edit</mat-icon>Edit
+              </button>
+              <button mat-flat-button class="delete-submission-action" type="button" (click)="confirmDeleteClientEnquiry(item)">
+                <mat-icon>delete</mat-icon>Delete
+              </button>
+            }
+            <button mat-stroked-button mat-dialog-close type="button">Close</button>
+          </mat-dialog-actions>
+        }
+      </ng-template>
+
+      <ng-template #employeeApplicationDetails>
+        @if (selectedEmployeeApplication(); as item) {
+          <h2 mat-dialog-title>Candidate Application Details</h2>
+          <mat-dialog-content>
+            <div class="detail-grid">
+              <div class="detail-field"><small>Name</small><strong>{{ item.fullName }}</strong></div>
+              <div class="detail-field"><small>Date of birth</small><strong>{{ item.dateOfBirth | appDate }}</strong></div>
+              <div class="detail-field"><small>Gender</small><strong>{{ item.gender }}</strong></div>
+              <div class="detail-field"><small>Contact number</small><strong>{{ item.contactNumber }}</strong></div>
+              <div class="detail-field"><small>Email</small><strong>{{ item.email }}</strong></div>
+              <div class="detail-field"><small>Qualification</small><strong>{{ item.qualification }}</strong></div>
+              <div class="detail-field"><small>Work experience</small><strong>{{ item.experienceType }}</strong></div>
+              @if (item.experienceType === 'Experience' && item.experienceYears != null && item.experienceMonths != null) {
+                <div class="detail-field"><small>Experience duration</small><strong>{{ item.experienceYears }} years, {{ item.experienceMonths }} months</strong></div>
+              }
+              <div class="detail-field"><small>Recent salary</small><strong>{{ item.recentSalary ?? '—' }}</strong></div>
+              <div class="detail-field"><small>Expected salary</small><strong>{{ item.expectedSalary ?? '—' }}</strong></div>
+              <div class="detail-field detail-wide"><small>Address</small><strong>{{ item.address }}</strong></div>
+              <div class="detail-field detail-wide"><small>Interested in</small><strong>{{ item.interestedIn.join(', ') }}</strong></div>
+              <div class="detail-field detail-wide"><small>Preferred locations</small><strong>{{ item.preferredLocations.join(', ') }}</strong></div>
+              <section class="candidate-documents-details detail-wide" aria-label="Candidate Documents">
+                <h3>Candidate Documents</h3>
+                <ul>
+                  <li>
+                    <span class="candidate-document-label">Aadhaar Card Photo</span>
+                    <span class="candidate-document-status">
+                      @if (item.hasAadhaarCardPhoto) {
+                        <span>Uploaded</span>
+                        <span class="candidate-document-actions">
+                          <button mat-icon-button type="button" aria-label="View Aadhaar Card Photo" title="View" (click)="viewEmployeeIdentityCardPhoto(item, 'aadhaar-card-photo')">
+                            <mat-icon>visibility</mat-icon>
+                          </button>
+                          <button mat-icon-button type="button" aria-label="Download Aadhaar Card Photo" title="Download" (click)="downloadEmployeeIdentityCardPhoto(item, 'aadhaar-card-photo')">
+                            <mat-icon>download</mat-icon>
+                          </button>
+                        </span>
+                      } @else {
+                        <span>Not uploaded</span>
+                      }
+                    </span>
+                  </li>
+                  <li>
+                    <span class="candidate-document-label">PAN Card Photo</span>
+                    <span class="candidate-document-status">
+                      @if (item.hasPanCardPhoto) {
+                        <span>Uploaded</span>
+                        <span class="candidate-document-actions">
+                          <button mat-icon-button type="button" aria-label="View PAN Card Photo" title="View" (click)="viewEmployeeIdentityCardPhoto(item, 'pan-card-photo')">
+                            <mat-icon>visibility</mat-icon>
+                          </button>
+                          <button mat-icon-button type="button" aria-label="Download PAN Card Photo" title="Download" (click)="downloadEmployeeIdentityCardPhoto(item, 'pan-card-photo')">
+                            <mat-icon>download</mat-icon>
+                          </button>
+                        </span>
+                      } @else {
+                        <span>Not uploaded</span>
+                      }
+                    </span>
+                  </li>
+                  <li>
+                    <span class="candidate-document-label">Resume</span>
+                    <span class="candidate-document-status">
+                      @if (item.resumeFileName) {
+                        <span>Uploaded</span>
+                        <span class="candidate-document-actions">
+                          <button mat-icon-button type="button" aria-label="View resume" title="View" (click)="viewEmployeeResume(item)">
+                            <mat-icon>visibility</mat-icon>
+                          </button>
+                          <button mat-icon-button type="button" aria-label="Download resume" title="Download" (click)="downloadEmployeeResume(item)">
+                            <mat-icon>download</mat-icon>
+                          </button>
+                        </span>
+                      } @else {
+                        <span>Not uploaded</span>
+                      }
+                    </span>
+                  </li>
+                </ul>
+              </section>
+              <div class="detail-field"><small>Submitted</small><strong>{{ item.submittedAt | appDate:'dateTime' }}</strong></div>
+            </div>
+            @if (applicationActionError()) {
+              <div class="notice error" role="alert">{{ applicationActionError() }}</div>
+            }
+          </mat-dialog-content>
+          <mat-dialog-actions align="end">
+            @if (pendingDeleteId() === item.id) {
+              <div class="delete-confirmation" role="group" [attr.aria-label]="'Confirm permanent deletion of ' + item.fullName">
+                <span>Permanently delete this application?</span>
+                <button mat-button color="warn" type="button" [disabled]="deletingApplicationId() === item.id" (click)="deleteEmployeeApplication(item)">
+                  {{ deletingApplicationId() === item.id ? 'Deleting…' : 'Delete permanently' }}
+                </button>
+                <button mat-button type="button" [disabled]="deletingApplicationId() === item.id" (click)="cancelDeleteEmployeeApplication()">
+                  Cancel
+                </button>
+              </div>
+            } @else {
+              <button mat-flat-button class="view-button" type="button" (click)="editEmployeeApplication(item)">
+                <mat-icon>edit</mat-icon>Edit
+              </button>
+              <button mat-flat-button class="delete-submission-action" type="button" (click)="confirmDeleteEmployeeApplication(item)">
+                <mat-icon>delete</mat-icon>Delete
+              </button>
+            }
+            <button mat-stroked-button mat-dialog-close type="button">Close</button>
+          </mat-dialog-actions>
+        }
+      </ng-template>
+    </section>

@@ -1,0 +1,44 @@
+<h2 mat-dialog-title>{{ data.user ? 'Edit User' : 'Create User' }}</h2>
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <mat-dialog-content class="dialog-fields">
+        <mat-form-field appearance="outline" [class.edit-user-email]="!!data.user">
+          <mat-label>Email</mat-label>
+          <input matInput type="email" formControlName="email" [readonly]="!!data.user" />
+        </mat-form-field>
+        @if (!data.user) {
+          <mat-form-field appearance="outline">
+            <mat-label>Temporary password</mat-label>
+            <input matInput type="password" formControlName="password" autocomplete="new-password" />
+            <mat-hint>At least 12 characters; Identity enforces complexity.</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Confirm password</mat-label>
+            <input matInput type="password" formControlName="confirmPassword" autocomplete="new-password" />
+          </mat-form-field>
+          @if (form.hasError('passwordMismatch')) {
+            <p class="password-mismatch" role="alert">Passwords do not match.</p>
+          }
+        }
+        <mat-form-field appearance="outline">
+          <mat-label>Phone number</mat-label>
+          <input matInput formControlName="phoneNumber" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Roles</mat-label>
+          <mat-select multiple formControlName="roles">
+            @for (role of selectableRoles; track role.id) {
+              <mat-option [value]="role.name"
+                [disabled]="role.name === 'Client' || role.name === 'Employee'">
+                {{ role.name }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button type="button" mat-dialog-close>Cancel</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid">
+          {{ data.user ? 'Save changes' : 'Create user' }}
+        </button>
+      </mat-dialog-actions>
+    </form>

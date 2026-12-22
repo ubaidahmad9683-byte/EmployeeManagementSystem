@@ -1,0 +1,43 @@
+<div class="app-date-input" [class.with-time]="includeTime">
+      @if (labelAbove) {
+        <span class="external-label">{{ label }}@if (required) { <span class="required-marker">*</span> }</span>
+      }
+      <mat-form-field appearance="outline" floatLabel="always" [subscriptSizing]="subscriptSizing">
+        @if (!labelAbove) { <mat-label>{{ label }}</mat-label> }
+        <input
+          matInput
+          [matDatepicker]="picker"
+          [min]="minDate"
+          [max]="maxDate"
+          placeholder="dd-mm-yyyy"
+          [formControl]="dateControl"
+          [required]="required"
+          [attr.aria-label]="label"
+          (blur)="markTouched()"
+        />
+        <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
+        <mat-datepicker #picker></mat-datepicker>
+        @if (dateControl.hasError('required') && dateControl.touched) {
+          <mat-error>{{ label }} is required.</mat-error>
+        }
+        @if (dateControl.hasError('matDatepickerParse') && dateControl.touched) {
+          <mat-error>Enter a valid date.</mat-error>
+        }
+      </mat-form-field>
+      @if (includeTime) {
+        <mat-form-field appearance="outline" floatLabel="always">
+          <mat-label>Time</mat-label>
+          <input
+            matInput
+            type="time"
+            [formControl]="timeControl"
+            [required]="required"
+            aria-label="Time"
+            (blur)="markTouched()"
+          />
+          @if (timeControl.hasError('required') && timeControl.touched) {
+            <mat-error>Time is required.</mat-error>
+          }
+        </mat-form-field>
+      }
+    </div>

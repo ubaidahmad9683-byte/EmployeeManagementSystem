@@ -1,0 +1,210 @@
+<section class="registration-page client-enquiry-page" aria-labelledby="enquiry-title">
+      <header class="registration-page-heading client-enquiry-heading">
+        <div>
+          <p class="registration-eyebrow"><mat-icon>assignment</mat-icon> CLIENT REQUIREMENT</p>
+          <h1 id="enquiry-title">Submit a Manpower Requirement</h1>
+          <p class="story-description">Share your company and hiring needs. No sign-in is required.</p>
+        </div>
+      </header>
+
+      <mat-card class="auth-card registration-card">
+        <mat-card-content>
+          @if (submission(); as result) {
+            <div class="registration-result" role="status">
+              <mat-icon aria-hidden="true">task_alt</mat-icon>
+              <h2>Requirement Submitted Successfully</h2>
+              <p>Aadhaar Card and PAN Card uploaded successfully.</p>
+              <p>Your enquiry has been received by our team.</p>
+              <span class="reference-code">{{ result.enquiryId }}</span>
+              <span class="status-pill">{{ result.requirementsSaved }} requirement(s) saved</span>
+            </div>
+            <button mat-flat-button color="primary" type="button" class="success-link" (click)="resetForm()">Submit another request</button>
+          } @else {
+            <div class="card-heading">
+              <span class="card-heading-icon"><mat-icon>business</mat-icon></span>
+              <div><h2>Client details</h2></div>
+            </div>
+            @if (error()) {
+              <div class="registration-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div>
+            }
+
+            <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+              <div class="field-grid">
+                <app-custom-search-dropdown
+                  label="Company type"
+                  placeholder="Company type"
+                  [required]="true"
+                  [showLabel]="false"
+                  [options]="companyTypes"
+                  formControlName="companyType"
+                />
+                @if (form.controls.companyType.value === 'Other') {
+                  <mat-form-field appearance="outline">
+                    <mat-label>Other company type</mat-label>
+                    <input matInput formControlName="otherCompanyType" required />
+                  </mat-form-field>
+                }
+                <mat-form-field appearance="outline">
+                  <mat-label>Company name</mat-label>
+                  <input matInput formControlName="companyName" autocomplete="organization" required />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Location</mat-label>
+                  <input matInput formControlName="location" required />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Contact person</mat-label>
+                  <input matInput formControlName="contactPersonName" autocomplete="name" required />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Contact person position</mat-label>
+                  <input matInput formControlName="contactPersonPosition" required />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Contact number</mat-label>
+                  <input matInput type="tel" formControlName="contactNumber" autocomplete="tel" required />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Email</mat-label>
+                  <input matInput type="email" formControlName="email" autocomplete="email" required />
+                </mat-form-field>
+
+                <section class="candidate-documents full-width" aria-label="Client identity documents">
+                  <div class="candidate-documents-heading">
+                    <h2>Identity Documents</h2>
+                    <p>Mandatory. PDF, PNG, or JPEG files up to 10 MB each.</p>
+                  </div>
+                  <div class="candidate-document-grid">
+                    <div class="resume-upload-card candidate-document-upload">
+                      <label for="manpower-aadhaar-card-photo">
+                        <mat-icon aria-hidden="true">upload_file</mat-icon>
+                        <span>{{ aadhaarCardPhoto()?.name || 'Aadhaar Card Photo *' }}</span>
+                      </label>
+                      <input
+                        id="manpower-aadhaar-card-photo"
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                        aria-label="Upload Aadhaar Card Photo"
+                        [disabled]="loading()"
+                        (change)="selectIdentityDocument('aadhaar', $event)"
+                      />
+                      @if (aadhaarPhotoError()) {
+                        <span class="identity-document-error" role="alert">{{ aadhaarPhotoError() }}</span>
+                      }
+                      @if (aadhaarUploadStatus()) {
+                        <span class="identity-document-success" role="status">
+                          <mat-icon aria-hidden="true">check_circle</mat-icon>
+                          {{ aadhaarUploadStatus() }}
+                        </span>
+                      }
+                    </div>
+                    <div class="resume-upload-card candidate-document-upload">
+                      <label for="manpower-pan-card-photo">
+                        <mat-icon aria-hidden="true">upload_file</mat-icon>
+                        <span>{{ panCardPhoto()?.name || 'PAN Card Photo *' }}</span>
+                      </label>
+                      <input
+                        id="manpower-pan-card-photo"
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                        aria-label="Upload PAN Card Photo"
+                        [disabled]="loading()"
+                        (change)="selectIdentityDocument('pan', $event)"
+                      />
+                      @if (panPhotoError()) {
+                        <span class="identity-document-error" role="alert">{{ panPhotoError() }}</span>
+                      }
+                      @if (panUploadStatus()) {
+                        <span class="identity-document-success" role="status">
+                          <mat-icon aria-hidden="true">check_circle</mat-icon>
+                          {{ panUploadStatus() }}
+                        </span>
+                      }
+                    </div>
+                  </div>
+                </section>
+
+                <div class="requirement-toggle">
+                  <span class="requirement-toggle-label">Requirement available?</span>
+                  <mat-button-toggle-group
+                    class="requirement-toggle-group"
+                    [value]="form.controls.requirementAvailable.value"
+                    (change)="setRequirementAvailable($event.value)"
+                    aria-label="Requirement available"
+                  >
+                    <mat-button-toggle [value]="true">Yes</mat-button-toggle>
+                    <mat-button-toggle [value]="false">No</mat-button-toggle>
+                  </mat-button-toggle-group>
+                </div>
+              </div>
+
+              @if (form.controls.requirementAvailable.value) {
+                <div class="field-grid" formArrayName="requirements">
+                  @for (requirement of requirements.controls; track $index) {
+                    <section class="requirement-group full-width" [formGroupName]="$index">
+                      <div class="requirement-heading">
+                        <h3>Requirement {{ $index + 1 }}</h3>
+                        @if (requirements.length > 1) {
+                          <button mat-button type="button" (click)="removeRequirement($index)"><mat-icon>close</mat-icon> Remove</button>
+                        }
+                      </div>
+                      <div class="field-grid">
+                        <app-custom-search-dropdown
+                          label="Type of requirement"
+                          placeholder="Type of requirement"
+                          [required]="true"
+                          [showLabel]="false"
+                          [options]="requirementCategories"
+                          formControlName="category"
+                        />
+                        @if (isOtherRequirementCategory($index)) {
+                          <mat-form-field appearance="outline"><mat-label>Other requirement</mat-label><input matInput formControlName="otherCategory" required /></mat-form-field>
+                        }
+                        <mat-form-field appearance="outline"><mat-label>Number of requirements</mat-label><input matInput type="number" min="1" max="100000" formControlName="quantity" required /></mat-form-field>
+                        <app-custom-search-dropdown
+                          label="Working shift"
+                          placeholder="Working shift"
+                          [required]="true"
+                          [showLabel]="false"
+                          [options]="workingShifts"
+                          formControlName="workingShift"
+                        />
+                        <app-custom-search-dropdown
+                          label="Working hours"
+                          placeholder="Working hours"
+                          [required]="true"
+                          [showLabel]="false"
+                          [options]="workingHoursLabels"
+                          formControlName="workingHours"
+                        />
+                        <app-custom-search-dropdown
+                          label="Salary"
+                          placeholder="Salary"
+                          [required]="true"
+                          [showLabel]="false"
+                          [options]="salaryRanges"
+                          formControlName="salaryRange"
+                        />
+                        <app-custom-search-dropdown
+                          label="Experience / fresher"
+                          placeholder="Experience / fresher"
+                          [required]="true"
+                          [showLabel]="false"
+                          [options]="experienceOptions"
+                          formControlName="experienceRequirement"
+                        />
+                      </div>
+                    </section>
+                  }
+                  <button mat-stroked-button type="button" class="full-width" (click)="addRequirement()"><mat-icon>add</mat-icon> Add another requirement</button>
+                </div>
+              }
+
+              <button mat-flat-button color="primary" type="submit" class="submit-button" [disabled]="loading()">
+                {{ loading() ? 'Submitting…' : 'Submit requirement' }}
+              </button>
+            </form>
+          }
+        </mat-card-content>
+      </mat-card>
+    </section>

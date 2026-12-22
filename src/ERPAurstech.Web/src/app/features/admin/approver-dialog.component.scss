@@ -1,0 +1,21 @@
+h2[mat-dialog-title] {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .approver-dialog-fields {
+      display: grid;
+      gap: 0.4rem;
+      padding-top: 0.4rem;
+    }
+
+    mat-form-field {
+      width: 100%;
+    }
+
+    mat-dialog-actions {
+      gap: 0.5rem;
+      padding-bottom: 1.25rem;
+    }

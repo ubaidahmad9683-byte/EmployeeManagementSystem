@@ -1,0 +1,32 @@
+<table>
+  <tr>
+    <th>Company Type</th>
+    <th>Company Name</th>
+    <th>Location</th>
+    <th>Contact Person</th>
+    <th>Position</th>
+    <th>Contact Number</th>
+    <th>Email</th>
+    <th>Category</th>
+    <th>Quantity</th>
+    <th>Working Shift</th>
+    <th>Working Hours</th>
+    <th>Salary Range</th>
+    <th>Experience</th>
+  </tr>
+  <tr>
+    <td>Hospital</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td>Skilled</td>
+    <td>1</td>
+    <td>Day</td>
+    <td>8</td>
+    <td>10K - 12K</td>
+    <td>Fresher</td>
+  </tr>
+</table>

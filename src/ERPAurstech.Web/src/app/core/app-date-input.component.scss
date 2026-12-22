@@ -1,0 +1,26 @@
+:host {
+      display: block;
+      min-width: 0;
+    }
+
+    .app-date-input {
+      display: block;
+    }
+
+    .external-label {
+      display: block;
+      margin-bottom: 4px;
+      color: #172b4d;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .app-date-input.with-time {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(8rem, 0.55fr);
+      gap: 0.75rem;
+    }
+
+    mat-form-field {
+      width: 100%;
+    }

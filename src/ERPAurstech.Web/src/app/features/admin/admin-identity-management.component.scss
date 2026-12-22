@@ -1,0 +1,284 @@
+:host {
+  display: block;
+}
+
+.identity-page {
+  display: grid;
+  gap: 1rem;
+  margin: 0 auto;
+  max-width: 1440px;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.page-heading h1 {
+  margin: 0;
+  color: #17243a;
+  font-size: clamp(1.5rem, 2.5vw, 1.8rem);
+  letter-spacing: -0.035em;
+}
+
+.page-heading p {
+  margin: 0.4rem 0 0;
+  color: #77849a;
+  font-size: 0.78rem;
+}
+
+.tab-content {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 0.25rem;
+}
+
+.account-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dfe4eb;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.account-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #e8ecf1;
+  padding: 1rem 1.25rem;
+}
+
+.account-panel-heading h2 {
+  margin: 0;
+  color: #263650;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.account-panel-heading p {
+  margin: 0.45rem 0 0;
+  color: #45617e;
+  font-size: 0.7rem;
+}
+
+.account-panel-heading button {
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 0 1rem;
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.account-panel-heading button mat-icon {
+  margin-right: 0.25rem;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem 0.25rem;
+}
+
+.toolbar mat-form-field {
+  width: min(250px, 100%);
+  margin-bottom: -1.25rem;
+}
+
+.table-scroll {
+  overflow: auto;
+  margin-top: 0.25rem;
+}
+
+table[mat-table] {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+table[mat-table] th {
+  border-bottom: 1px solid #e8ecf1;
+  padding: 0.72rem 1.25rem;
+  color: #78869c;
+  font-size: 0.63rem;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+table[mat-table] td {
+  border-bottom: 1px solid #edf0f4;
+  padding: 0.65rem 1.25rem;
+  color: #41536b;
+  font-size: 0.74rem;
+  vertical-align: middle;
+}
+
+table[mat-table] tr:last-child td {
+  border-bottom: 0;
+}
+
+table[mat-table] td strong,
+table[mat-table] td small {
+  display: block;
+}
+
+table[mat-table] td strong {
+  color: #2b3a51;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+table[mat-table] td small {
+  margin-top: 0.15rem;
+  color: #738198;
+  font-size: 0.67rem;
+}
+
+.account-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #52657e;
+  white-space: nowrap;
+}
+
+.account-status input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #0866c6;
+  cursor: pointer;
+}
+
+.row-actions {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.row-actions button {
+  color: #65758d;
+}
+
+.error-message {
+  margin: 0.75rem 1.25rem;
+  color: #b42318;
+  font-size: 0.8rem;
+}
+
+.loading-message {
+  margin: 1.25rem;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.empty-cell {
+  padding: 1.25rem !important;
+  color: #738198 !important;
+  text-align: center;
+}
+
+.status {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 0.8rem;
+}
+
+.status.inactive {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.section-hint {
+  margin: 0;
+  color: #64748b;
+}
+
+.permission-scroll {
+  max-height: 72vh;
+}
+
+.permission-table {
+  min-width: 900px;
+  border-collapse: collapse;
+}
+
+.permission-table th,
+.permission-table td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.75rem;
+  text-align: left;
+}
+
+.permission-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8fafc;
+}
+
+.permission-table tbody th {
+  min-width: 230px;
+}
+
+.permission-table small {
+  display: block;
+  margin-top: 0.25rem;
+  color: #64748b;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.grant-select {
+  width: 100%;
+  min-width: 145px;
+}
+
+.dialog-fields {
+  display: grid;
+  min-width: 0;
+  width: 100%;
+  min-height: 220px;
+  align-content: start;
+  box-sizing: border-box;
+  gap: 0.5rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.password-mismatch {
+  margin: -0.5rem 0 0;
+  color: #b42318;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 700px) {
+  .account-panel-heading {
+    align-items: flex-start;
+  }
+
+  .account-panel-heading button {
+    flex: 0 0 auto;
+  }
+
+  .toolbar {
+    align-items: stretch;
+  }
+
+  .toolbar mat-form-field {
+    width: 100%;
+  }
+
+  table[mat-table] {
+    min-width: 600px;
+  }
+}
+
+@media (max-width: 420px) {
+  .account-panel-heading {
+    flex-direction: column;
+  }
+}

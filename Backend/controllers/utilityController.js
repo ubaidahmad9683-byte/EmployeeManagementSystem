@@ -1,0 +1,284 @@
+const fs = require("fs");
+const path = require("path");
+const pool = require("../config/database");
+
+const uploadRoot = process.env.UPLOAD_ROOT || "C:\\ERP\\Uploads";
+
+function escapeCsv(value) {
+  const text = value == null ? "" : String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function pdfBuffer(title, lines) {
+  const safeLines = [title, ...lines].map((line) => String(line).replace(/[^\x20-\x7E]/g, " ").slice(0, 180));
+  const stream = `BT\n/F1 12 Tf\n72 760 Td\n${safeLines.map((line, index) => `${index ? "0 -18 Td\n" : ""}(${line.replace(/([\\()])/g, "\\$1")}) Tj`).join("\n")}\nET`;
+  const objectBodies = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let i = 0; i < objectBodies.length; i++) {
+    offsets.push(Buffer.byteLength(pdf));
+    pdf += `${i + 1} 0 obj\n${objectBodies[i]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(pdf);
+  let xref = `xref\n0 ${objectBodies.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objectBodies.length; i++) xref += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  pdf += xref + `trailer\n<< /Size ${objectBodies.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return Buffer.from(pdf);
+}
+
+async function report(req, res, next) {
+  try {
+    const [tables] = await pool.query(
+      `SELECT
+         (SELECT COUNT(*) FROM \`Clients\`) AS clients,
+         (SELECT COUNT(*) FROM \`Employees\`) AS employees,
+         (SELECT COUNT(*) FROM \`JobPosts\` WHERE \`Status\` = 'Published') AS publishedJobs,
+         (SELECT COUNT(*) FROM \`JobApplications\`) AS jobApplications,
+         (SELECT COUNT(*) FROM \`EmployeeAssignments\` WHERE \`Status\` = 'Active') AS activeAssignments,
+         (SELECT COUNT(*) FROM \`Invoices\`) AS invoices,
+         (SELECT COALESCE(SUM(\`TotalAmount\`), 0) FROM \`Invoices\`) AS invoicedTotal,
+         (SELECT COALESCE(SUM(\`Amount\`), 0) FROM \`Payments\`) AS recordedPayments,
+         (SELECT COUNT(*) FROM \`SafetySlips\`) AS safetySlips,
+         (SELECT COUNT(*) FROM \`PerformanceSheets\`) AS performanceSheets,
+         (SELECT COUNT(*) FROM \`Referrals\`) AS referrals,
+         (SELECT COUNT(*) FROM \`ManpowerRequirements\`) AS manpowerRequirements,
+         (SELECT COUNT(*) FROM \`BillingRecords\`) AS billingRecords`,
+    );
+    const row = tables[0] || {};
+    res.json({
+      invoices: Number(row.invoices || 0),
+      employees: Number(row.employees || 0),
+      clients: Number(row.clients || 0),
+      invoicedTotal: Number(row.invoicedTotal || 0),
+      publishedJobs: Number(row.publishedJobs || 0),
+      jobApplications: Number(row.jobApplications || 0),
+      activeAssignments: Number(row.activeAssignments || 0),
+      recordedPayments: Number(row.recordedPayments || 0),
+      safetySlips: Number(row.safetySlips || 0),
+      performanceSheets: Number(row.performanceSheets || 0),
+      referrals: Number(row.referrals || 0),
+      manpowerRequirements: Number(row.manpowerRequirements || 0),
+      billingRecords: Number(row.billingRecords || 0),
+    });
+  } catch (error) { next(error); }
+}
+
+async function billingDashboard(req, res, next) {
+  try {
+    const [[row]] = await pool.query(
+      `SELECT
+         (SELECT COUNT(*) FROM \`BillingRecords\` WHERE \`Status\` = 'Draft') AS draftBillings,
+         (SELECT COUNT(*) FROM \`BillingRecords\` WHERE \`Status\` IN ('Submitted', 'Pending', 'Awaiting Approval')) AS awaitingApproval,
+         (SELECT COUNT(*) FROM \`BillingRecords\` WHERE \`Status\` = 'Approved') AS approvedBillings,
+         (SELECT COUNT(*) FROM \`Invoices\`) AS issuedInvoices,
+         (SELECT COUNT(*) FROM \`Invoices\`
+           WHERE \`Status\` NOT IN ('Paid', 'Partially Paid') AND \`DueDate\` < UTC_DATE()) AS overdueInvoices,
+         (SELECT COUNT(*) FROM \`Invoices\` WHERE \`Status\` = 'Paid') AS paidInvoices,
+         (SELECT COUNT(*) FROM \`Invoices\` WHERE \`Status\` = 'Partially Paid') AS partiallyPaidInvoices,
+         (SELECT COUNT(*) FROM \`Invoices\`
+           WHERE \`Status\` NOT IN ('Paid', 'Partially Paid')
+             AND (\`DueDate\` >= UTC_DATE() OR \`DueDate\` IS NULL)) AS pendingInvoices,
+         (SELECT COALESCE(MAX(\`SellerStateCodeSnapshot\`), '')
+           FROM \`Invoices\`) AS sellerStateCode`,
+    );
+    const [outstandingRows] = await pool.query(
+      `SELECT i.\`CurrencyCode\` AS currencyCode,
+              SUM(GREATEST(i.\`TotalAmount\` - COALESCE(p.\`paidAmount\`, 0), 0)) AS amount
+       FROM \`Invoices\` AS i
+       LEFT JOIN (
+         SELECT \`InvoiceId\`, SUM(\`Amount\`) AS paidAmount
+         FROM \`Payments\`
+         GROUP BY \`InvoiceId\`
+       ) AS p ON p.\`InvoiceId\` = i.\`Id\`
+       WHERE i.\`Status\` <> 'Paid'
+       GROUP BY i.\`CurrencyCode\``,
+    );
+    const outstandingByCurrency = Object.fromEntries(
+      outstandingRows.map((item) => [item.currencyCode, Number(item.amount || 0)]),
+    );
+    res.json({
+      draftBillings: Number(row?.draftBillings || 0),
+      awaitingApproval: Number(row?.awaitingApproval || 0),
+      approvedBillings: Number(row?.approvedBillings || 0),
+      issuedInvoices: Number(row?.issuedInvoices || 0),
+      overdueInvoices: Number(row?.overdueInvoices || 0),
+      paidInvoices: Number(row?.paidInvoices || 0),
+      partiallyPaidInvoices: Number(row?.partiallyPaidInvoices || 0),
+      pendingInvoices: Number(row?.pendingInvoices || 0),
+      outstandingByCurrency,
+      sellerStateCode: String(row?.sellerStateCode || ""),
+    });
+  } catch (error) { next(error); }
+}
+
+async function revenueTrend(req, res, next) {
+  try {
+    const months = Math.min(Math.max(Number(req.query.months) || 6, 1), 24);
+    const [rows] = await pool.query(
+      `SELECT YEAR(COALESCE(InvoiceDate, CreatedAt)) AS year,
+              MONTH(COALESCE(InvoiceDate, CreatedAt)) AS month,
+              'INR' AS currencyCode,
+              COALESCE(SUM(TotalAmount), 0) AS invoicedTotal,
+              0 AS paymentsReceived
+       FROM Invoices
+       WHERE COALESCE(InvoiceDate, CreatedAt) >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
+       GROUP BY YEAR(COALESCE(InvoiceDate, CreatedAt)), MONTH(COALESCE(InvoiceDate, CreatedAt))
+       ORDER BY year, month`,
+      [months],
+    );
+    res.json(rows.map((row) => ({
+      year: Number(row.year),
+      month: Number(row.month),
+      currencyCode: String(row.currencyCode || "INR"),
+      invoicedTotal: Number(row.invoicedTotal || 0),
+      paymentsReceived: Number(row.paymentsReceived || 0),
+    })));
+  } catch (error) { next(error); }
+}
+
+async function exportReport(req, res, next) {
+  try {
+    const [rows] = await pool.query("SELECT * FROM Invoices LIMIT 10000");
+    const columns = rows.length ? Object.keys(rows[0]) : ["InvoiceNumber", "Status", "TotalAmount"];
+    const csv = [columns.map(escapeCsv).join(","), ...rows.map((row) => columns.map((column) => escapeCsv(row[column])).join(","))].join("\n");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", "attachment; filename=\"erp-report.csv\"");
+    res.send(csv);
+  } catch (error) { next(error); }
+}
+
+async function outstanding(req, res, next) {
+  try {
+    const [rows] = await pool.query("SELECT * FROM Invoices WHERE Status <> 'Paid' ORDER BY DueDate");
+    res.json(rows);
+  } catch (error) { next(error); }
+}
+
+async function invoicePdf(req, res, next) {
+  try {
+    const [rows] = await pool.query("SELECT * FROM Invoices WHERE Id=? LIMIT 1", [req.params.invoiceId]);
+    if (!rows.length) return res.status(404).json({ error: "Not found" });
+    const invoice = rows[0];
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename=\"${invoice.InvoiceNumber || invoice.Id}.pdf\"`);
+    res.send(pdfBuffer(`Invoice ${invoice.InvoiceNumber || invoice.Id}`, [
+      `Status: ${invoice.Status || ""}`,
+      `Total: ${invoice.TotalAmount || ""}`,
+      `Due: ${invoice.DueDate || ""}`,
+    ]));
+  } catch (error) { next(error); }
+}
+
+async function billingPdf(req, res, next) {
+  try {
+    const [rows] = await pool.query("SELECT * FROM BillingRecords WHERE Id=? LIMIT 1", [req.params.billingId]);
+    if (!rows.length) return res.status(404).json({ error: "Not found" });
+    const billing = rows[0];
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename=\"${billing.BillingNumber || billing.Id}.pdf\"`);
+    res.send(pdfBuffer(`Billing ${billing.BillingNumber || billing.Id}`, [
+      `Status: ${billing.Status || ""}`,
+      `Total: ${billing.GrandTotal || ""}`,
+      `Period: ${billing.PeriodStart || ""} - ${billing.PeriodEnd || ""}`,
+    ]));
+  } catch (error) { next(error); }
+}
+
+function statusUpdate(table, idColumn, statusColumn = "Status") {
+  if (![table, idColumn, statusColumn].every((value) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(value))) {
+    throw new Error("Invalid status update configuration");
+  }
+  return async (req, res, next) => {
+    const id = req.params[Object.keys(req.params)[0]];
+    const status = req.body?.status || req.params.status || req.body?.[statusColumn] || req.params.billingAction || req.params.invoiceAction ||
+      (req.route?.path ? String(req.route.path).split("/").filter(Boolean).pop() : null);
+    if (!status) return res.status(400).json({ error: "Status is required" });
+    try {
+      const [result] = await pool.execute(
+        `UPDATE \`${table}\` SET \`${statusColumn}\`=? WHERE \`${idColumn}\`=?`,
+        [status, id],
+      );
+      if (!result.affectedRows) return res.status(404).json({ error: "Not found" });
+      res.json({ id, status });
+    } catch (error) { next(error); }
+  };
+}
+
+async function sendAttachment(req, res, next) {
+  try {
+    const attachmentId = req.params.attachmentId;
+    const [rows] = await pool.execute("SELECT * FROM FileAttachments WHERE Id=? LIMIT 1", [attachmentId]);
+    if (!rows.length) return res.status(404).json({ error: "Attachment not found" });
+    const attachment = rows[0];
+    const candidates = [attachment.StorageKey, path.join(uploadRoot, attachment.StorageKey || ""), path.join(uploadRoot, attachment.Id)];
+    const file = candidates.find((candidate) => candidate && fs.existsSync(candidate));
+    if (!file) return res.status(404).json({ error: "Stored file not found" });
+    res.type(attachment.MediaType || "application/octet-stream");
+    res.sendFile(path.resolve(file));
+  } catch (error) { next(error); }
+}
+
+function sendLinkedAttachment(table, entityColumn, attachmentColumn) {
+  return async (req, res, next) => {
+    const entityId = req.params.enquiryId || req.params.applicationId || req.params.employeeId;
+    try {
+      const [rows] = await pool.execute(
+        `SELECT f.* FROM \`${table}\` l JOIN FileAttachments f ON f.Id=l.\`${attachmentColumn}\` WHERE l.\`${entityColumn}\`=? LIMIT 1`,
+        [entityId],
+      );
+      if (!rows.length) return res.status(404).json({ error: "Attachment not found" });
+      req.params.attachmentId = rows[0].Id;
+      return sendAttachment(req, res, next);
+    } catch (error) { return next(error); }
+  };
+}
+
+function sendDirectAttachment(table, entityColumn, attachmentColumn) {
+  return async (req, res, next) => {
+    const entityId = req.params.enquiryId || req.params.applicationId;
+    try {
+      const [rows] = await pool.execute(
+        `SELECT f.* FROM \`${table}\` e JOIN FileAttachments f ON f.Id=e.\`${attachmentColumn}\` WHERE e.\`${entityColumn}\`=? LIMIT 1`,
+        [entityId],
+      );
+      if (!rows.length) return res.status(404).json({ error: "Attachment not found" });
+      req.params.attachmentId = rows[0].Id;
+      return sendAttachment(req, res, next);
+    } catch (error) { return next(error); }
+  };
+}
+
+async function publicResume(req, res, next) {
+  try {
+    const [rows] = await pool.execute("SELECT ResumeFileName,ResumeMediaType,ResumeData FROM PublicEmployeeApplications WHERE Id=? LIMIT 1", [req.params.applicationId]);
+    if (!rows.length || !rows[0].ResumeData) return res.status(404).json({ error: "Resume not found" });
+    res.type(rows[0].ResumeMediaType || "application/octet-stream");
+    res.setHeader("Content-Disposition", `inline; filename="${rows[0].ResumeFileName || "resume"}"`);
+    res.send(rows[0].ResumeData);
+  } catch (error) { next(error); }
+}
+
+async function uploadDocument(req, res, next) {
+  try {
+    const base64 = req.body?.base64 || req.body?.data;
+    if (!base64) return res.status(400).json({ error: "base64 file data is required" });
+    fs.mkdirSync(uploadRoot, { recursive: true });
+    const fileName = path.basename(req.body.fileName || `upload-${Date.now()}`);
+    const filePath = path.join(uploadRoot, fileName);
+    fs.writeFileSync(filePath, Buffer.from(base64, "base64"));
+    const id = require("crypto").randomUUID();
+    await pool.execute(
+      "INSERT INTO FileAttachments (Id,StorageKey,OriginalFileName,MediaType,ByteLength,UploadedByUserId,UploadedAt,MalwareScanStatus) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP(6), 'Pending')",
+      [id, filePath, fileName, req.body.mediaType || "application/octet-stream", fs.statSync(filePath).size, req.user?.sub || null],
+    );
+    res.status(201).json({ id, storageKey: filePath, originalFileName: fileName });
+  } catch (error) { next(error); }
+}
+
+module.exports = { report, billingDashboard, revenueTrend, exportReport, outstanding, invoicePdf, billingPdf, statusUpdate, sendAttachment, sendLinkedAttachment, sendDirectAttachment, publicResume, uploadDocument };

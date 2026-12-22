@@ -1,0 +1,13 @@
+const express = require("express");
+const multer = require("multer");
+const authenticateJwt = require("../middleware/authenticateJwt");
+const c = require("../controllers/employeeOtherController");
+const router = express.Router({ mergeParams: true });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+router.use(authenticateJwt);
+router.get("/", c.passportGet);
+router.post("/", upload.single("document"), c.passportSave);
+router.put("/", upload.single("document"), c.passportSave);
+router.delete("/", c.passportDelete);
+router.get("/document", c.passportDocument);
+module.exports = router;

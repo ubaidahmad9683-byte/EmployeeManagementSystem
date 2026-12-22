@@ -1,0 +1,65 @@
+:host {
+  display: block;
+}
+
+.session-expired-dialog {
+  display: grid;
+  width: min(720px, calc(100vw - 48px));
+  justify-items: center;
+  box-sizing: border-box;
+  padding: 44px 48px 36px;
+  text-align: center;
+}
+
+.session-expired-icon {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  margin-bottom: 24px;
+  border-radius: 50%;
+  background: #fff3d6;
+  color: #ff6a00;
+}
+
+.session-expired-icon mat-icon {
+  width: 34px;
+  height: 34px;
+  font-size: 34px;
+}
+
+h2 {
+  margin: 0 0 18px;
+  color: #172554;
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+p {
+  max-width: 620px;
+  margin: 0 0 28px;
+  color: #3d5577;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.login-again-button {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 999px;
+  background: #120806 !important;
+  color: #fff !important;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .session-expired-dialog {
+    width: calc(100vw - 32px);
+    padding: 32px 20px 24px;
+  }
+
+  h2 {
+    font-size: 20px;
+  }
+}

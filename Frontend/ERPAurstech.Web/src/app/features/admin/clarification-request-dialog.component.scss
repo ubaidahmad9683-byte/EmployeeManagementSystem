@@ -1,0 +1,25 @@
+.clarification-dialog-content {
+      display: grid;
+      gap: 0.75rem;
+      padding-top: 0.25rem;
+    }
+
+    .clarification-dialog-content p {
+      margin: 0;
+      color: var(--app-muted);
+      line-height: 1.55;
+    }
+
+    mat-form-field {
+      width: 100%;
+    }
+
+    textarea {
+      min-height: 7rem;
+      resize: vertical;
+    }
+
+    mat-dialog-actions {
+      gap: 0.5rem;
+      padding-bottom: 1.25rem;
+    }

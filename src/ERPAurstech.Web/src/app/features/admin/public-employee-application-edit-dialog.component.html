@@ -1,0 +1,123 @@
+<h2 mat-dialog-title>Edit employee application</h2>
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <mat-dialog-content class="application-edit-content">
+        @if (error()) {
+          <div class="application-edit-error" role="alert">{{ error() }}</div>
+        }
+        <div class="application-edit-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Name</mat-label>
+            <input matInput formControlName="fullName" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Date of birth</mat-label>
+            <input matInput type="date" formControlName="dateOfBirth" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Gender</mat-label>
+            <mat-select formControlName="gender" required>
+              @for (gender of genders; track gender) {
+                <mat-option [value]="gender">{{ gender }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Contact number</mat-label>
+            <input matInput type="tel" formControlName="contactNumber" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Email address</mat-label>
+            <input matInput type="email" formControlName="email" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Qualification</mat-label>
+            <input matInput formControlName="qualification" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Interested in</mat-label>
+            <mat-select formControlName="interestedIn" multiple required>
+              @for (interest of interests; track interest) {
+                <mat-option [value]="interest">{{ interest }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Experience</mat-label>
+            <mat-select formControlName="experienceType" required>
+              @for (type of experienceTypes; track type) {
+                <mat-option [value]="type">{{ type }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          @if (form.controls.experienceType.value === 'Experience') {
+            <mat-form-field appearance="outline">
+              <mat-label>Years</mat-label>
+              <input matInput type="number" min="0" max="60" formControlName="experienceYears" required />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Months</mat-label>
+              <input matInput type="number" min="0" max="11" formControlName="experienceMonths" required />
+              @if (form.hasError('experienceDurationIncomplete')) {
+                <mat-error>Enter both years and months.</mat-error>
+              }
+              @if (form.hasError('experienceDurationZero')) {
+                <mat-error>Experience duration must be greater than zero.</mat-error>
+              }
+            </mat-form-field>
+          }
+          <mat-form-field appearance="outline">
+            <mat-label>Preferred locations</mat-label>
+            <mat-select formControlName="preferredLocations" multiple required>
+              @for (location of locations; track location) {
+                <mat-option [value]="location">{{ location }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Recent salary</mat-label>
+            <input matInput type="number" min="0" formControlName="recentSalary" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Expected salary</mat-label>
+            <input matInput type="number" min="0" formControlName="expectedSalary" />
+          </mat-form-field>
+          <mat-form-field class="application-edit-wide" appearance="outline">
+            <mat-label>Address</mat-label>
+            <textarea matInput rows="3" formControlName="address" required></textarea>
+          </mat-form-field>
+        </div>
+
+        <section class="application-edit-resume" aria-label="Resume">
+          <strong>Resume</strong>
+          @if (data.resumeFileName) {
+            <span>Current file: {{ data.resumeFileName }}</span>
+          } @else {
+            <span>No resume currently attached.</span>
+          }
+          <label class="application-resume-picker" for="edit-employee-resume">
+            <mat-icon aria-hidden="true">upload_file</mat-icon>
+            <span>{{ selectedResume()?.name || 'Choose a replacement resume (PDF, DOC, or DOCX)' }}</span>
+          </label>
+          <input
+            id="edit-employee-resume"
+            class="application-resume-input"
+            type="file"
+            accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            [disabled]="form.controls.removeResume.value"
+            (change)="selectResume($event)"
+          />
+          @if (data.resumeFileName) {
+            <label class="application-remove-resume">
+              <input type="checkbox" formControlName="removeResume" (change)="onRemoveResumeChange()" />
+              Remove the current resume
+            </label>
+          }
+        </section>
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button type="button" mat-dialog-close [disabled]="saving()">Cancel</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">
+          {{ saving() ? 'Saving…' : 'Save changes' }}
+        </button>
+      </mat-dialog-actions>
+    </form>

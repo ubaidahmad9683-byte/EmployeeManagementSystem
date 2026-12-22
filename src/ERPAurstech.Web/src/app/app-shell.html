@@ -1,0 +1,258 @@
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+@if (auth.isAuthenticated()) {
+  <div
+    class="portal-shell"
+    [class.dashboard-shell]="workspaceTitle() === 'Overview' && auth.canManageClientAccounts()"
+    [class.sidebar-collapsed]="sidebarCollapsed()"
+  >
+    <aside class="portal-sidebar" [class.open]="sidebarOpen()" aria-label="Workspace navigation">
+      <a class="sidebar-brand" routerLink="/dashboard" (click)="closeSidebar()">
+        <span class="sidebar-brand-mark" aria-hidden="true"><img src="/treat-logo.png" alt="" /></span>
+        <span class="sidebar-brand-copy">
+          <strong>
+            VTREAT MULTISERVICES
+            <span class="sidebar-brand-legal">PVT. LTD.</span>
+          </strong>
+        </span>
+      </a>
+
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <span class="sidebar-section-label">Workspace</span>
+        <a
+          class="sidebar-link"
+          routerLink="/dashboard"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="closeSidebar()"
+        >
+          <mat-icon>space_dashboard</mat-icon>
+          <span>Overview</span>
+        </a>
+
+        @if (auth.userRoles().includes('Client')) {
+          <span class="sidebar-section-label">Client services</span>
+          <a class="sidebar-link" routerLink="/client/profile" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>account_circle</mat-icon>
+            <span>My Profile</span>
+          </a>
+          <a class="sidebar-link" routerLink="/client/approvals" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>fact_check</mat-icon>
+            <span>Client Approvals</span>
+          </a>
+          <a class="sidebar-link" routerLink="/client/requirements" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>assignment</mat-icon>
+            <span>New Requirements</span>
+          </a>
+          <a class="sidebar-link" routerLink="/client/service-status" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>monitor_heart</mat-icon>
+            <span>Service Status</span>
+          </a>
+          <a class="sidebar-link" routerLink="/client/invoices" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>receipt_long</mat-icon>
+            <span>Billing &amp; Invoices</span>
+          </a>
+          <a class="sidebar-link" routerLink="/client/safety-slips" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>health_and_safety</mat-icon>
+            <span>Post / Safety Slips</span>
+          </a>
+          <a class="sidebar-link" routerLink="/client/performance" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>bar_chart</mat-icon>
+            <span>Performance Reports</span>
+          </a>
+          <a class="sidebar-link" routerLink="/client/referrals" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>redeem</mat-icon>
+            <span>Refer &amp; Earn</span>
+          </a>
+          <a class="sidebar-link" routerLink="/client/notifications" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>notifications</mat-icon>
+            <span>Notifications</span>
+          </a>
+        }
+
+        @if (auth.canManageRegistrations() && !auth.canManageClientAccounts()) {
+          <span class="sidebar-section-label">Administration</span>
+          <a class="sidebar-link" routerLink="/registrations" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>fact_check</mat-icon>
+            <span>Client Approvals</span>
+          </a>
+        }
+        @if (auth.canManageClientAccounts()) {
+          <span class="sidebar-section-label">Administration</span>
+          <a class="sidebar-link" routerLink="/public-submissions" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>dynamic_form</mat-icon><span>Public Submissions</span>
+          </a>
+          <button
+            class="sidebar-link"
+            type="button"
+            [class.active]="clientManagementMenuExpanded()"
+            [attr.aria-expanded]="clientManagementMenuExpanded()"
+            aria-controls="client-management-submenu"
+            (click)="toggleClientManagementMenu()"
+          >
+            <mat-icon>business</mat-icon>
+            <span>Client Management</span>
+            <mat-icon class="sidebar-expand-icon">{{ clientManagementMenuExpanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
+          </button>
+          @if (auth.canManageRegistrations() && clientManagementMenuExpanded()) {
+            <div class="sidebar-submenu" id="client-management-submenu">
+              <a class="sidebar-link sidebar-sublink" routerLink="/client-management/overview" routerLinkActive="active" (click)="closeSidebar()">
+                <mat-icon>space_dashboard</mat-icon><span>Client Overview</span>
+              </a>
+              <div class="sidebar-submenu-group">
+                <a class="sidebar-link sidebar-sublink" routerLink="/registrations" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeSidebar()">
+                  <mat-icon>fact_check</mat-icon><span>Client Approval</span>
+                </a>
+              </div>
+            </div>
+          }
+          <button
+            class="sidebar-link"
+            type="button"
+            [class.active]="approverManagementMenuExpanded()"
+            [attr.aria-expanded]="approverManagementMenuExpanded()"
+            aria-controls="approver-management-submenu"
+            (click)="toggleApproverManagementMenu()"
+          >
+            <mat-icon>how_to_reg</mat-icon><span>Approver Management</span>
+            <mat-icon class="sidebar-expand-icon">{{ approverManagementMenuExpanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
+          </button>
+          @if (approverManagementMenuExpanded()) {
+            <div class="sidebar-submenu" id="approver-management-submenu">
+              <a class="sidebar-link sidebar-sublink" routerLink="/approvers" routerLinkActive="active" (click)="closeSidebar()">
+                <mat-icon>how_to_reg</mat-icon><span>Approvals Detail</span>
+              </a>
+            </div>
+          }
+          <a class="sidebar-link" routerLink="/geography" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>public</mat-icon><span>Geography Catalog</span>
+          </a>
+          <a class="sidebar-link" routerLink="/job-management" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>work</mat-icon><span>Job Management</span>
+          </a>
+          <a class="sidebar-link" routerLink="/manpower-management" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>groups</mat-icon><span>Manpower Management</span>
+          </a>
+          <a class="sidebar-link" routerLink="/billing-invoicing" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>receipt_long</mat-icon><span>Billing &amp; Invoicing</span>
+          </a>
+          <a class="sidebar-link" routerLink="/safety-slip-management" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>health_and_safety</mat-icon><span>Safety Slip Management</span>
+          </a>
+          <a class="sidebar-link" routerLink="/performance-management" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>monitoring</mat-icon><span>Performance Management</span>
+          </a>
+          <a class="sidebar-link" routerLink="/refer-and-earn" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>redeem</mat-icon><span>Refer &amp; Earn</span>
+          </a>
+          <a class="sidebar-link" routerLink="/reports-analytics" routerLinkActive="active" (click)="closeSidebar()">
+            <mat-icon>bar_chart</mat-icon><span>Reports &amp; Analytics</span>
+          </a>
+          @if (auth.userRoles().includes('Super Admin')) {
+            <a class="sidebar-link" routerLink="/user-role-management" routerLinkActive="active" (click)="closeSidebar()">
+              <mat-icon>admin_panel_settings</mat-icon><span>User &amp; Role Management</span>
+            </a>
+          }
+        }
+        @if (auth.canManageEmployeeCrm()) {
+          <button
+            class="sidebar-link"
+            type="button"
+            [class.active]="employeeManagementMenuExpanded()"
+            [attr.aria-expanded]="employeeManagementMenuExpanded()"
+            aria-controls="employee-management-submenu"
+            (click)="toggleEmployeeManagementMenu()"
+          >
+            <mat-icon>badge</mat-icon>
+            <span>Employee Management</span>
+            <mat-icon class="sidebar-expand-icon">{{ employeeManagementMenuExpanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
+          </button>
+          @if (employeeManagementMenuExpanded()) {
+            <div class="sidebar-submenu" id="employee-management-submenu">
+              <a class="sidebar-link sidebar-sublink" routerLink="/crm/employees" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeSidebar()">
+                <mat-icon>badge</mat-icon><span>Employee Directory</span>
+              </a>
+              <a class="sidebar-link sidebar-sublink" routerLink="/crm/employees/new" routerLinkActive="active" (click)="closeSidebar()">
+                <mat-icon>person_add</mat-icon><span>Add Employee</span>
+              </a>
+              @if (auth.canManageClientAccounts()) {
+                <a class="sidebar-link sidebar-sublink" routerLink="/employee-catalogs" routerLinkActive="active" (click)="closeSidebar()">
+                  <mat-icon>list_alt</mat-icon><span>Employee Catalogs</span>
+                </a>
+              }
+            </div>
+          }
+        }
+      </nav>
+
+      <button mat-button type="button" class="sidebar-logout" (click)="signOut()">
+        <mat-icon>logout</mat-icon>
+        <span>Sign out</span>
+      </button>
+    </aside>
+
+    @if (sidebarOpen()) {
+      <button
+        class="sidebar-backdrop"
+        type="button"
+        aria-label="Close navigation"
+        (click)="closeSidebar()"
+      ></button>
+    }
+
+    <div class="portal-content">
+      <header class="portal-topbar">
+        <button
+          mat-icon-button
+          type="button"
+          class="sidebar-toggle"
+          [attr.aria-label]="navigationToggleLabel()"
+          [attr.aria-expanded]="navigationExpanded()"
+          (click)="toggleSidebar()"
+        >
+          <mat-icon>menu</mat-icon>
+        </button>
+        @if (workspaceTitle() !== 'Client Management' && workspaceTitle() !== 'Billing & Invoicing') {
+          <span class="portal-topbar-title">{{ workspaceTitle() }}</span>
+        }
+        <span class="portal-role">{{ auth.userRoles()[0] }}</span>
+      </header>
+
+      <main id="main-content" class="main-content portal-main" tabindex="-1">
+        <router-outlet />
+      </main>
+
+      <footer class="app-footer portal-footer">
+        <span>© {{ currentYear }} VTREAT MULTISERVICES PVT. LTD.</span>
+        <span><mat-icon aria-hidden="true">verified_user</mat-icon> Secure business workspace</span>
+      </footer>
+    </div>
+  </div>
+} @else {
+  <header class="app-header">
+    <mat-toolbar class="toolbar">
+      <a class="brand" routerLink="/login">
+        <span class="brand-mark" aria-hidden="true"><img src="/treat-logo.png" alt="" /></span>
+        <span class="brand-copy">
+          <strong>VTREAT MULTISERVICES PVT. LTD.</strong>
+          <small>BUSINESS PORTAL</small>
+        </span>
+      </a>
+
+      <nav class="guest-nav" aria-label="Account navigation">
+        <a class="guest-link" routerLink="/login" routerLinkActive="active">Sign in</a>
+        <a class="guest-link" routerLink="/client-enquiry" routerLinkActive="active">Client Enquiry</a>
+        <a class="guest-link" routerLink="/employee-application" routerLinkActive="active">Apply Job</a>
+      </nav>
+    </mat-toolbar>
+  </header>
+
+  <main id="main-content" class="main-content" tabindex="-1">
+    <router-outlet />
+  </main>
+
+  <footer class="app-footer">
+    <span>© {{ currentYear }} VTREAT MULTISERVICES PVT. LTD.</span>
+    <span><mat-icon aria-hidden="true">verified_user</mat-icon> Secure business workspace</span>
+  </footer>
+}

@@ -1,0 +1,147 @@
+<h2 mat-dialog-title>
+  <span>Edit manpower requirement</span>
+  <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+    <mat-icon>close</mat-icon>
+  </button>
+</h2>
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <mat-dialog-content class="client-enquiry-edit-content">
+        @if (error()) {
+          <div class="client-enquiry-edit-error" role="alert">{{ error() }}</div>
+        }
+        <div class="client-enquiry-edit-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Company type</mat-label>
+            <mat-select formControlName="companyType" required>
+              @for (companyType of companyTypes; track companyType) {
+                <mat-option [value]="companyType">{{ companyType }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          @if (form.controls.companyType.value === 'Other') {
+            <mat-form-field appearance="outline">
+              <mat-label>Other company type</mat-label>
+              <input matInput formControlName="otherCompanyType" required />
+              @if (form.hasError('otherCompanyTypeRequired') && form.controls.otherCompanyType.touched) {
+                <mat-error>Enter the company type.</mat-error>
+              }
+            </mat-form-field>
+          }
+          <mat-form-field appearance="outline">
+            <mat-label>Company name</mat-label>
+            <input matInput formControlName="companyName" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Location</mat-label>
+            <input matInput formControlName="location" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Contact person</mat-label>
+            <input matInput formControlName="contactPersonName" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Contact person position</mat-label>
+            <input matInput formControlName="contactPersonPosition" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Contact number</mat-label>
+            <input matInput type="tel" formControlName="contactNumber" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Email</mat-label>
+            <input matInput type="email" formControlName="email" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Requirement available?</mat-label>
+            <mat-select formControlName="requirementAvailable" required>
+              <mat-option [value]="true">Yes</mat-option>
+              <mat-option [value]="false">No</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        @if (form.controls.requirementAvailable.value) {
+          <div class="client-requirement-list" formArrayName="requirements">
+            @for (requirement of requirements.controls; track $index) {
+              <section class="client-requirement-card" [formGroupName]="$index">
+                <div class="client-requirement-heading">
+                  <h3>Requirement {{ $index + 1 }}</h3>
+                  @if (requirements.length > 1) {
+                    <button mat-button type="button" (click)="removeRequirement($index)">
+                      <mat-icon>delete</mat-icon>Remove
+                    </button>
+                  }
+                </div>
+                <div class="client-requirement-grid">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Type of requirement</mat-label>
+                    <mat-select formControlName="category" required>
+                      @for (category of requirementCategories; track category) {
+                        <mat-option [value]="category">{{ category }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  @if (requirement.controls.category.value === 'Other') {
+                    <mat-form-field appearance="outline">
+                      <mat-label>Other requirement</mat-label>
+                      <input matInput formControlName="otherCategory" required />
+                      @if (requirement.hasError('otherCategoryRequired') && requirement.controls.otherCategory.touched) {
+                        <mat-error>Enter the requirement type.</mat-error>
+                      }
+                    </mat-form-field>
+                  }
+                  <mat-form-field appearance="outline">
+                    <mat-label>Number of requirements</mat-label>
+                    <input matInput type="number" min="1" max="100000" step="1" formControlName="quantity" required />
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Working shift</mat-label>
+                    <mat-select formControlName="workingShift" required>
+                      @for (shift of workingShifts; track shift) {
+                        <mat-option [value]="shift">{{ shift }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Working hours</mat-label>
+                    <mat-select formControlName="workingHours" required>
+                      @for (hours of workingHours; track hours) {
+                        <mat-option [value]="hours">{{ hours }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Salary</mat-label>
+                    <mat-select formControlName="salaryRange" required>
+                      @for (salary of salaryRanges; track salary) {
+                        <mat-option [value]="salary">{{ salary }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Experience / fresher</mat-label>
+                    <mat-select formControlName="experienceRequirement" required>
+                      @for (experience of experienceOptions; track experience) {
+                        <mat-option [value]="experience">{{ experience }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                </div>
+              </section>
+            }
+            @if (form.hasError('requirementsRequired')) {
+              <p class="client-requirements-error" role="alert">Add at least one requirement, or select No.</p>
+            }
+            <button mat-stroked-button type="button" class="client-add-requirement" (click)="addRequirement()">
+              <mat-icon>add</mat-icon>Add another requirement
+            </button>
+          </div>
+        }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button type="button" mat-dialog-close [disabled]="saving()">Cancel</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">
+          {{ saving() ? 'Saving…' : 'Save changes' }}
+        </button>
+      </mat-dialog-actions>
+    </form>

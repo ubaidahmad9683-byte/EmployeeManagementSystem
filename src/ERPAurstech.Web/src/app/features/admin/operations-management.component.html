@@ -1,0 +1,463 @@
+<section class="operations">
+      @if (moduleKey() === 'billing-invoicing') {
+        <div class="operations-top-actions">
+          @if (canCreate()) {
+            <button mat-flat-button color="primary" type="button" (click)="openCreate()">
+              <mat-icon>add</mat-icon>{{ createLabel() }}
+            </button>
+          }
+          @if (can('Invoice.Create')) {
+            <button mat-stroked-button type="button" (click)="openInvoiceCreate()">
+              <mat-icon>add</mat-icon>Create invoice
+            </button>
+          }
+        </div>
+      } @else if (moduleKey() !== 'job-management') {
+        <header class="page-heading">
+          <div class="page-heading-brand">
+            @if (moduleKey() === 'reports-analytics') {
+              <img src="/treat-logo.png" alt="VTREAT MULTISERVICES PVT. LTD.">
+            }
+            <div>
+              <p class="eyebrow">Administration</p>
+              <h1>{{ title() }}</h1>
+              <p>{{ description() }}</p>
+            </div>
+          </div>
+          <div class="heading-actions">
+            @if (canCreate()) {
+              <button mat-flat-button color="primary" type="button" (click)="openCreate()">
+                <mat-icon>add</mat-icon>{{ createLabel() }}
+              </button>
+            }
+            @if (moduleKey() === 'reports-analytics' && can('Reports.Export')) {
+              <button mat-stroked-button type="button" (click)="exportReport()">
+                <mat-icon>download</mat-icon>Export CSV
+              </button>
+            }
+          </div>
+        </header>
+      } @else {
+        @if (canCreate()) {
+          <div class="job-heading-actions">
+            <button mat-flat-button color="primary" type="button" (click)="openCreate()">
+              <mat-icon>add</mat-icon>{{ createLabel() }}
+            </button>
+          </div>
+        }
+      }
+
+      @if (error()) { <div class="notice error">{{ error() }}</div> }
+
+      <ng-template #editorForm>
+        <form class="editor" [formGroup]="form" (ngSubmit)="save()">
+          <div class="editor-heading">
+            <h2 id="operations-editor-title">{{ editorTitle() }}</h2>
+            <button mat-icon-button type="button" aria-label="Close form" (click)="closeEditor()"><mat-icon>close</mat-icon></button>
+          </div>
+          @if (editorMode() === 'invoice') {
+            <mat-form-field appearance="outline"><mat-label>Client ID</mat-label><input matInput formControlName="clientId"></mat-form-field>
+            <mat-form-field appearance="outline"><mat-label>Billing record ID (optional)</mat-label><input matInput formControlName="billingRecordId"></mat-form-field>
+            <app-date-input label="Invoice date" [required]="true" formControlName="invoiceDate" />
+            <app-date-input label="Due date" [required]="true" formControlName="dueDate" />
+            <mat-form-field appearance="outline"><mat-label>Currency</mat-label><input matInput maxlength="3" formControlName="currencyCode"></mat-form-field>
+            <mat-form-field appearance="outline"><mat-label>Subtotal</mat-label><input matInput type="number" min="0" formControlName="subtotal"></mat-form-field>
+            <mat-form-field appearance="outline"><mat-label>Tax total</mat-label><input matInput type="number" min="0" formControlName="taxTotal"></mat-form-field>
+            <mat-form-field appearance="outline"><mat-label>Discount total</mat-label><input matInput type="number" min="0" formControlName="discountTotal"></mat-form-field>
+          } @else if (editorMode() === 'payment') {
+            <mat-form-field appearance="outline"><mat-label>Amount</mat-label><input matInput type="number" min="0.01" formControlName="paymentAmount"></mat-form-field>
+            <app-date-input label="Payment date" [required]="true" includeTime formControlName="paymentDate" />
+            <mat-form-field appearance="outline"><mat-label>Method</mat-label><input matInput formControlName="paymentMethod"></mat-form-field>
+            <mat-form-field appearance="outline"><mat-label>Reference number</mat-label><input matInput formControlName="referenceNumber"></mat-form-field>
+            <mat-form-field appearance="outline" class="wide"><mat-label>Notes</mat-label><input matInput formControlName="paymentNotes"></mat-form-field>
+          } @else if (editorMode() === 'assignment') {
+            <mat-form-field appearance="outline"><mat-label>Employee ID</mat-label><input matInput formControlName="employeeId"></mat-form-field>
+            <app-date-input label="Start date" formControlName="assignmentStart" />
+            <app-date-input label="End date" formControlName="assignmentEnd" />
+          } @else {
+          @switch (moduleKey()) {
+            @case ('job-management') {
+              <div class="job-posting-title-row">
+                <mat-form-field appearance="outline"><mat-label>Job title</mat-label><input matInput formControlName="jobTitle"></mat-form-field>
+                <mat-form-field appearance="outline"><mat-label>Employment type</mat-label><mat-select formControlName="employmentType"><mat-option value="Full-Time">Full-Time</mat-option><mat-option value="Contract">Contract</mat-option><mat-option value="Part-Time">Part-Time</mat-option></mat-select></mat-form-field>
+              </div>
+              <mat-form-field appearance="outline"><mat-label>Location</mat-label><input matInput formControlName="location"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Vacancy count</mat-label><input matInput type="number" formControlName="vacancyCount"></mat-form-field>
+              <mat-form-field appearance="outline" class="wide"><mat-label>Description</mat-label><textarea matInput rows="3" formControlName="description"></textarea></mat-form-field>
+            }
+            @case ('manpower-management') {
+              <mat-form-field appearance="outline"><mat-label>Client ID</mat-label><input matInput formControlName="clientId"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Job role</mat-label><input matInput formControlName="jobRole"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Required count</mat-label><input matInput type="number" formControlName="requiredCount"></mat-form-field>
+              <mat-form-field appearance="outline" class="wide"><mat-label>Work location</mat-label><input matInput formControlName="workLocation"></mat-form-field>
+              <mat-form-field appearance="outline" class="wide"><mat-label>Shift details</mat-label><input matInput formControlName="shiftDetails"></mat-form-field>
+            }
+            @case ('billing-invoicing') {
+              <mat-form-field appearance="outline"><mat-label>Client ID</mat-label><input matInput formControlName="clientId"></mat-form-field>
+              <app-date-input label="Period start" formControlName="periodStart" />
+              <app-date-input label="Period end" formControlName="periodEnd" />
+              <mat-form-field appearance="outline"><mat-label>Status</mat-label><mat-select formControlName="status"><mat-option value="Draft">Draft</mat-option><mat-option value="Generated">Generated</mat-option><mat-option value="Issued">Issued</mat-option><mat-option value="Paid">Paid</mat-option></mat-select></mat-form-field>
+            }
+          }
+          }
+          <div class="editor-actions">
+            <button mat-button type="button" (click)="closeEditor()">Cancel</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || loading()">Save</button>
+          </div>
+        </form>
+      </ng-template>
+
+      @if (moduleKey() === 'attendance-management') {
+        <section class="attendance-dashboard" aria-label="Attendance dashboard">
+          @if (dashboardLoading() && !attendanceDashboard()) {
+            <div class="attendance-loading" role="status"><span class="count-skeleton"></span> Loading attendance overview…</div>
+          }
+
+          @if (attendanceDashboard(); as dashboard) {
+            <div class="attendance-kpis">
+              <article class="kpi-present">
+                <span class="kpi-icon"><mat-icon>how_to_reg</mat-icon></span>
+                <div><span>Present</span><strong>{{ dashboard.present }}</strong><small>of {{ dashboard.totalEmployees }} employees</small></div>
+                <mat-icon class="kpi-trend">trending_up</mat-icon>
+              </article>
+              <article class="kpi-absent">
+                <span class="kpi-icon"><mat-icon>person_off</mat-icon></span>
+                <div><span>Absent</span><strong>{{ dashboard.absent }}</strong><small>Recorded today</small></div>
+                <mat-icon class="kpi-trend">event_busy</mat-icon>
+              </article>
+              <article class="kpi-leave">
+                <span class="kpi-icon"><mat-icon>event_available</mat-icon></span>
+                <div><span>On leave</span><strong>{{ dashboard.onLeave }}</strong><small>Approved or recorded leave</small></div>
+                <mat-icon class="kpi-trend">beach_access</mat-icon>
+              </article>
+              <article class="kpi-unrecorded">
+                <span class="kpi-icon"><mat-icon>schedule</mat-icon></span>
+                <div><span>Not yet recorded</span><strong>{{ dashboard.withoutRecord }}</strong><small>of {{ dashboard.totalEmployees }} employees</small></div>
+                <mat-icon class="kpi-trend">pending_actions</mat-icon>
+              </article>
+            </div>
+
+            <div class="attendance-layout">
+              <div class="attendance-primary-column">
+                <section class="attendance-panel attendance-register" aria-labelledby="attendance-register-title">
+                  <div class="attendance-panel-heading">
+                    <div>
+                      <h2 id="attendance-register-title">Attendance records</h2>
+                      <p>Daily check-in and check-out details</p>
+                    </div>
+                    <span class="attendance-date-chip"><mat-icon>calendar_today</mat-icon>{{ formatAttendanceDate(selectedAttendanceDate()) }}</span>
+                  </div>
+                  <div class="attendance-filters">
+                    <app-date-input
+                      class="attendance-date-filter"
+                      label="Attendance date"
+                      name="attendanceDate"
+                      [ngModel]="selectedAttendanceDate()"
+                      (ngModelChange)="changeAttendanceDate($event)"
+                    />
+                    <label class="attendance-search">
+                      <mat-icon>search</mat-icon>
+                      <span class="visually-hidden">Search employee</span>
+                      <input type="search" placeholder="Search employee…" [value]="employeeSearch()" (input)="setEmployeeSearch($event)">
+                    </label>
+                    <label class="attendance-status-filter">
+                      <span class="visually-hidden">Filter by status</span>
+                      <select [value]="attendanceStatusFilter()" (change)="setAttendanceStatusFilter($event)" aria-label="Filter by status">
+                        <option value="">All statuses</option>
+                        <option value="Present">Present</option>
+                        <option value="Absent">Absent</option>
+                        <option value="Half Day">Half day</option>
+                        <option value="Leave">Leave</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  @if (reportError()) {
+                    <div class="attendance-inline-error" role="alert">{{ reportError() }}</div>
+                  } @else if (reportLoading()) {
+                    <div class="attendance-table-state" role="status">Loading attendance records…</div>
+                  } @else if (filteredAttendanceRows().length === 0) {
+                    <div class="attendance-table-state">
+                      <mat-icon>{{ employeeSearch() || attendanceStatusFilter() ? 'search_off' : 'event_busy' }}</mat-icon>
+                      <strong>{{ employeeSearch() || attendanceStatusFilter() ? 'No matching records' : 'No attendance recorded' }}</strong>
+                      <span>{{ employeeSearch() || attendanceStatusFilter() ? 'Try another search or status filter.' : 'There are no attendance entries for this date yet.' }}</span>
+                    </div>
+                  } @else {
+                    <div class="attendance-table-scroll">
+                      <table class="attendance-table">
+                        <thead>
+                          <tr><th scope="col">Employee</th><th scope="col">Date</th><th scope="col">Check in</th><th scope="col">Check out</th><th scope="col">Hours</th><th scope="col">Status</th></tr>
+                        </thead>
+                        <tbody>
+                          @for (item of filteredAttendanceRows(); track $index) {
+                            <tr>
+                              <td>
+                                <div class="employee-cell">
+                                  <span><strong>{{ item.employeeName }}</strong><small>{{ item.employeeCode }}</small></span>
+                                </div>
+                              </td>
+                              <td>{{ formatAttendanceDate(item.attendanceDate) }}</td>
+                              <td>{{ formatAttendanceTime(item.checkInAt) }}</td>
+                              <td>{{ formatAttendanceTime(item.checkOutAt) }}</td>
+                              <td>{{ formatWorkingHours(item.workingHours) }}</td>
+                              <td><span [class]="'attendance-status ' + attendanceStatusClass(item.status)">{{ item.status }}</span></td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
+                  <div class="attendance-pagination">
+                    <span>{{ reportRangeStart() }}–{{ reportRangeEnd() }} of {{ reportTotalCount() }} records</span>
+                    <div>
+                      <button mat-icon-button type="button" aria-label="Previous page" [disabled]="reportPage() <= 1 || reportLoading()" (click)="changeReportPage(-1)"><mat-icon>chevron_left</mat-icon></button>
+                      <small>Page {{ reportPage() }} of {{ reportPageCount() }}</small>
+                      <button mat-icon-button type="button" aria-label="Next page" [disabled]="reportPage() >= reportPageCount() || reportLoading()" (click)="changeReportPage(1)"><mat-icon>chevron_right</mat-icon></button>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="attendance-panel attendance-trend">
+                  <div class="attendance-panel-heading trend-heading">
+                    <div><h2>Attendance trends</h2><p>Daily records for the two weeks ending {{ formatAttendanceDate(dashboard.date) }}</p></div>
+                    <div class="trend-legend"><span class="present">Present</span><span class="absent">Absent</span><span class="half-day">Half day</span><span class="on-leave">Leave</span></div>
+                  </div>
+                  <div class="trend-chart">
+                    @for (point of dashboard.dailyTrend; track point.date) {
+                      <div class="trend-day" [attr.aria-label]="trendLabel(point)">
+                        <div class="trend-bars">
+                          <span class="present" [style.height.%]="trendHeight(point.present)"></span>
+                          <span class="absent" [style.height.%]="trendHeight(point.absent)"></span>
+                          <span class="half-day" [style.height.%]="trendHeight(point.halfDay)"></span>
+                          <span class="on-leave" [style.height.%]="trendHeight(point.onLeave)"></span>
+                        </div>
+                        <small>{{ point.date.slice(5) }}</small>
+                      </div>
+                    }
+                  </div>
+                </section>
+              </div>
+
+              <aside class="attendance-secondary-column">
+                <section class="attendance-panel attendance-calendar" aria-label="Attendance date calendar">
+                  <div class="calendar-heading">
+                    <h2>{{ calendarMonthLabel() }}</h2>
+                    <div>
+                      <button mat-icon-button type="button" aria-label="Previous month" (click)="changeCalendarMonth(-1)"><mat-icon>chevron_left</mat-icon></button>
+                      <button mat-icon-button type="button" aria-label="Next month" (click)="changeCalendarMonth(1)"><mat-icon>chevron_right</mat-icon></button>
+                    </div>
+                  </div>
+                  <div class="calendar-grid calendar-weekdays" aria-hidden="true">
+                    @for (weekday of calendarWeekdays; track weekday) { <span>{{ weekday }}</span> }
+                  </div>
+                  <div class="calendar-grid calendar-days">
+                    @for (day of calendarDays(); track day.date) {
+                      <button
+                        type="button"
+                        [class.outside-month]="!day.inCurrentMonth"
+                        [class.selected]="day.date === selectedAttendanceDate()"
+                        [class.today]="day.isToday"
+                        [attr.aria-current]="day.date === selectedAttendanceDate() ? 'date' : null"
+                        [attr.aria-label]="formatAttendanceDate(day.date)"
+                        (click)="selectAttendanceDate(day.date)"
+                      >
+                        <span>{{ day.dayOfMonth }}</span>
+                        @if (hasAttendanceForDate(day.date)) { <i aria-hidden="true"></i> }
+                      </button>
+                    }
+                  </div>
+                </section>
+
+                <section class="attendance-panel attendance-rate-card">
+                  <div class="attendance-panel-heading">
+                    <div><h2>Attendance rate</h2><p>For {{ formatAttendanceDate(dashboard.date) }}</p></div>
+                    <mat-icon>more_horiz</mat-icon>
+                  </div>
+                  <div class="attendance-rate-content">
+                    <div class="attendance-donut" [style.background]="'conic-gradient(#15966f 0 ' + dashboard.attendancePercentage + '%, #e9eef5 ' + dashboard.attendancePercentage + '% 100%)'">
+                      <div><strong>{{ dashboard.attendancePercentage }}%</strong><span>recorded</span></div>
+                    </div>
+                    <div class="attendance-rate-legend">
+                      <span><i class="rate-present"></i>Present <strong>{{ dashboard.present }}</strong></span>
+                      <span><i class="rate-absent"></i>Absent <strong>{{ dashboard.absent }}</strong></span>
+                      <span><i class="rate-leave"></i>On leave <strong>{{ dashboard.onLeave }}</strong></span>
+                    </div>
+                  </div>
+                  <div class="attendance-alerts">
+                    <span><mat-icon>pending_actions</mat-icon>Pending regularization</span>
+                    <strong>{{ dashboard.pendingRegularization }}</strong>
+                  </div>
+                  <div class="attendance-alerts">
+                    <span><mat-icon>person_search</mat-icon>Without a record</span>
+                    <strong>{{ dashboard.withoutRecord }}</strong>
+                  </div>
+                </section>
+              </aside>
+            </div>
+          }
+        </section>
+      }
+
+      @if (editorOpen() && moduleKey() !== 'job-management' && moduleKey() !== 'attendance-management' && moduleKey() !== 'billing-invoicing') {
+        <ng-container [ngTemplateOutlet]="editorForm"></ng-container>
+      }
+
+      @if (moduleKey() === 'reports-analytics') {
+        @if (loading()) {
+          <div class="empty" role="status">Loading report metrics...</div>
+        } @else if (records().length === 0) {
+          <div class="empty">No report metrics are available.</div>
+        } @else {
+          <section class="report-metrics-grid" aria-label="Cross-module operational totals">
+            @for (record of records(); track record.id) {
+              <article [class]="'report-metric-card ' + record.tone">
+                <span class="report-metric-icon"><mat-icon>{{ record.metricIcon }}</mat-icon></span>
+                <div class="report-metric-copy">
+                  <span>{{ record.metricLabel }}</span>
+                  <strong>{{ record.metricValue }}</strong>
+                </div>
+              </article>
+            }
+          </section>
+        }
+      } @else if (moduleKey() !== 'attendance-management') {
+      <div class="records-card">
+        @if (loading()) { <div class="empty">Loading records...</div> }
+        @else if (records().length === 0) { <div class="empty">No records have been added yet.</div> }
+        @else {
+          @for (record of records(); track record.id || $index) {
+            <article class="record">
+              <div class="record-icon"><mat-icon>{{ icon() }}</mat-icon></div>
+              <div class="record-main">
+                <strong>{{ record.jobTitle || record.jobRole || record.invoiceNumber || record.employeeId || record.id }}</strong>
+                <span>
+                  {{ record.status || record.apApprovalStatus || record.registrationStatus || (record.attendanceDate | appDate) || (record.periodStart | appDate) || 'Record' }}
+                  @if (record.location) { · {{ record.location }} }
+                  @if (record.workLocation) { · {{ record.workLocation }} }
+                  @if (record.totalAmount) { · {{ record.totalAmount }} {{ record.currencyCode }} }
+                </span>
+              </div>
+              <div class="record-actions">
+                @if (moduleKey() === 'job-management' && can('JobApplication.Read')) {
+                  <button mat-button type="button" (click)="showApplications(record)">Applications</button>
+                }
+                @if (moduleKey() === 'job-management' && record.status === 'Draft' && can('JobPosting.Update') && can('JobPosting.Approve')) {
+                  <button mat-button type="button" (click)="updateJobStatus(record, 'Published')">Publish</button>
+                }
+                @if (moduleKey() === 'job-management' && record.status !== 'Cancelled' && can('JobPosting.Delete')) {
+                  <button mat-icon-button type="button" aria-label="Cancel job posting" (click)="cancel(record)">
+                    <mat-icon>cancel</mat-icon>
+                  </button>
+                }
+                @if (moduleKey() === 'manpower-management' && can('EmployeeAssignment.Read')) {
+                  <button mat-button type="button" (click)="showAssignments(record)">Assignments</button>
+                }
+                @if (moduleKey() === 'manpower-management' && ['Approved', 'In Progress', 'Partially Fulfilled'].includes(record.status) && can('EmployeeAssignment.Create')) {
+                  <button mat-button type="button" (click)="openAssignment(record)">Assign employee</button>
+                }
+                @if (moduleKey() === 'manpower-management' && ['New', 'Pending', 'Submitted'].includes(record.status)) {
+                  @if (can('Manpower.Approve')) { <button mat-button type="button" (click)="updateManpowerStatus(record, 'Approved')">Approve</button> }
+                  @if (can('Manpower.Reject')) { <button mat-button type="button" (click)="updateManpowerStatus(record, 'Rejected')">Reject</button> }
+                }
+                @if (moduleKey() === 'billing-invoicing' && can('Invoice.Read')) {
+                  <button mat-button type="button" (click)="showInvoices()">Invoices</button>
+                }
+                @if (moduleKey() === 'billing-invoicing' && record.status === 'Draft' && can('Billing.Update')) {
+                  <button mat-button type="button" (click)="updateBillingStatus(record, 'Approved')">Approve</button>
+                }
+              </div>
+            </article>
+          }
+        }
+      </div>
+      }
+      @if (relatedKind()) {
+        <section class="records-card">
+          <div class="related-heading">
+            <h2>{{ relatedTitle() }}</h2>
+            @if (relatedKind() !== 'corrections') {
+              <button mat-icon-button type="button" aria-label="Close related records" (click)="relatedKind.set('')"><mat-icon>close</mat-icon></button>
+            }
+          </div>
+          @if (relatedKind() === 'corrections') {
+            <div class="correction-controls">
+              <mat-form-field appearance="outline">
+                <mat-label>Search employee, code, or reason</mat-label>
+                <input matInput type="search" [value]="correctionSearch()" (input)="updateCorrectionSearch($event)">
+                @if (correctionSearch()) {
+                  <button mat-icon-button matSuffix type="button" aria-label="Clear correction search" (click)="clearCorrectionSearch()">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Filter by status</mat-label>
+                <mat-select [value]="correctionStatusFilter()" (selectionChange)="setCorrectionStatusFilter($event.value)">
+                  <mat-option value="All">All statuses</mat-option>
+                  <mat-option value="Pending">Pending</mat-option>
+                  <mat-option value="Approved">Approved</mat-option>
+                  <mat-option value="Rejected">Rejected</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+          }
+          @if (relatedKind() === 'corrections' ? filteredCorrections().length === 0 : relatedRecords().length === 0) {
+            @if (relatedKind() === 'corrections') {
+              <div class="empty">{{ relatedRecords().length === 0 ? 'No attendance corrections found.' : 'No corrections match your search and status filter.' }}</div>
+            } @else {
+              <div class="empty">No related records found.</div>
+            }
+          }
+          @for (item of visibleRelatedRecords(); track item.id || $index) {
+            <article class="record">
+              <div class="record-icon"><mat-icon>{{ relatedKind() === 'applications' ? 'person' : relatedKind() === 'invoices' ? 'receipt_long' : 'assignment' }}</mat-icon></div>
+              <div class="record-main">
+                <strong>{{ item.fullName || item.invoiceNumber || item.employeeName || item.id }}</strong>
+                <span>{{ item.status || (item.paymentDate | appDate:'dateTime') || (item.appliedAt | appDate:'dateTime') || 'Record' }} @if (item.totalAmount) { · {{ item.totalAmount }} {{ item.currencyCode }} }</span>
+                @if (relatedKind() === 'corrections') {
+                  <small>{{ item.employeeCode }} · {{ item.attendanceDate | appDate }}</small>
+                  <small>Reason: {{ item.reason }}</small>
+                  @if (item.requestedStatus) { <small>Requested status: {{ item.requestedStatus }}</small> }
+                  @if (item.requestedCheckInAt) { <small>Requested check-in: {{ item.requestedCheckInAt | appDate:'dateTime' }}</small> }
+                  @if (item.requestedCheckOutAt) { <small>Requested check-out: {{ item.requestedCheckOutAt | appDate:'dateTime' }}</small> }
+                }
+              </div>
+              @if (relatedKind() === 'applications' && canReviewApplication(item.status)) {
+                <mat-form-field appearance="outline" class="status-select">
+                  <mat-label>Application status</mat-label>
+                  <mat-select [value]="item.status" (selectionChange)="updateApplicationStatus(item, $event.value)">
+                    @if (can('JobApplication.Update')) { <mat-option value="Reviewing">Reviewing</mat-option> }
+                    @if (can('JobApplication.Approve')) { <mat-option value="Selected">Selected</mat-option> }
+                    @if (can('JobApplication.Reject')) { <mat-option value="Rejected">Rejected</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+              }
+              @if (relatedKind() === 'corrections' && item.status === 'Pending') {
+                <div class="record-actions">
+                  @if (can('Attendance.Approve')) { <button mat-flat-button type="button" class="correction-approve-button" (click)="reviewCorrection(item, 'approve')">Approve</button> }
+                  @if (can('Attendance.Reject')) { <button mat-flat-button type="button" class="correction-reject-button" (click)="reviewCorrection(item, 'reject')">Reject</button> }
+                </div>
+              }
+              @if (relatedKind() === 'invoices' && can('Invoice.Update') && item.status !== 'Draft' && item.status !== 'Paid' && item.status !== 'Cancelled') {
+                <div class="record-actions">
+                  <button mat-button type="button" (click)="showPayments(item)">Payments</button>
+                  <button mat-button type="button" (click)="openPayment(item)">Record payment</button>
+                </div>
+              }
+              @if (relatedKind() === 'invoices' && item.status === 'Draft' && can('Invoice.Approve')) {
+                <button mat-button type="button" (click)="updateInvoiceStatus(item, 'Sent')">Issue invoice</button>
+              }
+            </article>
+          }
+          @if (relatedKind() === 'corrections' && filteredCorrections().length > 0) {
+            <mat-paginator
+              [length]="filteredCorrections().length"
+              [pageIndex]="correctionPageIndex()"
+              [pageSize]="correctionPageSize()"
+              [pageSizeOptions]="[5, 10, 25]"
+              (page)="onCorrectionPageChange($event)"
+              aria-label="Attendance correction pages" />
+          }
+        </section>
+      }
+    </section>

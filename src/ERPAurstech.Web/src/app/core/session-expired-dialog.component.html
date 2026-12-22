@@ -1,0 +1,12 @@
+<section class="session-expired-dialog" role="alertdialog" aria-labelledby="session-expired-title">
+  <div class="session-expired-icon" aria-hidden="true">
+    <mat-icon>schedule</mat-icon>
+  </div>
+  <h2 id="session-expired-title">Your Session Has Expired</h2>
+  <p>
+    For your security, your session has expired due to inactivity. Please log in again to continue using the application.
+  </p>
+  <button mat-flat-button type="button" class="login-again-button" (click)="loginAgain()">
+    Login Again
+  </button>
+</section>

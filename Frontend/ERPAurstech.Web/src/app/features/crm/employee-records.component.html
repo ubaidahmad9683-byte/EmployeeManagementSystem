@@ -1,0 +1,85 @@
+<section class="employee-records" aria-labelledby="employee-records-title">
+      <header class="records-heading">
+        <div>
+          <p class="records-eyebrow">PEOPLE &amp; CRM</p>
+          <h1 id="employee-records-title">Saved Employees</h1>
+          <p>Browse employee records saved in the system.</p>
+        </div>
+        <button class="add-employee-button" mat-flat-button color="primary" type="button" (click)="openEmployeeCreate()">
+          <mat-icon>person_add</mat-icon>
+          Add Employee
+        </button>
+      </header>
+
+      <section class="records-panel" aria-label="Saved employee records">
+        <label class="records-search">
+          <mat-icon aria-hidden="true">search</mat-icon>
+          <input
+            type="search"
+            aria-label="Search saved employees"
+            placeholder="Search by name, email, or employee code"
+            [value]="search()"
+            (input)="onSearchInput($event)"
+          />
+        </label>
+
+        @if (loadError()) {
+          <div class="records-message records-error" role="alert">
+            Saved employee records could not be loaded.
+            <button mat-button type="button" (click)="reload()">Try again</button>
+          </div>
+        } @else if (loading()) {
+          <div class="records-message" role="status">Loading saved employees...</div>
+        } @else if (employees().length === 0) {
+          <div class="records-message records-empty">
+            <mat-icon>group_off</mat-icon>
+            <strong>{{ search() ? 'No matching employees found' : 'No saved employees yet' }}</strong>
+            <span>{{ search() ? 'Try another search.' : 'Add an employee to create the first saved record.' }}</span>
+          </div>
+        } @else {
+          <div class="records-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Employee</th>
+                  <th scope="col">Contact</th>
+                  <th scope="col">Employment</th>
+                  <th scope="col">Registration</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (employee of employees(); track employee.id) {
+                  <tr>
+                    <td>
+                      <a class="employee-record-link" [routerLink]="['/crm/employees', employee.id]">
+                        {{ employee.fullName }}
+                      </a>
+                      <small>{{ employee.employeeCode }}</small>
+                    </td>
+                    <td>
+                      <span>{{ employee.email }}</span>
+                      <small>{{ employee.mobileNumber }}</small>
+                    </td>
+                    <td><span [class]="statusClass(employee.employmentStatus)">{{ employee.employmentStatus }}</span></td>
+                    <td><span [class]="statusClass(employee.registrationStatus)">{{ employee.registrationStatus }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <footer class="records-pagination">
+            <span>Showing {{ firstRecord() }}–{{ lastRecord() }} of {{ totalCount() }}</span>
+            <div>
+              <button mat-stroked-button type="button" [disabled]="page() <= 1 || loading()" (click)="changePage(page() - 1)">
+                Previous
+              </button>
+              <span>Page {{ page() }} of {{ pageCount() }}</span>
+              <button mat-stroked-button type="button" [disabled]="page() >= pageCount() || loading()" (click)="changePage(page() + 1)">
+                Next
+              </button>
+            </div>
+          </footer>
+        }
+      </section>
+    </section>

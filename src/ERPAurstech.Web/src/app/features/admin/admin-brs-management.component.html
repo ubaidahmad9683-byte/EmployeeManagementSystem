@@ -1,0 +1,117 @@
+<section class="brs-management">
+      <header class="page-heading">
+        <div>
+          <p class="eyebrow">Administration</p>
+          <h1>{{ title() }}</h1>
+          <p>{{ description() }}</p>
+        </div>
+        @if (canCreate()) {
+          <button mat-flat-button color="primary" type="button" (click)="openEditor()">
+            <mat-icon>add</mat-icon>{{ createLabel() }}
+          </button>
+        }
+      </header>
+
+      <ng-template #editorForm>
+        <section class="editor">
+          <div class="editor-heading">
+            <h2 id="safety-slip-editor-title">{{ editorTitle() }}</h2>
+            <button mat-icon-button type="button" aria-label="Close editor" (click)="cancelEditor()">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+          @if (moduleKey() === 'safety-slip-management') {
+            <form [formGroup]="safetyForm" (ngSubmit)="saveSafetySlip()">
+              <mat-form-field appearance="outline"><mat-label>Client ID</mat-label><input matInput formControlName="clientId"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Employee ID (optional)</mat-label><input matInput formControlName="employeeId"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Post title</mat-label><input matInput formControlName="title"></mat-form-field>
+              <app-date-input label="Document date" [required]="true" formControlName="documentDate" />
+              <mat-form-field appearance="outline" class="wide"><mat-label>Details</mat-label><textarea matInput rows="3" formControlName="details"></textarea></mat-form-field>
+              <label class="wide">Safety document (optional, PDF/PNG/JPEG up to 10 MB)<input type="file" accept=".pdf,.png,.jpg,.jpeg" (change)="selectSafetyFile($event)"></label>
+              <div class="form-actions"><button mat-button type="button" (click)="cancelEditor()">Cancel</button><button mat-flat-button color="primary" type="submit" [disabled]="safetyForm.invalid || saving()">Create pending slip</button></div>
+            </form>
+          } @else if (moduleKey() === 'performance-management') {
+            <form [formGroup]="performanceForm" (ngSubmit)="savePerformance()">
+              <mat-form-field appearance="outline"><mat-label>Employee ID</mat-label><input matInput formControlName="employeeId"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Client ID (optional)</mat-label><input matInput formControlName="clientId"></mat-form-field>
+              <app-date-input label="Period start" [required]="true" formControlName="periodStart" />
+              <app-date-input label="Period end" [required]="true" formControlName="periodEnd" />
+              <mat-form-field appearance="outline" class="wide"><mat-label>Manager comments</mat-label><textarea matInput rows="2" formControlName="managerComments"></textarea></mat-form-field>
+              <mat-form-field appearance="outline" class="wide"><mat-label>Ratings (one per line: criterion | score | comments)</mat-label><textarea matInput rows="4" formControlName="detailsText"></textarea></mat-form-field>
+              <div class="form-actions"><button mat-button type="button" (click)="cancelEditor()">Cancel</button><button mat-flat-button color="primary" type="submit" [disabled]="performanceForm.invalid || saving()">{{ editingPerformanceId() ? 'Save draft' : 'Create draft' }}</button></div>
+            </form>
+          } @else {
+            <form [formGroup]="rewardForm" (ngSubmit)="createReward()">
+              <mat-form-field appearance="outline"><mat-label>Reward amount</mat-label><input matInput type="number" min="0" step="0.01" formControlName="amount"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Currency code</mat-label><input matInput maxlength="3" formControlName="currencyCode"></mat-form-field>
+              <div class="form-actions"><button mat-button type="button" (click)="cancelEditor()">Cancel</button><button mat-flat-button color="primary" type="submit" [disabled]="rewardForm.invalid || saving()">Create reward</button></div>
+            </form>
+          }
+        </section>
+      </ng-template>
+
+      @if (loading()) {
+        <div class="state" role="status">Loading records...</div>
+      } @else if (loadError()) {
+        <div class="state error" role="alert">Unable to load records. Check your access and try again.</div>
+      } @else {
+        @if (editorOpen() && moduleKey() !== 'safety-slip-management') {
+          <ng-container [ngTemplateOutlet]="editorForm"></ng-container>
+        }
+
+        @if (moduleKey() === 'safety-slip-management') {
+          <section class="table-card">
+            <table mat-table [dataSource]="safetySlips()">
+              <ng-container matColumnDef="slipNumber"><th mat-header-cell *matHeaderCellDef>Slip</th><td mat-cell *matCellDef="let row">{{ row.slipNumber }}</td></ng-container>
+              <ng-container matColumnDef="clientName"><th mat-header-cell *matHeaderCellDef>Client</th><td mat-cell *matCellDef="let row">{{ row.clientName }}</td></ng-container>
+              <ng-container matColumnDef="title"><th mat-header-cell *matHeaderCellDef>Post</th><td mat-cell *matCellDef="let row">{{ row.title }}</td></ng-container>
+              <ng-container matColumnDef="documentDate"><th mat-header-cell *matHeaderCellDef>Date</th><td mat-cell *matCellDef="let row">{{ row.documentDate | appDate }}</td></ng-container>
+              <ng-container matColumnDef="status"><th mat-header-cell *matHeaderCellDef>Status</th><td mat-cell *matCellDef="let row">{{ row.status }}</td></ng-container>
+              <ng-container matColumnDef="actions"><th mat-header-cell *matHeaderCellDef>Actions</th><td mat-cell *matCellDef="let row">
+                @if (row.status === 'Pending' && allows('SafetySlip.Approve')) { <button mat-button type="button" (click)="reviewSafety(row, 'Approved')">Approve</button> }
+                @if (row.status === 'Pending' && allows('SafetySlip.Reject')) { <button mat-button type="button" (click)="reviewSafety(row, 'Rejected')">Reject</button> }
+                @if (row.documentAvailable && allows('SafetySlip.Download')) { <button mat-button type="button" (click)="downloadSafetyDocument(row)">Download document</button> }
+              </td></ng-container>
+              <tr mat-header-row *matHeaderRowDef="safetyColumns"></tr><tr mat-row *matRowDef="let row; columns: safetyColumns"></tr>
+            </table>
+            @if (!safetySlips().length) { <p class="empty">No safety slips are available.</p> }
+          </section>
+        } @else if (moduleKey() === 'performance-management') {
+          <section class="table-card">
+            <table mat-table [dataSource]="performanceSheets()">
+              <ng-container matColumnDef="employee"><th mat-header-cell *matHeaderCellDef>Employee</th><td mat-cell *matCellDef="let row">{{ row.employeeName }}</td></ng-container>
+              <ng-container matColumnDef="period"><th mat-header-cell *matHeaderCellDef>Period</th><td mat-cell *matCellDef="let row">{{ row.periodStart | appDate }} – {{ row.periodEnd | appDate }}</td></ng-container>
+              <ng-container matColumnDef="status"><th mat-header-cell *matHeaderCellDef>Status</th><td mat-cell *matCellDef="let row">{{ row.status }}</td></ng-container>
+              <ng-container matColumnDef="ratings"><th mat-header-cell *matHeaderCellDef>Ratings</th><td mat-cell *matCellDef="let row">{{ ratingSummary(row) }}</td></ng-container>
+              <ng-container matColumnDef="actions"><th mat-header-cell *matHeaderCellDef>Actions</th><td mat-cell *matCellDef="let row">
+                @if (row.status === 'Draft' && allows('Performance.Update')) { <button mat-button type="button" (click)="editPerformance(row)">Edit</button> }
+                @if ((row.status === 'Draft' || row.status === 'Submitted') && allows('Performance.Approve')) { <button mat-button type="button" (click)="reviewPerformance(row, 'Approved')">Approve</button> }
+                @if ((row.status === 'Draft' || row.status === 'Submitted') && allows('Performance.Reject')) { <button mat-button type="button" (click)="reviewPerformance(row, 'Rejected')">Reject</button> }
+              </td></ng-container>
+              <tr mat-header-row *matHeaderRowDef="performanceColumns"></tr><tr mat-row *matRowDef="let row; columns: performanceColumns"></tr>
+            </table>
+            @if (!performanceSheets().length) { <p class="empty">No performance sheets are available.</p> }
+          </section>
+        } @else {
+          <section class="table-card">
+            <table mat-table [dataSource]="referrals()">
+              <ng-container matColumnDef="referredName"><th mat-header-cell *matHeaderCellDef>Referred person</th><td mat-cell *matCellDef="let row">{{ row.referredName }}</td></ng-container>
+              <ng-container matColumnDef="referrer"><th mat-header-cell *matHeaderCellDef>Referrer</th><td mat-cell *matCellDef="let row">{{ row.referrerEmail }}</td></ng-container>
+              <ng-container matColumnDef="category"><th mat-header-cell *matHeaderCellDef>Category</th><td mat-cell *matCellDef="let row">{{ row.category }}</td></ng-container>
+              <ng-container matColumnDef="status"><th mat-header-cell *matHeaderCellDef>Status</th><td mat-cell *matCellDef="let row">{{ row.status }}</td></ng-container>
+              <ng-container matColumnDef="reward"><th mat-header-cell *matHeaderCellDef>Reward</th><td mat-cell *matCellDef="let row">{{ rewardSummary(row) }}</td></ng-container>
+              <ng-container matColumnDef="actions"><th mat-header-cell *matHeaderCellDef>Actions</th><td mat-cell *matCellDef="let row">
+                @if (row.status === 'Submitted' && allows('Referral.Update')) { <button mat-button type="button" (click)="reviewReferral(row, 'Under Review')">Start review</button> }
+                @if ((row.status === 'Submitted' || row.status === 'Under Review') && allows('Referral.Approve')) { <button mat-button type="button" (click)="reviewReferral(row, 'Approved')">Approve</button> }
+                @if ((row.status === 'Submitted' || row.status === 'Under Review') && allows('Referral.Reject')) { <button mat-button type="button" (click)="reviewReferral(row, 'Rejected')">Reject</button> }
+                @if (row.status === 'Approved' && !row.reward && allows('Referral.Update')) { <button mat-button type="button" (click)="openRewardEditor(row)">Add reward</button> }
+                @if (row.reward?.status === 'Pending' && allows('Referral.Update')) { <button mat-button type="button" (click)="updateReward(row, 'Approved')">Approve reward</button><button mat-button type="button" (click)="updateReward(row, 'Rejected')">Reject reward</button> }
+                @if (row.reward?.status === 'Approved' && allows('Referral.Update')) { <button mat-button type="button" (click)="updateReward(row, 'Paid')">Mark paid</button> }
+              </td></ng-container>
+              <tr mat-header-row *matHeaderRowDef="referralColumns"></tr><tr mat-row *matRowDef="let row; columns: referralColumns"></tr>
+            </table>
+            @if (!referrals().length) { <p class="empty">No referrals have been submitted.</p> }
+          </section>
+        }
+      }
+    </section>

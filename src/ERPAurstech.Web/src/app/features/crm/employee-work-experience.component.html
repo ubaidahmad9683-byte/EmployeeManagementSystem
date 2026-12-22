@@ -1,0 +1,277 @@
+<section class="work-experience-section" aria-labelledby="work-experience-title">
+      <header class="experience-heading">
+        <div>
+          <p class="experience-eyebrow"><span></span> CAREER HISTORY</p>
+          <h2 id="work-experience-title">Work experience</h2>
+          <p class="experience-description">Add your previous and current roles to build a complete employee profile.</p>
+        </div>
+        @if (loaded() && !loading()) {
+          <button mat-stroked-button type="button" class="add-experience-button" (click)="addExperience()" [disabled]="saving() || !companyOptions().length">
+            <mat-icon>add</mat-icon> Add another experience
+          </button>
+        }
+      </header>
+
+      @if (loading()) {
+        <div class="experience-loading" role="status">
+          <mat-spinner diameter="32"></mat-spinner><span>Loading work experience...</span>
+        </div>
+      } @else if (!loaded()) {
+        <div class="experience-error" role="alert">
+          <mat-icon>error_outline</mat-icon><span>{{ error() }}</span>
+        </div>
+        <button mat-stroked-button type="button" class="add-experience-button" (click)="retryLoad()">
+          <mat-icon>refresh</mat-icon> Retry loading
+        </button>
+      } @else {
+        @if (error()) {
+          <div class="experience-error" role="alert">
+            <mat-icon>error_outline</mat-icon><span>{{ error() }}</span>
+          </div>
+        }
+
+        @if (!companyOptions().length) {
+          <div class="experience-error" role="status">
+            <mat-icon>info_outline</mat-icon><span>No companies are configured. Ask an administrator to add one before editing work experience.</span>
+          </div>
+        }
+
+        @if (experienceArray.length === 0) {
+          <mat-card class="experience-empty">
+            <span class="empty-icon"><mat-icon>work_history</mat-icon></span>
+            <h3>No work experience added yet</h3>
+            <p>Add a role to capture your employment history, skills, and responsibilities.</p>
+            <button mat-flat-button color="primary" type="button" (click)="addExperience()" [disabled]="!companyOptions().length">
+              <mat-icon>add</mat-icon> Add your first experience
+            </button>
+          </mat-card>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <div class="experience-list" formArrayName="experiences">
+            @for (experience of experienceArray.controls; track experience.controls.id.value ?? $index; let i = $index) {
+              <mat-card class="experience-card" [formGroupName]="i">
+                <mat-card-content>
+                  <div class="experience-card-heading">
+                    <div class="experience-card-title">
+                      <span class="experience-number">{{ (i + 1).toString().padStart(2, '0') }}</span>
+                      <div>
+                        <h3>Experience {{ i + 1 }}</h3>
+                        <p>Company details and role information</p>
+                      </div>
+                      @if (experience.controls.currentlyWorkingHere.value) {
+                        <span class="current-role-badge"><span></span> Current role</span>
+                      }
+                    </div>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="remove-experience-button"
+                      [attr.aria-label]="'Remove experience ' + (i + 1)"
+                      [disabled]="saving() || !companyOptions().length"
+                      (click)="removeExperience(i)"
+                    >
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  </div>
+
+                  <div class="experience-grid">
+                    <mat-form-field floatLabel="always" appearance="outline">
+                      <mat-label>Company name</mat-label>
+                      <mat-select formControlName="companyName" required>
+                        <mat-option value="">Select a company</mat-option>
+                        @for (company of companyOptions(); track company.id) {
+                          <mat-option [value]="company.name">{{ company.name }}</mat-option>
+                        }
+                      </mat-select>
+                      @if (experience.controls.companyName.hasError('required') && experience.controls.companyName.touched) {
+                        <mat-error>Select a company.</mat-error>
+                      } @else if (experience.controls.companyName.hasError('maxlength')) {
+                        <mat-error>Company name must be 200 characters or fewer.</mat-error>
+                      }
+                    </mat-form-field>
+
+                    <mat-form-field floatLabel="always" appearance="outline">
+                      <mat-label>Job title / designation</mat-label>
+                      <input matInput formControlName="jobTitle" maxlength="160" required />
+                      @if (experience.controls.jobTitle.hasError('required') && experience.controls.jobTitle.touched) {
+                        <mat-error>Job title is required.</mat-error>
+                      } @else if (experience.controls.jobTitle.hasError('maxlength')) {
+                        <mat-error>Job title must be 160 characters or fewer.</mat-error>
+                      }
+                    </mat-form-field>
+
+                    <mat-form-field floatLabel="always" appearance="outline">
+                      <mat-label>Employment type</mat-label>
+                      <mat-select formControlName="employmentType" required>
+                        @for (type of employmentTypes; track type) {
+                          <mat-option [value]="type">{{ type }}</mat-option>
+                        }
+                      </mat-select>
+                      @if (experience.controls.employmentType.hasError('required') && experience.controls.employmentType.touched) {
+                        <mat-error>Select an employment type.</mat-error>
+                      }
+                    </mat-form-field>
+
+                    <mat-form-field floatLabel="always" appearance="outline">
+                      <mat-label>Work location</mat-label>
+                      <input matInput formControlName="workLocation" maxlength="200" placeholder="City, Country" required />
+                      @if (experience.controls.workLocation.hasError('required') && experience.controls.workLocation.touched) {
+                        <mat-error>Work location is required.</mat-error>
+                      } @else if (experience.controls.workLocation.hasError('maxlength')) {
+                        <mat-error>Work location must be 200 characters or fewer.</mat-error>
+                      }
+                    </mat-form-field>
+
+                    <mat-form-field floatLabel="always" appearance="outline">
+                      <mat-label>Work mode</mat-label>
+                      <mat-select formControlName="workMode" required>
+                        @for (mode of workModes; track mode) {
+                          <mat-option [value]="mode">{{ mode }}</mat-option>
+                        }
+                      </mat-select>
+                      @if (experience.controls.workMode.hasError('required') && experience.controls.workMode.touched) {
+                        <mat-error>Select a work mode.</mat-error>
+                      }
+                    </mat-form-field>
+                  </div>
+
+                  <div class="date-grid">
+                    <app-date-input
+                      label="Start date"
+                      [required]="true"
+                      [max]="today"
+                      formControlName="startDate"
+                    />
+
+                    @if (!experience.controls.currentlyWorkingHere.value) {
+                      <app-date-input
+                        label="End date"
+                        [required]="true"
+                        [min]="experience.controls.startDate.value"
+                        [max]="today"
+                        formControlName="endDate"
+                      />
+                      @if (experience.controls.endDate.hasError('required') && experience.controls.endDate.touched) {
+                        <mat-error>End date is required.</mat-error>
+                      } @else if (experience.hasError('endBeforeStart') && experience.controls.endDate.touched) {
+                        <mat-error>End date must be on or after the start date.</mat-error>
+                      }
+                    }
+                  </div>
+
+                  <mat-checkbox
+                    class="current-role-checkbox"
+                    color="primary"
+                    formControlName="currentlyWorkingHere"
+                    (change)="setCurrentlyWorking(i, $event.checked)"
+                  >
+                    I currently work here
+                  </mat-checkbox>
+
+                  <div class="experience-grid details-grid">
+                    <mat-form-field floatLabel="always" appearance="outline" class="full-width">
+                      <mat-label>Search skills</mat-label>
+                      <input matInput formControlName="skillSearch" autocomplete="off" />
+                      <mat-icon matSuffix>search</mat-icon>
+                    </mat-form-field>
+
+                    <mat-form-field floatLabel="always" appearance="outline" class="full-width">
+                      <mat-label>Skills &amp; technologies</mat-label>
+                      <mat-select
+                        formControlName="skillsAndTechnologies"
+                        multiple
+                        (openedChange)="clearSkillSearch($event, experience.controls.skillSearch)"
+                      >
+                        <mat-select-trigger>
+                          {{ selectedSkills(experience.controls.skillsAndTechnologies.value) }}
+                        </mat-select-trigger>
+                        @for (
+                          skill of filteredSkills(
+                            experience.controls.skillsAndTechnologies.value,
+                            experience.controls.skillSearch.value
+                          );
+                          track skill
+                        ) {
+                          <mat-option [value]="skill">{{ skill }}</mat-option>
+                        }
+                        @if (
+                          !filteredSkills(
+                            experience.controls.skillsAndTechnologies.value,
+                            experience.controls.skillSearch.value
+                          ).length
+                        ) {
+                          <mat-option disabled>No matching skills</mat-option>
+                        }
+                      </mat-select>
+                      <mat-hint>Select any that apply</mat-hint>
+                      @if (experience.controls.skillsAndTechnologies.hasError('maxlength')) {
+                        <mat-error>Select no more than 30 skills.</mat-error>
+                      }
+                    </mat-form-field>
+
+                    <mat-form-field floatLabel="always" appearance="outline" class="full-width">
+                      <mat-label>Job responsibilities</mat-label>
+                      <textarea matInput rows="3" maxlength="2000" formControlName="jobResponsibilities" required></textarea>
+                      <mat-hint align="end">{{ experience.controls.jobResponsibilities.value.length }}/2000</mat-hint>
+                      @if (experience.controls.jobResponsibilities.hasError('required') && experience.controls.jobResponsibilities.touched) {
+                        <mat-error>Describe your key responsibilities.</mat-error>
+                      } @else if (experience.controls.jobResponsibilities.hasError('maxlength')) {
+                        <mat-error>Responsibilities must be 2000 characters or fewer.</mat-error>
+                      }
+                    </mat-form-field>
+
+                    <mat-form-field floatLabel="always" appearance="outline" class="full-width">
+                      <mat-label>Project description</mat-label>
+                      <textarea matInput rows="3" maxlength="2000" formControlName="projectDescription"></textarea>
+                      <mat-hint align="end">{{ experience.controls.projectDescription.value.length }}/2000</mat-hint>
+                      @if (experience.controls.projectDescription.hasError('maxlength')) {
+                        <mat-error>Project description must be 2000 characters or fewer.</mat-error>
+                      }
+                    </mat-form-field>
+
+                    <mat-form-field floatLabel="always" appearance="outline">
+                      <mat-label>Notice period</mat-label>
+                      <mat-select formControlName="noticePeriod" required>
+                        @for (period of noticePeriods; track period) {
+                          <mat-option [value]="period">{{ period }}</mat-option>
+                        }
+                      </mat-select>
+                      @if (experience.controls.noticePeriod.hasError('required') && experience.controls.noticePeriod.touched) {
+                        <mat-error>Select your notice period.</mat-error>
+                      }
+                    </mat-form-field>
+
+                    <mat-form-field floatLabel="always" appearance="outline">
+                      <mat-label>Reason for leaving</mat-label>
+                      <textarea matInput rows="2" maxlength="1000" formControlName="reasonForLeaving"></textarea>
+                      <mat-hint>Optional</mat-hint>
+                      @if (experience.controls.reasonForLeaving.hasError('maxlength')) {
+                        <mat-error>Reason must be 1000 characters or fewer.</mat-error>
+                      }
+                    </mat-form-field>
+                  </div>
+                </mat-card-content>
+              </mat-card>
+            }
+          </div>
+
+          <footer class="experience-actions">
+            <p><mat-icon>info_outline</mat-icon> {{ draftOnly() ? 'Changes remain in this draft until the final employee save.' : 'Changes are saved to the employee profile and recorded in its history.' }}</p>
+            @if (!draftOnly()) {
+              <div class="experience-action-buttons">
+                <button mat-button type="button" (click)="cancel()" [disabled]="saving()">Cancel</button>
+                <button mat-flat-button color="primary" type="submit" [disabled]="saving()" [attr.aria-busy]="saving()">
+                  @if (saving()) {
+                    <mat-spinner diameter="18"></mat-spinner>
+                  } @else {
+                    <mat-icon>{{ persistedExperiences().length ? 'edit' : 'save' }}</mat-icon>
+                  }
+                  {{ saving() ? 'Saving...' : persistedExperiences().length ? 'Update experiences' : 'Save experiences' }}
+                </button>
+              </div>
+            }
+          </footer>
+        </form>
+      }
+    </section>

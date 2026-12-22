@@ -1,0 +1,26 @@
+<div class="approval-dialog-icon" [class.danger]="data.action === 'reject'">
+      <mat-icon>{{ data.action === 'approve' ? 'task_alt' : 'cancel' }}</mat-icon>
+    </div>
+    <h2 mat-dialog-title>
+      <span>{{ data.action === 'approve' ? 'Approve application?' : 'Reject application?' }}</span>
+      <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+        <mat-icon>close</mat-icon>
+      </button>
+    </h2>
+    <mat-dialog-content>
+      <p>
+        {{ data.action === 'approve' ? 'Approve' : 'Reject' }} the client application for
+        <strong>{{ data.companyName }}</strong>?
+        @if (data.action === 'approve') {
+          The client account will become active.
+        } @else {
+          The client will be notified of the decision.
+        }
+      </p>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button type="button" [mat-dialog-close]="false">Cancel</button>
+      <button mat-flat-button [color]="data.action === 'approve' ? 'primary' : 'warn'" type="button" [mat-dialog-close]="true">
+        {{ data.action === 'approve' ? 'Approve client' : 'Reject client' }}
+      </button>
+    </mat-dialog-actions>

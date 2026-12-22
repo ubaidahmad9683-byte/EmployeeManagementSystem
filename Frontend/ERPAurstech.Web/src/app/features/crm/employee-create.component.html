@@ -1,0 +1,598 @@
+<section class="employee-page create-page" aria-labelledby="create-title">
+      @if (error()) {
+        <div class="profile-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div>
+      }
+      @if (catalogError()) {
+        <div class="profile-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ catalogError() }}</span></div>
+      }
+      @if (duplicateChecking()) {
+        <div class="profile-check-status" role="status">Checking email, mobile, PAN, and Aadhaar for duplicates...</div>
+      }
+      @if (duplicateCheckError()) {
+        <div class="profile-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ duplicateCheckError() }}</span></div>
+      }
+
+      <mat-card class="editor-card create-card">
+        <mat-card-content>
+          <div class="form-card-title">
+            <mat-icon aria-hidden="true">{{ isEdit() ? 'edit' : 'person_add' }}</mat-icon>
+            <h2>{{ isEdit() ? 'Edit Employee' : 'Add Employee' }}</h2>
+          </div>
+          <form [formGroup]="form" (ngSubmit)="saveAllSections()" novalidate>
+            <section class="form-section personal-section" aria-labelledby="personal-details-title">
+              <h2 class="section-title" id="personal-details-title"><mat-icon aria-hidden="true">person</mat-icon>Personal Details</h2>
+              <div class="personal-details-layout">
+                <aside class="profile-photo-panel" aria-label="Profile photograph">
+                  <div class="profile-photo-placeholder">
+                    <mat-icon aria-hidden="true">person</mat-icon>
+                  </div>
+                  <label class="profile-photo-upload">
+                    <input type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" aria-label="Upload profile photograph" (change)="selectFile($event, 'profilePhotograph')" />
+                    <span><mat-icon aria-hidden="true">photo_camera</mat-icon>Upload Photo</span>
+                  </label>
+                  <small>JPG, PNG (Max 10 MB)</small>
+                  @if (profilePhotograph(); as photograph) {
+                    <small class="selected-file">{{ photograph.name }}</small>
+                  }
+                </aside>
+                <div class="form-grid personal-form-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Full name</mat-label>
+                <input matInput formControlName="fullName" autocomplete="name" required />
+                @if (form.controls.fullName.hasError('required') && form.controls.fullName.touched) {
+                  <mat-error>Name is required.</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Email address</mat-label>
+                <input matInput type="email" formControlName="email" autocomplete="email" required />
+                @if (form.controls.email.hasError('required') && form.controls.email.touched) {
+                  <mat-error>Email is required.</mat-error>
+                } @else if (form.controls.email.hasError('email')) {
+                  <mat-error>Enter a valid email address.</mat-error>
+                } @else if (duplicateFields().email) {
+                  <mat-error>This email address is already in use.</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Mobile number</mat-label>
+                <input matInput formControlName="mobileNumber" autocomplete="tel" required />
+                @if (form.controls.mobileNumber.hasError('required') && form.controls.mobileNumber.touched) {
+                  <mat-error>Mobile number is required.</mat-error>
+                } @else if (duplicateFields().mobileNumber) {
+                  <mat-error>This mobile number is already in use.</mat-error>
+                }
+              </mat-form-field>
+              <app-date-input label="Date of birth" formControlName="dateOfBirth" />
+              <fieldset class="gender-field" aria-label="Gender">
+                <legend>Gender <span aria-hidden="true">*</span></legend>
+                <div class="gender-options">
+                  @for (gender of ['Male', 'Female', 'Other']; track gender) {
+                    <label>
+                      <input
+                        type="radio"
+                        formControlName="gender"
+                        [value]="gender"
+                      />
+                      <span>{{ gender }}</span>
+                    </label>
+                  }
+                </div>
+              </fieldset>
+              <mat-form-field appearance="outline">
+                <mat-label>Qualification</mat-label>
+                <mat-select formControlName="qualificationId">
+                  <mat-option value="">Not specified</mat-option>
+                  @for (option of qualificationOptions(); track option.id) {
+                    <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                  }
+                  @if (!qualificationOptions().length && !catalogsLoading()) {
+                    <mat-option disabled>No qualifications configured</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Total experience (years)</mat-label>
+                <input matInput type="number" min="0" max="999.99" step="0.1" formControlName="totalExperienceYears" />
+                @if (form.controls.totalExperienceYears.hasError('min') || form.controls.totalExperienceYears.hasError('max')) {
+                  <mat-error>Enter a value between 0 and 999.99.</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Designation</mat-label>
+                <mat-select formControlName="designationId">
+                  <mat-option value="">Not specified</mat-option>
+                  @for (option of designationOptions(); track option.id) {
+                    <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                  }
+                  @if (!designationOptions().length && !catalogsLoading()) {
+                    <mat-option disabled>No designations configured</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Department</mat-label>
+                <mat-select formControlName="departmentId">
+                  <mat-option value="">Not specified</mat-option>
+                  @for (option of departmentOptions(); track option.id) {
+                    <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                  }
+                  @if (!departmentOptions().length && !catalogsLoading()) {
+                    <mat-option disabled>No departments configured</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Employee source</mat-label>
+                <mat-select formControlName="employeeSource">
+                  <mat-option value="">Select employee source</mat-option>
+                  @for (source of employeeSourceOptions; track source) {
+                    <mat-option [value]="source">{{ source }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Skills</mat-label>
+                <mat-select formControlName="skillIds" multiple>
+                  @for (option of skillOptions(); track option.id) {
+                    <mat-option [value]="skillOptionId(option)">{{ option.name }}</mat-option>
+                  }
+                  @if (!skillOptions().length && !catalogsLoading()) {
+                    <mat-option disabled>No skills configured. Add skills in Employee Dropdown Catalogs.</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+                </div>
+              </div>
+            </section>
+
+            <div class="details-columns">
+              <section class="form-section address-section" aria-labelledby="permanent-address-title">
+                <h2 class="section-title" id="permanent-address-title"><mat-icon aria-hidden="true">location_on</mat-icon>Address Details</h2>
+                <div class="address-grid" formGroupName="permanentAddressDetails">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Address Line 1</mat-label>
+                    <input matInput formControlName="addressLine1" maxlength="500" required />
+                    @if (form.controls.permanentAddressDetails.controls.addressLine1.hasError('required') && form.controls.permanentAddressDetails.controls.addressLine1.touched) {
+                      <mat-error>Address Line 1 is required.</mat-error>
+                    }
+                  </mat-form-field>
+                  <div class="geography-row">
+                    <mat-form-field appearance="outline">
+                      <mat-label>Country</mat-label>
+                      <mat-select formControlName="countryId" required (selectionChange)="onAddressCountryChange('permanent', $event.value)">
+                        <mat-option value="">Select country</mat-option>
+                        @for (country of countryOptions(); track country.id) {
+                          <mat-option [value]="country.id">{{ country.name }}</mat-option>
+                        }
+                        @if (!countryOptions().length && !catalogsLoading()) {
+                          <mat-option disabled>No countries configured</mat-option>
+                        }
+                      </mat-select>
+                      @if (form.controls.permanentAddressDetails.controls.countryId.hasError('required') && form.controls.permanentAddressDetails.controls.countryId.touched) {
+                        <mat-error>Country is required.</mat-error>
+                      }
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>State</mat-label>
+                      <mat-select formControlName="stateId" required [disabled]="!form.controls.permanentAddressDetails.controls.countryId.value" (selectionChange)="onAddressStateChange('permanent', $event.value)">
+                        <mat-option value="">Select state</mat-option>
+                        @for (state of permanentStateOptions(); track state.id) {
+                          <mat-option [value]="state.id">{{ state.name }}</mat-option>
+                        }
+                      </mat-select>
+                      @if (form.controls.permanentAddressDetails.controls.stateId.hasError('required') && form.controls.permanentAddressDetails.controls.stateId.touched) {
+                        <mat-error>State is required.</mat-error>
+                      }
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>District</mat-label>
+                      <mat-select formControlName="districtId" [disabled]="!form.controls.permanentAddressDetails.controls.stateId.value">
+                        <mat-option value="">Select district</mat-option>
+                        @for (district of permanentDistrictOptions(); track district.id) {
+                          <mat-option [value]="district.id">{{ district.name }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                  </div>
+                  <mat-form-field appearance="outline" class="city-field">
+                    <mat-label>City</mat-label>
+                    <input matInput formControlName="city" maxlength="160" required />
+                    @if (form.controls.permanentAddressDetails.controls.city.hasError('required') && form.controls.permanentAddressDetails.controls.city.touched) {
+                      <mat-error>City is required.</mat-error>
+                    }
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="pin-code-field">
+                    <mat-label>PIN Code</mat-label>
+                    <input matInput formControlName="pinCode" maxlength="20" required />
+                    @if (form.controls.permanentAddressDetails.controls.pinCode.hasError('required') && form.controls.permanentAddressDetails.controls.pinCode.touched) {
+                      <mat-error>PIN Code is required.</mat-error>
+                    }
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="landmark-field">
+                    <mat-label>Landmark</mat-label>
+                    <input matInput formControlName="landmark" maxlength="200" />
+                  </mat-form-field>
+                </div>
+
+                <mat-checkbox
+                  class="same-address-checkbox"
+                  formControlName="isPresentAddressSameAsPermanent"
+                  (change)="setPresentAddressSameAsPermanent($event.checked)">
+                  Current address is same as permanent address
+                </mat-checkbox>
+
+                @if (!form.controls.isPresentAddressSameAsPermanent.value) {
+                  <section class="present-address-section" aria-labelledby="present-address-title">
+                    <h3 id="present-address-title">Present address</h3>
+                    <div class="address-grid" formGroupName="presentAddressDetails">
+                      <mat-form-field appearance="outline">
+                        <mat-label>Address Line 1</mat-label>
+                        <input matInput formControlName="addressLine1" maxlength="500" required />
+                        @if (form.controls.presentAddressDetails.controls.addressLine1.hasError('required') && form.controls.presentAddressDetails.controls.addressLine1.touched) {
+                          <mat-error>Address Line 1 is required.</mat-error>
+                        }
+                      </mat-form-field>
+                      <div class="geography-row">
+                        <mat-form-field appearance="outline">
+                          <mat-label>Country</mat-label>
+                          <mat-select formControlName="countryId" required (selectionChange)="onAddressCountryChange('present', $event.value)">
+                            <mat-option value="">Select country</mat-option>
+                            @for (country of countryOptions(); track country.id) {
+                              <mat-option [value]="country.id">{{ country.name }}</mat-option>
+                            }
+                            @if (!countryOptions().length && !catalogsLoading()) {
+                              <mat-option disabled>No countries configured</mat-option>
+                            }
+                          </mat-select>
+                          @if (form.controls.presentAddressDetails.controls.countryId.hasError('required') && form.controls.presentAddressDetails.controls.countryId.touched) {
+                            <mat-error>Country is required.</mat-error>
+                          }
+                        </mat-form-field>
+                        <mat-form-field appearance="outline">
+                          <mat-label>State</mat-label>
+                          <mat-select formControlName="stateId" required [disabled]="!form.controls.presentAddressDetails.controls.countryId.value" (selectionChange)="onAddressStateChange('present', $event.value)">
+                            <mat-option value="">Select state</mat-option>
+                            @for (state of presentStateOptions(); track state.id) {
+                              <mat-option [value]="state.id">{{ state.name }}</mat-option>
+                            }
+                          </mat-select>
+                          @if (form.controls.presentAddressDetails.controls.stateId.hasError('required') && form.controls.presentAddressDetails.controls.stateId.touched) {
+                            <mat-error>State is required.</mat-error>
+                          }
+                        </mat-form-field>
+                        <mat-form-field appearance="outline">
+                          <mat-label>District</mat-label>
+                          <mat-select formControlName="districtId" [disabled]="!form.controls.presentAddressDetails.controls.stateId.value">
+                            <mat-option value="">Select district</mat-option>
+                            @for (district of presentDistrictOptions(); track district.id) {
+                              <mat-option [value]="district.id">{{ district.name }}</mat-option>
+                            }
+                          </mat-select>
+                        </mat-form-field>
+                      </div>
+                      <mat-form-field appearance="outline" class="city-field">
+                        <mat-label>City</mat-label>
+                        <input matInput formControlName="city" maxlength="160" required />
+                        @if (form.controls.presentAddressDetails.controls.city.hasError('required') && form.controls.presentAddressDetails.controls.city.touched) {
+                          <mat-error>City is required.</mat-error>
+                        }
+                      </mat-form-field>
+                      <mat-form-field appearance="outline" class="pin-code-field">
+                        <mat-label>PIN Code</mat-label>
+                        <input matInput formControlName="pinCode" maxlength="20" required />
+                        @if (form.controls.presentAddressDetails.controls.pinCode.hasError('required') && form.controls.presentAddressDetails.controls.pinCode.touched) {
+                          <mat-error>PIN Code is required.</mat-error>
+                        }
+                      </mat-form-field>
+                      <mat-form-field appearance="outline" class="landmark-field">
+                        <mat-label>Landmark</mat-label>
+                        <input matInput formControlName="landmark" maxlength="200" />
+                      </mat-form-field>
+                    </div>
+                  </section>
+                }
+              </section>
+
+              <section class="form-section identity-section" aria-labelledby="identity-details-title">
+                <h2 class="section-title" id="identity-details-title"><mat-icon aria-hidden="true">verified_user</mat-icon>Identity Details</h2>
+                <div class="identity-form-grid">
+                <mat-form-field appearance="outline">
+                  <mat-label>Aadhaar Number</mat-label>
+                 <input matInput formControlName="aadhaarNumber" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12" required />
+                  <mat-hint>12 digits; do not include spaces.</mat-hint>
+                  @if (form.controls.aadhaarNumber.hasError('required') && form.controls.aadhaarNumber.touched) {
+                    <mat-error>Aadhaar card number is required.</mat-error>
+                  } @else if (form.controls.aadhaarNumber.hasError('pattern')) {
+                    <mat-error>Enter exactly 12 digits.</mat-error>
+                  } @else if (duplicateFields().aadhaarNumber) {
+                    <mat-error>This Aadhaar number is already in use.</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>PAN Number</mat-label>
+                  <input matInput formControlName="panNumber" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" required />
+                  <mat-hint>10-character PAN</mat-hint>
+                  @if (form.controls.panNumber.hasError('required') && form.controls.panNumber.touched) {
+                    <mat-error>PAN card number is required.</mat-error>
+                  } @else if (form.controls.panNumber.hasError('pattern')) {
+                    <mat-error>Enter a valid PAN, for example ABCDE1234F.</mat-error>
+                  } @else if (duplicateFields().panNumber) {
+                    <mat-error>This PAN card number is already in use.</mat-error>
+                  }
+                </mat-form-field>
+                </div>
+                <div class="identity-document-grid">
+                  <label class="identity-document-upload">
+                    <input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" aria-label="Upload Aadhaar Card Photo" (change)="selectFile($event, 'aadhaarCardPhoto')" />
+                    <mat-icon aria-hidden="true">upload_file</mat-icon>
+                    <span>
+                      <strong>Aadhaar Card Photo</strong>
+                      <small>Optional · PDF, PNG or JPEG</small>
+                    </span>
+                    @if (aadhaarCardPhoto(); as file) {
+                      <small class="identity-document-selected">{{ file.name }}</small>
+                    }
+                  </label>
+                  <label class="identity-document-upload">
+                    <input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" aria-label="Upload PAN Card Photo" (change)="selectFile($event, 'panCardPhoto')" />
+                    <mat-icon aria-hidden="true">upload_file</mat-icon>
+                    <span>
+                      <strong>PAN Card Photo</strong>
+                      <small>Optional · PDF, PNG or JPEG</small>
+                    </span>
+                    @if (panCardPhoto(); as file) {
+                      <small class="identity-document-selected">{{ file.name }}</small>
+                    }
+                  </label>
+                </div>
+                <div class="passport-details-section">
+                  <h2 class="section-title"><mat-icon aria-hidden="true">badge</mat-icon>Passport Details</h2>
+                  @if (isEdit() && existingPassport()) {
+                    <button type="button" mat-stroked-button color="warn" (click)="deletePassportDetails()">
+                      <mat-icon aria-hidden="true">delete</mat-icon>Delete Passport Details
+                    </button>
+                  }
+                  <div class="passport-form-grid">
+                    <mat-form-field appearance="outline">
+                      <mat-label>Passport Number</mat-label>
+                      <input matInput formControlName="passportNumber" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Passport Type</mat-label>
+                      <mat-select formControlName="passportType">
+                        <mat-option value="Ordinary">Ordinary</mat-option>
+                        <mat-option value="Diplomatic">Diplomatic</mat-option>
+                        <mat-option value="Official">Official</mat-option>
+                      </mat-select>
+                    </mat-form-field>
+                    <app-date-input label="Issue Date" formControlName="passportIssueDate" />
+                    <app-date-input label="Expiry Date" formControlName="passportExpiryDate" />
+                    <mat-form-field appearance="outline">
+                      <mat-label>Place of Issue</mat-label>
+                      <input matInput formControlName="passportPlaceOfIssue" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Issuing Country</mat-label>
+                      <input matInput formControlName="passportIssuingCountry" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Nationality</mat-label>
+                      <input matInput formControlName="passportNationality" />
+                    </mat-form-field>
+                    <label class="identity-document-upload passport-document-upload">
+                      <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" (change)="selectFile($event, 'passportDocument')" />
+                      <mat-icon aria-hidden="true">upload_file</mat-icon>
+                      <span>
+                        <strong>Passport Document</strong>
+                        <small>PDF, JPG or PNG · Maximum 5 MB</small>
+                      </span>
+                      @if (passportDocument(); as file) {
+                        <small class="identity-document-selected">{{ file.name }}</small>
+                      }
+                    </label>
+                  </div>
+                </div>
+                <p class="identity-privacy-note">Full numbers are encrypted at rest and are never shown in full.</p>
+              </section>
+            </div>
+
+            <section class="work-experience-section" formArrayName="workExperiences">
+              <div class="editor-heading documents-heading">
+                <div>
+                  <h2 class="section-title"><mat-icon aria-hidden="true">work</mat-icon>Work Experience</h2>
+                  <p class="section-hint">Letters are read on this device. Review detected values and complete any fields that remain empty.</p>
+                </div>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="addWorkExperience()"
+                  [disabled]="saving() || readingLetter()"
+                >
+                  <mat-icon>add</mat-icon> Add experience
+                </button>
+                <label class="upload-letter-action" [class.is-disabled]="saving() || readingLetter()">
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                    aria-label="Upload an experience or relieving letter to add a work experience"
+                    [disabled]="saving() || readingLetter()"
+                    (change)="addWorkExperienceFromLetter($event)"
+                  />
+                  <span><mat-icon>upload_file</mat-icon> Upload letter &amp; add experience</span>
+                </label>
+              </div>
+
+              <div class="experience-table-header" aria-hidden="true">
+                <span>Company Name</span>
+                <span>Designation</span>
+                <span>Experience (Years)</span>
+                <span>From Date</span>
+                <span>To Date</span>
+                <span>Action</span>
+              </div>
+
+              @if (!workExperienceArray.length) {
+                <p class="empty-experience">No work experience added yet.</p>
+              }
+
+              @for (experience of workExperienceArray.controls; track experience; let i = $index) {
+                <div class="work-experience-card" [formGroupName]="i">
+                  <div class="experience-card-heading">
+                    <h3>Experience {{ i + 1 }}</h3>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      [attr.aria-label]="'Remove experience ' + (i + 1)"
+                      [disabled]="saving() || readingLetter()"
+                      (click)="removeWorkExperience(i)"
+                    >
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  </div>
+
+                  <div class="form-grid">
+                    <mat-form-field appearance="outline">
+                      <mat-label>Company name</mat-label>
+                      <input matInput formControlName="companyName" maxlength="200" required />
+                      @if (experience.controls.companyName.hasError('required') && experience.controls.companyName.touched) {
+                        <mat-error>Company name is required.</mat-error>
+                      }
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Designation</mat-label>
+                      <input matInput formControlName="designation" maxlength="160" required />
+                      @if (experience.controls.designation.hasError('required') && experience.controls.designation.touched) {
+                        <mat-error>Designation is required.</mat-error>
+                      }
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Employment type</mat-label>
+                      <mat-select formControlName="employmentType" required>
+                        @for (type of employmentTypes; track type) {
+                          <mat-option [value]="type">{{ type }}</mat-option>
+                        }
+                      </mat-select>
+                      @if (experience.controls.employmentType.hasError('required') && experience.controls.employmentType.touched) {
+                        <mat-error>Select an employment type.</mat-error>
+                      }
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Work location</mat-label>
+                      <input matInput formControlName="location" maxlength="200" required />
+                      @if (experience.controls.location.hasError('required') && experience.controls.location.touched) {
+                        <mat-error>Work location is required.</mat-error>
+                      }
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Work mode</mat-label>
+                      <mat-select formControlName="workMode" required>
+                        @for (mode of workModes; track mode) {
+                          <mat-option [value]="mode">{{ mode }}</mat-option>
+                        }
+                      </mat-select>
+                      @if (experience.controls.workMode.hasError('required') && experience.controls.workMode.touched) {
+                        <mat-error>Select a work mode.</mat-error>
+                      }
+                    </mat-form-field>
+                    <div class="date-field">
+                      <app-date-input label="Start date" [required]="true" formControlName="startDate" />
+                      @if (experience.hasError('startDateInFuture') && experience.controls.startDate.touched) {
+                        <p class="date-validation-error">Start date cannot be in the future.</p>
+                      }
+                    </div>
+                    @if (!experience.controls.currentlyWorking.value) {
+                      <div class="date-field">
+                        <app-date-input label="End date" [required]="true" formControlName="endDate" />
+                        @if (experience.hasError('endDateRequired') && experience.controls.endDate.touched) {
+                          <p class="date-validation-error">End date is required unless this is your current role.</p>
+                        } @else if (experience.hasError('endDateInvalid') && experience.controls.endDate.touched) {
+                          <p class="date-validation-error">End date must be on or after the start date and not in the future.</p>
+                        }
+                    </div>
+                    }
+                    <mat-form-field appearance="outline" class="full-width">
+                      <mat-label>Skills and technologies</mat-label>
+                      <input matInput formControlName="skills" maxlength="1000" placeholder="Separate skills with commas" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" class="full-width">
+                      <mat-label>Responsibilities</mat-label>
+                      <textarea matInput rows="2" formControlName="responsibilities" maxlength="2000"></textarea>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Letter type</mat-label>
+                      <mat-select formControlName="experienceCertificateType">
+                        <mat-option value="Experience Letter">Experience letter</mat-option>
+                        <mat-option value="Relieving Letter">Relieving letter</mat-option>
+                      </mat-select>
+                    </mat-form-field>
+                  </div>
+
+                  <label class="current-role-option">
+                    <input
+                      type="checkbox"
+                      formControlName="currentlyWorking"
+                      (change)="setCurrentlyWorking(i, $event)"
+                    />
+                    I currently work here
+                  </label>
+
+                  <label class="upload-field experience-certificate-field">
+                    <span>Experience / relieving letter <small>Optional · PDF, PNG, or JPEG, up to 10 MB</small></span>
+                    <input
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                      [attr.aria-label]="'Upload experience certificate for experience ' + (i + 1)"
+                      [disabled]="saving() || readingLetter()"
+                      (change)="selectExperienceCertificate($event, i)"
+                    />
+                    @if (experience.controls.experienceCertificate.value; as certificate) {
+                      <small>Selected: {{ certificate.name }}</small>
+                    }
+                    @if (letterStatusFor(experience); as status) {
+                      <small class="letter-extraction-status" aria-live="polite">{{ status }}</small>
+                    }
+                  </label>
+                </div>
+              }
+            </section>
+
+            <div class="editor-heading documents-heading">
+              <h2 class="section-title"><mat-icon aria-hidden="true">folder_open</mat-icon>Employee Documents</h2>
+            </div>
+            <div class="upload-grid">
+              <label class="upload-field">
+                <span>Resume <small>Optional · PDF, up to 10 MB</small></span>
+                <input type="file" accept=".pdf,application/pdf" aria-label="Upload resume PDF" (change)="selectFile($event, 'resume')" />
+              </label>
+            </div>
+            @if (existingDocuments().length) {
+              <div class="existing-employee-documents">
+                @for (employeeDocument of existingDocuments(); track employeeDocument.id) {
+                  <button type="button" mat-stroked-button (click)="downloadExistingDocument(employeeDocument)">
+                    <mat-icon aria-hidden="true">download</mat-icon>
+                    {{ employeeDocument.documentType }}: {{ employeeDocument.originalFileName }}
+                  </button>
+                }
+              </div>
+            }
+
+            <div class="onboarding-info" aria-label="Automatically managed employee details">
+              <div><span>Onboarding status</span><strong class="status-badge submitted">Submitted</strong><small>Managed by the system</small></div>
+              <div><span>Created by</span><strong>Current staff user</strong><small>Recorded automatically on save</small></div>
+              <div><span>Created date</span><strong>On save</strong><small>Recorded automatically by the system</small></div>
+            </div>
+            <div class="editor-actions">
+              <button mat-stroked-button type="button" [disabled]="saving()" (click)="cancel()">
+                <mat-icon aria-hidden="true">restart_alt</mat-icon>
+                {{ isEdit() ? 'Cancel' : 'Reset' }}
+              </button>
+              <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
+                <mat-icon aria-hidden="true">check</mat-icon>
+                {{ saving() ? (isEdit() ? 'Updating...' : 'Saving...') : (isEdit() ? 'Update Employee' : 'Save Employee') }}
+              </button>
+            </div>
+          </form>
+        </mat-card-content>
+      </mat-card>
+    </section>

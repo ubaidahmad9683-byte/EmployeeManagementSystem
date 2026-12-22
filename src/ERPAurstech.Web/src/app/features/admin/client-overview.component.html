@@ -1,0 +1,60 @@
+<section class="client-overview" aria-label="Client overview">
+      <header class="overview-header">
+        <div>
+          <p class="overview-eyebrow">CLIENT DASHBOARD</p>
+          <h1>Client Overview</h1>
+          <p class="overview-description">Application and approval activity at a glance.</p>
+        </div>
+        <button mat-stroked-button type="button" [disabled]="loading()" (click)="loadDashboard()">
+          <mat-icon>refresh</mat-icon>
+          Refresh
+        </button>
+      </header>
+
+      @if (dashboard(); as summary) {
+        <div class="summary-grid" aria-label="Client application summary">
+          <a class="summary-card blue-card" routerLink="/registrations">
+            <span class="summary-icon blue"><mat-icon aria-hidden="true">domain</mat-icon></span>
+            <span>Total applications</span><strong>{{ summary.totalApplications }}</strong>
+          </a>
+          <a class="summary-card amber-card" routerLink="/registrations">
+            <span class="summary-icon amber"><mat-icon aria-hidden="true">pending_actions</mat-icon></span>
+            <span>Pending approvals</span><strong>{{ summary.pendingApprovals }}</strong>
+          </a>
+          <a class="summary-card violet-card" routerLink="/registrations">
+            <span class="summary-icon violet"><mat-icon aria-hidden="true">rate_review</mat-icon></span>
+            <span>Under review</span><strong>{{ summary.underReview }}</strong>
+          </a>
+          <a class="summary-card orange-card" routerLink="/registrations">
+            <span class="summary-icon orange"><mat-icon aria-hidden="true">description</mat-icon></span>
+            <span>Documents pending</span><strong>{{ summary.documentsPending }}</strong>
+          </a>
+          <a class="summary-card red-card" routerLink="/registrations" [queryParams]="{ status: 'Clarification Required' }">
+            <span class="summary-icon red"><mat-icon aria-hidden="true">help_outline</mat-icon></span>
+            <span>Clarification required</span><strong>{{ summary.clarificationRequired }}</strong>
+          </a>
+          <a class="summary-card green-card" routerLink="/registrations" [queryParams]="{ status: 'Approved' }">
+            <span class="summary-icon green"><mat-icon aria-hidden="true">verified</mat-icon></span>
+            <span>Approved clients</span><strong>{{ summary.approvedClients }}</strong>
+          </a>
+          <a class="summary-card rose-card" routerLink="/registrations" [queryParams]="{ status: 'Rejected' }">
+            <span class="summary-icon rose"><mat-icon aria-hidden="true">cancel</mat-icon></span>
+            <span>Rejected applications</span><strong>{{ summary.rejectedApplications }}</strong>
+          </a>
+          <a class="summary-card gray-card" routerLink="/registrations">
+            <span class="summary-icon gray"><mat-icon aria-hidden="true">pause_circle</mat-icon></span>
+            <span>Inactive clients</span><strong>{{ summary.inactiveClients }}</strong>
+          </a>
+        </div>
+      } @else if (loading()) {
+        <p class="loading-message" role="status">Loading client overview...</p>
+      }
+
+      @if (error()) {
+        <div class="error-message" role="alert">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ error() }}</span>
+          <button mat-button type="button" (click)="loadDashboard()">Try again</button>
+        </div>
+      }
+    </section>

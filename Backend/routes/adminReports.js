@@ -1,0 +1,10 @@
+const express = require("express");
+const c = require("../controllers/portedController");
+const u = require("../controllers/utilityController");
+const authenticateJwt = require("../middleware/authenticateJwt");
+const router = express.Router();
+router.use(authenticateJwt);
+router.get("/", u.report);
+router.get("/revenue-trend", u.revenueTrend);
+router.get("/export", u.exportReport);
+module.exports = router;

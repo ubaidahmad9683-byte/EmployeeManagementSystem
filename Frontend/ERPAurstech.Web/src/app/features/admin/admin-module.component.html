@@ -1,0 +1,148 @@
+<section class="admin-module" aria-labelledby="module-title">
+      @if (loading()) {
+        <div class="loading-state" role="status">Loading module...</div>
+      } @else if (summary()) {
+        @let module = summary()!;
+        <div class="module-heading">
+          <div>
+            <p class="eyebrow">Administration module</p>
+            <h1 id="module-title">{{ module.title }}</h1>
+            <p>{{ module.description }}</p>
+          </div>
+          <span class="module-icon" aria-hidden="true">
+            <mat-icon>{{ module.icon }}</mat-icon>
+          </span>
+        </div>
+
+        <div class="metric-grid">
+          <article class="metric-card primary-metric">
+            <span>Total records</span>
+            <strong>{{ module.recordCount }}</strong>
+          </article>
+          @for (metric of metricEntries(); track metric.key) {
+            <article class="metric-card">
+              <span>{{ metric.key }}</span>
+              <strong>{{ metric.value }}</strong>
+            </article>
+          }
+        </div>
+
+        @if (module.key === 'user-role-management') {
+          <section class="permission-panel content-card" aria-labelledby="permissions-title">
+            <div class="card-heading">
+              <div>
+                <h2 id="permissions-title">Role permissions</h2>
+                <p>Changes apply immediately to API authorization. Permission changes are audited.</p>
+              </div>
+            </div>
+            @if (permissionLoadError()) {
+              <p class="permission-error" role="alert">Permission settings could not be loaded. Refresh and try again.</p>
+            } @else if (permissionMatrix()) {
+              @let matrix = permissionMatrix()!;
+              @if (permissionSaveError()) {
+                <p class="permission-error" role="alert">The permission change was not saved. Try again.</p>
+              }
+              <div class="permission-table-scroll">
+                <table class="permission-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Permission</th>
+                      @for (role of roleNames(); track role) {
+                        <th scope="col">{{ role }}</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (definition of matrix.definitions; track definition.key) {
+                      <tr>
+                        <th scope="row">
+                          <strong>{{ definition.key }}</strong>
+                          <small>{{ definition.description }}</small>
+                        </th>
+                        @for (role of roleNames(); track role) {
+                          <td>
+                            <select
+                              [attr.aria-label]="role + ' grant for ' + definition.key"
+                              [disabled]="savingGrant() === role + ':' + definition.key"
+                              [value]="grantFor(matrix, role, definition.key)"
+                              (change)="saveGrant(role, definition.key, $event)"
+                            >
+                              @for (grant of definition.allowedGrants; track grant) {
+                                <option [value]="grant">{{ grant }}</option>
+                              }
+                            </select>
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <div class="loading-state" role="status">Loading permissions...</div>
+            }
+          </section>
+        } @else {
+        <div class="module-layout">
+          <article class="content-card">
+            <div class="card-heading">
+              <div>
+                <h2>Recent activity</h2>
+                <p>Latest records associated with this module</p>
+              </div>
+            </div>
+            @if (module.recentActivity.length) {
+              <div class="activity-list">
+                @for (item of module.recentActivity; track item.title + item.occurredAt) {
+                  <div class="activity-row">
+                    <span class="activity-status">{{ item.status }}</span>
+                    <div>
+                      <strong>{{ item.title }}</strong>
+                      <small>{{ item.occurredAt | appDate:'dateTime' }}</small>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="empty-state">
+                <mat-icon>inbox</mat-icon>
+                <strong>No recent activity</strong>
+                <span>Records will appear here as the module is used.</span>
+              </div>
+            }
+          </article>
+
+          <aside class="content-card quick-actions">
+            <h2>Quick actions</h2>
+            @if (module.key === 'client-management') {
+              <a mat-flat-button color="primary" routerLink="/registrations">
+                <mat-icon>fact_check</mat-icon>
+                Review client registrations
+              </a>
+            } @else if (module.key === 'employee-management') {
+              <a mat-flat-button color="primary" routerLink="/crm/employees">
+                <mat-icon>groups</mat-icon>
+                Manage Employee Records
+              </a>
+              <button mat-stroked-button type="button" (click)="openEmployeeCreate()">
+                <mat-icon>person_add</mat-icon>
+                Add Employee
+              </button>
+            } @else {
+              <button mat-stroked-button type="button" disabled>
+                <mat-icon>edit</mat-icon>
+                Management actions
+              </button>
+              <span class="action-note">Module workflows are available as data is connected.</span>
+            }
+          </aside>
+        </div>
+        }
+      } @else {
+        <div class="empty-state module-not-found">
+          <mat-icon>search_off</mat-icon>
+          <strong>Module not found</strong>
+          <a mat-stroked-button routerLink="/dashboard">Return to overview</a>
+        </div>
+      }
+    </section>

@@ -1,0 +1,167 @@
+:host {
+      display: block;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .custom-dropdown-field {
+      width: 100%;
+      font-family: var(--app-control-font, Inter, "Segoe UI", Arial, sans-serif);
+      font-size: var(--app-control-font-size, 0.86rem);
+    }
+
+    .custom-dropdown-field label {
+      display: block;
+      margin-bottom: 7px;
+      color: #1f5da8;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .required {
+      color: #dc3545;
+    }
+
+    .custom-dropdown {
+      position: relative;
+      display: flex;
+      width: 100%;
+      height: var(--app-control-height, 42px);
+      box-sizing: border-box;
+      align-items: center;
+      border: 1px solid var(--app-control-border, #cfd7e3);
+      border-radius: var(--app-control-radius, 7px);
+      padding: 0 var(--app-control-inline-padding, 1rem);
+      background: #fff;
+      cursor: text;
+      outline: 0;
+    }
+
+    .custom-dropdown:hover {
+      border-color: var(--app-control-hover-border, #aeb8c6);
+    }
+
+    .custom-dropdown.focused,
+    .custom-dropdown:focus-within {
+      border-color: var(--app-control-focus-border, #5949bd);
+      box-shadow: none;
+    }
+
+    .custom-dropdown.disabled {
+      background: #f4f6f8;
+      cursor: not-allowed;
+    }
+
+    :host input.custom-dropdown-input {
+      width: 100%;
+      height: 24px;
+      min-width: 0;
+      min-height: 24px;
+      border: 0;
+      border-radius: 0;
+      outline: 0;
+      box-shadow: none;
+      padding: 0;
+      background: transparent;
+      color: var(--app-control-text, #40516a);
+      font-family: var(--app-control-font, Inter, "Segoe UI", Roboto, Arial, sans-serif);
+      font-size: var(--app-control-font-size, 0.88rem);
+      line-height: 24px;
+      text-align: left;
+      caret-color: var(--app-control-focus-border, #5949bd);
+    }
+
+    .dropdown-option:focus,
+    .dropdown-option:focus-visible,
+    .clear-icon:focus,
+    .clear-icon:focus-visible {
+      outline: 0 !important;
+      outline-offset: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .custom-dropdown-input.placeholder {
+      color: var(--app-control-placeholder, #7a8799);
+    }
+
+    .dropdown-icons {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 8px;
+      margin-left: 8px;
+    }
+
+    .clear-icon {
+      width: 22px;
+      height: 22px;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: #888;
+      cursor: pointer;
+      font-size: 22px;
+      line-height: 20px;
+      outline: 0;
+    }
+
+    .arrow {
+      display: block;
+      width: 0;
+      height: 0;
+      border-right: 6px solid transparent;
+      border-bottom: 0;
+      border-left: 6px solid transparent;
+      border-top: 6px solid var(--app-control-placeholder, #8b96a8);
+      font-size: 0;
+      line-height: 0;
+      transition: transform 0.2s;
+    }
+
+    .arrow.rotate {
+      transform: rotate(180deg);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      z-index: 1000;
+      top: calc(100% + 5px);
+      right: -1px;
+      left: -1px;
+      max-height: 280px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      border: 1px solid var(--app-dropdown-menu-border, #aab8ca);
+      border-radius: var(--app-dropdown-menu-radius, 8px);
+      background: #fff;
+      box-shadow: var(--app-dropdown-menu-shadow, 0 6px 18px rgb(31 45 66 / 16%));
+      padding: 3px;
+      overscroll-behavior: contain;
+    }
+
+    .dropdown-option {
+      display: flex;
+      width: 100%;
+      min-height: var(--app-dropdown-option-height, 42px);
+      align-items: center;
+      border: 0;
+      border-radius: 3px;
+      padding: 8px var(--app-control-inline-padding, 1rem);
+      background: transparent;
+      color: var(--app-control-text, #40516a);
+      cursor: pointer;
+      font-family: var(--app-control-font, Inter, "Segoe UI", Roboto, Arial, sans-serif);
+      font-size: var(--app-control-font-size, 0.86rem);
+      text-align: left;
+    }
+
+    .dropdown-option:hover,
+    .dropdown-option.selected {
+      background: var(--app-primary, #5949bd);
+      color: #fff;
+    }
+
+    .dropdown-option.no-results {
+      color: #7a8799;
+      cursor: default;
+    }

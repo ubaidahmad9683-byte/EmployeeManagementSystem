@@ -1,0 +1,12 @@
+const express = require("express");
+const c = require("../controllers/portedController");
+const authenticateJwt = require("../middleware/authenticateJwt");
+const router = express.Router();
+router.use(authenticateJwt);
+router.get("/", c.list("AspNetUsers"));
+router.get("/:userId", c.getById("AspNetUsers", "Id"));
+router.post("/", c.insert("AspNetUsers"));
+router.put("/:userId", c.update("AspNetUsers", "Id"));
+router.delete("/:userId", c.deactivate("AspNetUsers", "Id"));
+router.post("/:userId/activate", c.activate("AspNetUsers", "Id"));
+module.exports = router;

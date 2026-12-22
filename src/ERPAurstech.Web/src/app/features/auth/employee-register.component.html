@@ -1,0 +1,360 @@
+<section class="auth-layout register-layout employee-register-layout" aria-labelledby="employee-register-title">
+      <aside class="auth-story employee-register-story">
+        <div>
+          <p class="story-eyebrow"><mat-icon>groups</mat-icon> EMPLOYEE ONBOARDING</p>
+          <h1 id="employee-register-title">Your next<br /><span>chapter starts here.</span></h1>
+          <p class="story-description">
+            Create your employee profile to get started with VTREAT MULTISERVICES PVT. LTD. Our team will review your details before portal access is enabled.
+          </p>
+        </div>
+        <div class="story-points" aria-label="Registration steps">
+          <div class="story-point"><mat-icon>person_outline</mat-icon><span>Share your profile details</span></div>
+          <div class="story-point"><mat-icon>verified_user</mat-icon><span>Keep your account secure</span></div>
+          <div class="story-point"><mat-icon>task_alt</mat-icon><span>Wait for team approval</span></div>
+        </div>
+      </aside>
+
+      <mat-card class="auth-card employee-register-card">
+        @if (registration(); as result) {
+          <mat-card-content class="registration-result" role="status">
+            <span class="employee-result-icon"><mat-icon>task_alt</mat-icon></span>
+            <p class="employee-form-eyebrow">EMPLOYEE ONBOARDING</p>
+            <h2>Application received</h2>
+            <p>Your profile is in the review queue. Portal access will be available once your registration is approved.</p>
+            <div class="employee-reference">
+              <span>REFERENCE ID</span>
+              <strong>{{ result.employeeCode }}</strong>
+            </div>
+            <span class="status-pill">{{ result.registrationStatus }}</span>
+            <a mat-flat-button color="primary" routerLink="/login">
+              <mat-icon>login</mat-icon> Return to sign in
+            </a>
+          </mat-card-content>
+        } @else {
+          <mat-card-content>
+            <header class="employee-form-heading">
+              <span class="employee-form-heading-icon"><mat-icon>badge</mat-icon></span>
+              <div>
+                <p class="employee-form-eyebrow">CREATE YOUR PROFILE</p>
+                <h2>Employee registration</h2>
+                <p>Complete your details to submit an application. Fields marked * are required.</p>
+              </div>
+            </header>
+            @if (error()) {
+              <div class="registration-error" role="alert">
+                <mat-icon>error_outline</mat-icon>
+                <span>{{ error() }}</span>
+              </div>
+            }
+            <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+              <section class="employee-form-section" aria-labelledby="employee-personal-heading">
+                <div class="employee-section-heading">
+                  <span><mat-icon>person</mat-icon></span>
+                  <div><h3 id="employee-personal-heading">Personal information</h3><p>Tell us how to identify and contact you.</p></div>
+                </div>
+                <div class="field-grid">
+                <mat-form-field floatLabel="always" appearance="outline">
+                  <mat-label>Full name</mat-label>
+                  <input matInput formControlName="fullName" autocomplete="name" required />
+                  @if (form.controls.fullName.hasError('required') && form.controls.fullName.touched) {
+                    <mat-error>Full name is required.</mat-error>
+                  } @else if (form.controls.fullName.hasError('maxlength')) {
+                    <mat-error>Name must be 160 characters or fewer.</mat-error>
+                  }
+                </mat-form-field>
+                <app-date-input label="Date of birth" formControlName="dateOfBirth" />
+                <mat-form-field floatLabel="always" appearance="outline">
+                  <mat-label>Gender</mat-label>
+                  <input matInput formControlName="gender" />
+                  @if (form.controls.gender.hasError('maxlength')) {
+                    <mat-error>Gender must be 30 characters or fewer.</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field floatLabel="always" appearance="outline">
+                  <mat-label>Mobile number</mat-label>
+                  <input matInput type="tel" formControlName="mobileNumber" autocomplete="tel" required />
+                  @if (form.controls.mobileNumber.hasError('required') && form.controls.mobileNumber.touched) {
+                    <mat-error>Mobile number is required.</mat-error>
+                  } @else if (form.controls.mobileNumber.hasError('maxlength')) {
+                    <mat-error>Mobile number must be 32 characters or fewer.</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field floatLabel="always" appearance="outline">
+                  <mat-label>Email address</mat-label>
+                  <input matInput type="email" formControlName="email" autocomplete="email" required />
+                  @if (form.controls.email.hasError('required') && form.controls.email.touched) {
+                    <mat-error>Email is required.</mat-error>
+                  } @else if (form.controls.email.hasError('email')) {
+                    <mat-error>Enter a valid email address.</mat-error>
+                  } @else if (form.controls.email.hasError('maxlength')) {
+                    <mat-error>Email must be 256 characters or fewer.</mat-error>
+                  }
+                </mat-form-field>
+                </div>
+              </section>
+
+              <section class="employee-form-section" aria-labelledby="employee-identity-heading">
+                <div class="employee-section-heading">
+                  <span><mat-icon>verified_user</mat-icon></span>
+                  <div><h3 id="employee-identity-heading">Identity details</h3><p>Required for employee verification.</p></div>
+                </div>
+                <div class="field-grid">
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>PAN number</mat-label>
+                    <input
+                      matInput
+                      type="text"
+                      formControlName="panNumber"
+                      autocomplete="off"
+                      autocapitalize="characters"
+                      spellcheck="false"
+                      maxlength="10"
+                      placeholder="ABCDE1234F"
+                      required
+                    />
+                    <mat-hint>10-character PAN</mat-hint>
+                    @if (form.controls.panNumber.hasError('required') && form.controls.panNumber.touched) {
+                      <mat-error>PAN number is required.</mat-error>
+                    } @else if (form.controls.panNumber.hasError('pattern')) {
+                      <mat-error>Enter a valid PAN, for example ABCDE1234F.</mat-error>
+                    }
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Aadhaar number</mat-label>
+                    <input
+                      matInput
+                      type="text"
+                      inputmode="numeric"
+                      formControlName="aadhaarNumber"
+                      autocomplete="off"
+                      spellcheck="false"
+                      maxlength="12"
+                      placeholder="12-digit Aadhaar"
+                      required
+                    />
+                    <mat-hint>12 digits; do not include spaces.</mat-hint>
+                    @if (form.controls.aadhaarNumber.hasError('required') && form.controls.aadhaarNumber.touched) {
+                      <mat-error>Aadhaar number is required.</mat-error>
+                    } @else if (form.controls.aadhaarNumber.hasError('pattern')) {
+                      <mat-error>Enter exactly 12 digits.</mat-error>
+                    }
+                  </mat-form-field>
+                </div>
+                <p class="identity-privacy-note">
+                  <mat-icon>lock</mat-icon>
+                  Full numbers are encrypted at rest and are never shown in full.
+                </p>
+              </section>
+
+              <section class="employee-form-section" aria-labelledby="employee-security-heading">
+                <div class="employee-section-heading">
+                  <span><mat-icon>lock</mat-icon></span>
+                  <div><h3 id="employee-security-heading">Account security</h3><p>Choose a strong password for your account.</p></div>
+                </div>
+                <div class="field-grid">
+                <mat-form-field floatLabel="always" appearance="outline">
+                  <mat-label>Password</mat-label>
+                  <input matInput type="password" formControlName="password" autocomplete="new-password" required />
+                  <mat-hint>12+ characters with upper/lowercase, number and symbol</mat-hint>
+                  @if (form.controls.password.hasError('required') && form.controls.password.touched) {
+                    <mat-error>Password is required.</mat-error>
+                  } @else if (form.controls.password.hasError('minlength')) {
+                    <mat-error>Use at least 12 characters.</mat-error>
+                  } @else if (form.controls.password.hasError('pattern')) {
+                    <mat-error>Include upper/lowercase letters, a number, and a symbol.</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field floatLabel="always" appearance="outline">
+                  <mat-label>Confirm password</mat-label>
+                  <input matInput type="password" formControlName="confirmPassword" autocomplete="new-password" required />
+                  @if (form.controls.confirmPassword.hasError('required') && form.controls.confirmPassword.touched) {
+                    <mat-error>Please confirm your password.</mat-error>
+                  } @else if (form.hasError('passwordsDoNotMatch') && form.controls.confirmPassword.touched) {
+                    <mat-error>Passwords do not match.</mat-error>
+                  }
+                </mat-form-field>
+                </div>
+              </section>
+
+              <section class="employee-form-section" aria-labelledby="employee-experience-heading">
+                <div class="employee-section-heading">
+                  <span><mat-icon>work_outline</mat-icon></span>
+                  <div><h3 id="employee-experience-heading">Experience and address</h3><p>Optional information helps us complete your profile.</p></div>
+                </div>
+                <div class="field-grid">
+                <mat-form-field floatLabel="always" appearance="outline">
+                  <mat-label>Experience (years)</mat-label>
+                  <input matInput type="number" formControlName="totalExperienceYears" min="0" max="999.99" step="0.1" />
+                  <mat-hint>Enter 0 if you are just starting out.</mat-hint>
+                  @if (form.controls.totalExperienceYears.hasError('min') || form.controls.totalExperienceYears.hasError('max')) {
+                    <mat-error>Enter a value between 0 and 999.99 years.</mat-error>
+                  }
+                </mat-form-field>
+                <div class="employee-work-history full-width">
+                  <div class="work-history-heading">
+                    <div>
+                      <h4>Work experience</h4>
+                      <p>Add your previous and current roles. This section is optional for freshers.</p>
+                    </div>
+                    <button mat-stroked-button type="button" class="add-experience-button" (click)="addExperience()" [disabled]="loading() || companyCatalogLoading() || !!companyCatalogError() || !companyOptions().length">
+                      <mat-icon>add</mat-icon> Add experience
+                    </button>
+                  </div>
+                  @if (companyCatalogError()) {
+                    <p class="registration-error" role="alert">{{ companyCatalogError() }}</p>
+                  } @else if (companyCatalogLoading()) {
+                    <p role="status">Loading company options...</p>
+                  } @else if (!companyOptions().length) {
+                    <p class="registration-error" role="status">No companies are configured yet. Contact HR before adding work experience.</p>
+                  }
+                  @if (!workExperienceArray.length) {
+                    <div class="work-experience-empty">
+                      <mat-icon>work_outline</mat-icon>
+                      <span>No experience added yet. Add a role if you have previous work history.</span>
+                    </div>
+                  }
+                  <div class="work-experience-list" formArrayName="workExperiences">
+                    @for (experience of workExperienceArray.controls; track $index; let i = $index) {
+                      <mat-card class="employee-experience-card" [formGroupName]="i">
+                        <mat-card-content>
+                          <div class="experience-card-heading">
+                            <div>
+                              <span class="experience-card-icon"><mat-icon>business</mat-icon></span>
+                              <div>
+                                <h5>Experience {{ i + 1 }}</h5>
+                                <p>Company details and responsibilities</p>
+                              </div>
+                            </div>
+                            <button
+                              mat-icon-button
+                              type="button"
+                              class="remove-experience-button"
+                              [attr.aria-label]="'Remove experience ' + (i + 1)"
+                              (click)="removeExperience(i)"
+                            >
+                              <mat-icon>delete_outline</mat-icon>
+                            </button>
+                          </div>
+                          <div class="experience-entry-grid">
+                            <mat-form-field floatLabel="always" appearance="outline">
+                              <mat-label>Company name</mat-label>
+                              <mat-select formControlName="companyName" required>
+                                <mat-option value="">Select a company</mat-option>
+                                @for (company of companyOptions(); track company.id) {
+                                  <mat-option [value]="company.name">{{ company.name }}</mat-option>
+                                }
+                              </mat-select>
+                              <mat-icon matSuffix>business</mat-icon>
+                              @if (experience.controls.companyName.hasError('required') && experience.controls.companyName.touched) {
+                                <mat-error>Select a company.</mat-error>
+                              }
+                            </mat-form-field>
+                            <mat-form-field floatLabel="always" appearance="outline">
+                              <mat-label>Job title / designation</mat-label>
+                              <input matInput formControlName="designation" maxlength="160" placeholder="e.g. .NET Developer" required />
+                              @if (experience.controls.designation.hasError('required') && experience.controls.designation.touched) {
+                                <mat-error>Job title is required.</mat-error>
+                              }
+                            </mat-form-field>
+                            <mat-form-field floatLabel="always" appearance="outline">
+                              <mat-label>Employment type</mat-label>
+                              <mat-select formControlName="employmentType" required>
+                                @for (type of employmentTypes; track type) {
+                                  <mat-option [value]="type">{{ type }}</mat-option>
+                                }
+                              </mat-select>
+                              @if (experience.controls.employmentType.hasError('required') && experience.controls.employmentType.touched) {
+                                <mat-error>Employment type is required.</mat-error>
+                              }
+                            </mat-form-field>
+                            <mat-form-field floatLabel="always" appearance="outline">
+                              <mat-label>Work location</mat-label>
+                              <input matInput formControlName="location" maxlength="200" placeholder="City, Country" required />
+                              @if (experience.controls.location.hasError('required') && experience.controls.location.touched) {
+                                <mat-error>Work location is required.</mat-error>
+                              }
+                            </mat-form-field>
+                            <app-date-input
+                              label="Start date"
+                              [required]="true"
+                              [max]="today"
+                              formControlName="startDate"
+                            />
+                            @if (!experience.controls.currentlyWorking.value) {
+                              <app-date-input
+                                label="End date"
+                                [required]="true"
+                                [min]="experience.controls.startDate.value"
+                                [max]="today"
+                                formControlName="endDate"
+                              />
+                              @if (experience.controls.endDate.hasError('required') && experience.controls.endDate.touched) {
+                                <mat-error>End date is required unless you currently work here.</mat-error>
+                              } @else if (experience.hasError('endBeforeStart') && experience.controls.endDate.touched) {
+                                <mat-error>End date must be on or after the start date.</mat-error>
+                              }
+                            }
+                          </div>
+                          <mat-checkbox
+                            color="primary"
+                            formControlName="currentlyWorking"
+                            (change)="setCurrentlyWorking(i, $event.checked)"
+                          >
+                            I currently work here
+                          </mat-checkbox>
+                          <mat-form-field floatLabel="always" appearance="outline" class="full-width">
+                            <mat-label>Skills &amp; technologies</mat-label>
+                            <input
+                              matInput
+                              formControlName="skills"
+                              maxlength="1000"
+                              placeholder="C#, .NET Core, Angular, SQL Server"
+                            />
+                            <mat-hint>Separate skills with commas.</mat-hint>
+                          </mat-form-field>
+                          <mat-form-field floatLabel="always" appearance="outline" class="full-width">
+                            <mat-label>Job responsibilities</mat-label>
+                            <textarea
+                              matInput
+                              rows="3"
+                              maxlength="2000"
+                              formControlName="responsibilities"
+                              placeholder="Describe your roles and responsibilities"
+                            ></textarea>
+                            <mat-hint align="end">{{ experience.controls.responsibilities.value.length }}/2000</mat-hint>
+                          </mat-form-field>
+                        </mat-card-content>
+                      </mat-card>
+                    }
+                  </div>
+                </div>
+                <mat-form-field floatLabel="always" class="full-width" appearance="outline">
+                  <mat-label>Permanent address</mat-label>
+                  <textarea matInput rows="2" formControlName="permanentAddress" autocomplete="street-address"></textarea>
+                  @if (form.controls.permanentAddress.hasError('maxlength')) {
+                    <mat-error>Address must be 500 characters or fewer.</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field floatLabel="always" class="full-width" appearance="outline">
+                  <mat-label>Current address</mat-label>
+                  <textarea matInput rows="2" formControlName="currentAddress" autocomplete="address-line1"></textarea>
+                  @if (form.controls.currentAddress.hasError('maxlength')) {
+                    <mat-error>Address must be 500 characters or fewer.</mat-error>
+                  }
+                </mat-form-field>
+              </div>
+              </section>
+
+              <div class="employee-submit-area">
+                <p><mat-icon>verified_user</mat-icon>Your information is handled securely and reviewed by our team.</p>
+                <button mat-flat-button color="primary" class="submit-button" type="submit" [disabled]="loading()" [attr.aria-busy]="loading()">
+                  <mat-icon>{{ loading() ? 'hourglass_top' : 'send' }}</mat-icon>
+                  {{ loading() ? 'Submitting...' : 'Submit application' }}
+                </button>
+              </div>
+            </form>
+            <p class="form-footer">Already have an account? <a routerLink="/login">Sign in</a></p>
+          </mat-card-content>
+        }
+      </mat-card>
+    </section>

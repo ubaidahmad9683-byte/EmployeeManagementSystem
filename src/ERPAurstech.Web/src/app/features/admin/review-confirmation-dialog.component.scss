@@ -1,0 +1,5 @@
+.approval-dialog-icon { display:grid; width:46px; height:46px; margin:1.5rem 1.5rem .3rem; place-items:center; border-radius:14px; background:#eaf8f1; color:#087a55; }
+    .approval-dialog-icon.danger { background:#fff0ef; color:#b42318; }
+    h2[mat-dialog-title] { padding-top:0; font-size:1.25rem; }
+    mat-dialog-content p { color:#63728a; line-height:1.65; }
+    mat-dialog-actions { gap:.5rem; padding:1rem 1.5rem 1.5rem; }

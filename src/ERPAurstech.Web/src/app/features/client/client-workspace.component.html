@@ -1,0 +1,236 @@
+<section class="client-workspace" aria-labelledby="client-page-title">
+      <header class="client-page-heading">
+        <div>
+          <p class="eyebrow">CLIENT WORKSPACE</p>
+          <h1 id="client-page-title">{{ sectionTitle() }}</h1>
+          <p>Access and manage records for your own client account.</p>
+        </div>
+        <a mat-stroked-button routerLink="/dashboard"><mat-icon>space_dashboard</mat-icon> Overview</a>
+      </header>
+
+      @if (loading()) {
+        <div class="workspace-message" role="status">Loading {{ sectionTitle().toLowerCase() }}...</div>
+      } @if (loadError()) {
+        <div class="workspace-message error" role="alert">
+          Could not load this section. Your account may not have access, or the service may be unavailable.
+        </div>
+      } @if (!loading() && !loadError()) {
+        @if (successMessage()) {
+          <div class="workspace-message success" role="status">{{ successMessage() }}</div>
+        }
+
+        @if (section() === 'profile') {
+            @if (profile(); as item) {
+              <article class="workspace-card">
+                <div class="card-title"><mat-icon>business</mat-icon><div><h2>{{ item.companyName }}</h2><p>{{ item.clientCode }} · {{ item.registrationStatus }}</p></div></div>
+                <form (ngSubmit)="saveProfile()">
+                  <label>Contact person<input name="contactPersonName" [(ngModel)]="profileForm.contactPersonName" [readonly]="!allows('Client.Update')" required maxlength="160"></label>
+                  <label>Mobile number<input name="mobileNumber" [(ngModel)]="profileForm.mobileNumber" [readonly]="!allows('Client.Update')" required maxlength="32"></label>
+                  <label class="wide">Company address<textarea name="companyAddress" [(ngModel)]="profileForm.companyAddress" [readonly]="!allows('Client.Update')" required maxlength="500" rows="3"></textarea></label>
+                  <label>Email<input [value]="item.email" readonly></label>
+                  <label>Business category<input [value]="item.businessCategory || '—'" readonly></label>
+                  @if (allows('Client.Update')) { <div class="form-actions"><button mat-flat-button color="primary" type="submit">Save profile</button></div> }
+                </form>
+              </article>
+            }
+          } @else if (section() === 'approvals') {
+              @if (approval(); as application) {
+                <article class="workspace-card">
+                  <div class="card-title"><mat-icon>fact_check</mat-icon><div><h2>Client application</h2><p>{{ application.clientCode }} · {{ application.registrationStatus }}</p></div></div>
+                  <div class="approval-profile">
+                    <div><small>Company</small><strong>{{ application.companyName }}</strong></div>
+                    <div><small>Submitted</small><strong>{{ application.registeredAt | appDate:'dateTime' }}</strong></div>
+                    <div><small>Assigned reviewer</small><strong>{{ application.assignedReviewerName || 'Not assigned' }}</strong></div>
+                  </div>
+                  <h3>Document verification</h3>
+                  @if (application.documents.length) {
+                    <div class="record-list">
+                      @for (document of application.documents; track document.attachmentId) {
+                        <div class="record-row">
+                          <span class="record-icon"><mat-icon>description</mat-icon></span>
+                          <div><strong>{{ document.fileName }}</strong><small>{{ document.documentType }} · {{ document.uploadedAt | appDate }}</small></div>
+                          <span class="status-pill">{{ document.verificationStatus }}</span>
+                          @if (document.remarks) { <small>{{ document.remarks }}</small> }
+                        </div>
+                      }
+                    </div>
+                  } @else { <p class="empty-note">No documents are attached to this application.</p> }
+                </article>
+                <article class="workspace-card">
+                  <h2>Approval history</h2>
+                  @if (approvalHistory().length) {
+                    <div class="record-list">
+                      @for (event of approvalHistory(); track $index) {
+                        <div class="record-row">
+                          <span class="record-icon"><mat-icon>history</mat-icon></span>
+                          <div><strong>{{ event.action }}</strong><small>{{ event.actorName || 'System' }} · {{ event.occurredAt | appDate:'dateTime' }}</small></div>
+                          @if (event.remarks) { <p>{{ event.remarks }}</p> }
+                        </div>
+                      }
+                    </div>
+                  } @else { <p class="empty-note">No approval history is available yet.</p> }
+                </article>
+              }
+            }
+          } @else if (section() === 'requirements') {
+            @if (allows('Requirement.Create') || editingRequirementId()) {
+            <article class="workspace-card">
+              <h2>{{ editingRequirementId() ? 'Update requirement' : 'New requirement' }}</h2>
+              <form class="requirement-form" (ngSubmit)="saveRequirement()">
+                <label>Role<input name="requirementRole" [(ngModel)]="requirementForm.jobRole" required maxlength="160"></label>
+                <label>Number of employees<input name="requirementCount" type="number" min="1" [(ngModel)]="requirementForm.requiredCount" required></label>
+                <label>Work location<input name="requirementLocation" [(ngModel)]="requirementForm.workLocation" required maxlength="200"></label>
+                <label>Experience (years)<input name="requirementExperience" type="number" min="0" [(ngModel)]="requirementForm.requiredExperienceYears"></label>
+                <app-date-input label="Joining date" name="requirementJoiningDate" [(ngModel)]="requirementForm.joiningDate" />
+                <label>Shift details<input name="requirementShift" [(ngModel)]="requirementForm.shiftDetails" maxlength="200"></label>
+                <label class="wide">Description<textarea name="requirementDescription" [(ngModel)]="requirementForm.description" maxlength="2000" rows="3"></textarea></label>
+                <div class="form-actions">
+                  <button mat-flat-button color="primary" type="submit">{{ editingRequirementId() ? 'Save changes' : 'Submit requirement' }}</button>
+                  @if (editingRequirementId()) { <button mat-button type="button" (click)="cancelRequirementEdit()">Cancel</button> }
+                </div>
+              </form>
+            </article>
+            }
+            <article class="workspace-card">
+              <h2>Your requirements</h2>
+              @if (requirements().length) {
+                <div class="record-list">
+                  @for (item of requirements(); track item.id) {
+                    <div class="record-row">
+                      <span class="record-icon"><mat-icon>assignment</mat-icon></span>
+                      <div><strong>{{ item.jobRole }}</strong><small>{{ item.requiredCount }} requested · {{ item.workLocation }}</small></div>
+                      <span class="status-pill">{{ item.status }}</span>
+                      @if (item.status === 'New' && allows('Requirement.Update')) { <button mat-stroked-button type="button" (click)="editRequirement(item)">Edit</button> }
+                    </div>
+                  }
+                </div>
+              } @else { <p class="empty-note">No requirements submitted yet.</p> }
+            </article>
+          } @else if (section() === 'manpower') {
+            @if (allows('Manpower.Request') || editingRequirementId()) {
+            <article class="workspace-card">
+              <h2>{{ editingRequirementId() ? 'Request changes' : 'Request manpower' }}</h2>
+              <form class="requirement-form" (ngSubmit)="saveManpowerRequest()">
+                <label>Job role<input name="manpowerRole" [(ngModel)]="requirementForm.jobRole" required maxlength="160"></label>
+                <label>Number of employees<input name="manpowerCount" type="number" min="1" [(ngModel)]="requirementForm.requiredCount" required></label>
+                <label>Work location<input name="manpowerLocation" [(ngModel)]="requirementForm.workLocation" required maxlength="200"></label>
+                <label>Experience (years)<input name="manpowerExperience" type="number" min="0" [(ngModel)]="requirementForm.requiredExperienceYears"></label>
+                <app-date-input label="Joining date" name="manpowerJoiningDate" [(ngModel)]="requirementForm.joiningDate" />
+                <label>Shift details<input name="manpowerShift" [(ngModel)]="requirementForm.shiftDetails" maxlength="200"></label>
+                <label class="wide">Details<textarea name="manpowerDescription" [(ngModel)]="requirementForm.description" maxlength="2000" rows="3"></textarea></label>
+                <div class="form-actions">
+                  <button mat-flat-button color="primary" type="submit">{{ editingRequirementId() ? 'Submit changes' : 'Submit request' }}</button>
+                  @if (editingRequirementId()) { <button mat-button type="button" (click)="cancelRequirementEdit()">Cancel</button> }
+                </div>
+              </form>
+            </article>
+            }
+            <article class="workspace-card">
+              <h2>Your manpower requests</h2>
+              @if (requirements().length) {
+                <div class="record-list">
+                  @for (item of requirements(); track item.id) {
+                    <div class="record-row">
+                      <span class="record-icon"><mat-icon>groups</mat-icon></span>
+                      <div><strong>{{ item.jobRole }}</strong><small>{{ item.requiredCount }} requested · {{ item.workLocation }}</small></div>
+                      <span class="status-pill">{{ item.status }}</span>
+                      @if (item.status === 'New' && allows('Manpower.Update')) { <button mat-stroked-button type="button" (click)="editRequirement(item)">Request changes</button> }
+                    </div>
+                  }
+                </div>
+              } @else { <p class="empty-note">No manpower requests submitted yet.</p> }
+            </article>
+          } @else if (section() === 'service-status') {
+            @if (serviceStatus(); as status) {
+              <div class="status-grid">
+                <article class="workspace-card"><span>Active services</span><strong>{{ status.activeServices }}</strong><small>Currently in progress</small></article>
+                <article class="workspace-card"><span>Pending requirements</span><strong>{{ status.pendingRequirements }}</strong><small>Awaiting review</small></article>
+                <article class="workspace-card"><span>Assigned employees</span><strong>{{ status.manpowerAssignments }}</strong><small>Active assignments</small></article>
+                <article class="workspace-card"><span>Completed activities</span><strong>{{ status.completedActivities }}</strong><small>Fulfilled requests</small></article>
+              </div>
+            }
+          } @else if (section() === 'invoices') {
+            <article class="workspace-card">
+              <h2>Billing history</h2>
+              @if (billingHistory().length) {
+                <div class="record-list">
+                  @for (period of billingHistory(); track period.id) {
+                    <div class="record-row"><span class="record-icon"><mat-icon>calendar_month</mat-icon></span><div><strong>{{ period.periodStart | appDate }} – {{ period.periodEnd | appDate }}</strong><small>Created {{ period.createdAt | appDate }}</small></div><span class="status-pill">{{ period.status }}</span></div>
+                  }
+                </div>
+              } @else { <p class="empty-note">No billing periods are available.</p> }
+            </article>
+            <article class="workspace-card">
+              <h2>Invoices</h2>
+              @if (invoices().length) {
+                <div class="record-list">
+                  @for (item of invoices(); track item.invoiceId) {
+                    <div class="record-row"><span class="record-icon"><mat-icon>receipt_long</mat-icon></span><div><strong>{{ item.invoiceNumber }}</strong><small>Due {{ item.dueDate | appDate }} · Paid {{ item.paidAmount | currency:item.currencyCode }}</small></div><strong>{{ item.totalAmount | currency:item.currencyCode }}</strong><span class="status-pill">{{ item.status }}</span>@if (allows('Invoice.Download')) { <button mat-stroked-button type="button" (click)="downloadInvoice(item)">Download</button> }</div>
+                  }
+                </div>
+              } @else { <p class="empty-note">No invoices are available.</p> }
+            </article>
+          } @else if (section() === 'safety-slips') {
+            <article class="workspace-card">
+              <h2>Posts & safety slips</h2>
+              @if (safetySlips().length) {
+                <div class="record-list">
+                  @for (item of safetySlips(); track item.safetySlipId) {
+                    <div class="record-row"><span class="record-icon"><mat-icon>health_and_safety</mat-icon></span><div><strong>{{ item.postTitle }}</strong><small>{{ item.slipNumber }} · {{ item.documentDate | appDate }}</small></div><span class="status-pill">{{ item.approvalStatus }}</span><small>{{ item.postDetails }}</small>@if (item.documentAvailable && allows('SafetySlip.Download')) { <button mat-stroked-button type="button" (click)="downloadSafetySlip(item)">Download</button> }</div>
+                  }
+                </div>
+              } @else { <p class="empty-note">No safety slips have been posted.</p> }
+            </article>
+          } @else if (section() === 'performance') {
+            <article class="workspace-card">
+              <h2>Performance reports</h2>
+              @if (performance().length) {
+                <div class="record-list">
+                  @for (item of performance(); track item.id) {
+                    <div class="performance-row">
+                      <div><strong>Employee {{ item.employeeId }}</strong><small>{{ item.periodStart | appDate }} – {{ item.periodEnd | appDate }} · {{ item.status }}</small></div>
+                      @if (item.managerComments) { <p>{{ item.managerComments }}</p> }
+                      @for (detail of item.details; track detail.parameterName) {
+                        <div class="rating-row"><span>{{ detail.parameterName }}</span><strong>{{ detail.rating }}</strong><small>{{ detail.comments }}</small></div>
+                      }
+                    </div>
+                  }
+                </div>
+              } @else { <p class="empty-note">No performance reports are available.</p> }
+            </article>
+          } @else if (section() === 'referrals') {
+            @if (allows('Referral.Create') || editingReferralId()) {
+            <article class="workspace-card">
+              <h2>{{ editingReferralId() ? 'Update referral' : 'Refer & earn' }}</h2>
+              <form (ngSubmit)="saveReferral()">
+                <label>Category<select name="referralCategory" [(ngModel)]="referralForm.category" required><option value="">Select category</option><option>Water Bottle</option><option>Attendance</option><option>Man Power</option><option>Client</option><option>Digital Marketing</option></select></label>
+                <label>Referred name<input name="referralName" [(ngModel)]="referralForm.referredName" required maxlength="160"></label>
+                <label>Contact<input name="referralContact" [(ngModel)]="referralForm.referredContact" maxlength="256"></label>
+                <label class="wide">Details<textarea name="referralDetails" [(ngModel)]="referralForm.details" maxlength="2000" rows="3"></textarea></label>
+                <div class="form-actions"><button mat-flat-button color="primary" type="submit">{{ editingReferralId() ? 'Save referral' : 'Submit referral' }}</button>@if (editingReferralId()) { <button mat-button type="button" (click)="cancelReferralEdit()">Cancel</button> }</div>
+              </form>
+            </article>
+            }
+            <article class="workspace-card">
+              <h2>Your referrals</h2>
+              @if (referrals().length) {
+                <div class="record-list">
+                  @for (item of referrals(); track item.id) {
+                    <div class="record-row"><span class="record-icon"><mat-icon>redeem</mat-icon></span><div><strong>{{ item.referredName }}</strong><small>{{ item.category }} · {{ item.submittedAt | appDate }}</small></div><span class="status-pill">{{ item.status }}</span>@if (item.status === 'Submitted' && allows('Referral.Update')) { <button mat-stroked-button type="button" (click)="editReferral(item)">Edit</button> }</div>
+                  }
+                </div>
+              } @else { <p class="empty-note">No referrals have been submitted.</p> }
+            </article>
+          } @else if (section() === 'notifications') {
+            <article class="workspace-card">
+              <h2>Notifications</h2>
+              @if (notifications().length) {
+                <div class="record-list">
+                  @for (item of notifications(); track item.id) {
+                    <div class="record-row"><span class="record-icon"><mat-icon>notifications</mat-icon></span><div><strong>{{ item.title }}</strong><small>{{ item.createdAt | appDate:'dateTime' }}</small></div><p>{{ item.message }}</p>@if (!item.readAt && allows('Notification.Update')) { <button mat-stroked-button type="button" (click)="markRead(item)">Mark as read</button> }</div>
+                  }
+                </div>
+              } @else { <p class="empty-note">No notifications yet.</p> }
+            </article>
+          }
+    </section>

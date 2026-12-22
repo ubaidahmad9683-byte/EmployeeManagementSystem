@@ -1,0 +1,453 @@
+<section class="profile-page" aria-label="Employee details">
+      <a class="back-link" routerLink="/crm/employees"><mat-icon>arrow_back</mat-icon> Employee records</a>
+
+      @if (loading()) {
+        <div class="profile-loading" role="status"><mat-spinner diameter="36"></mat-spinner><span>Loading employee profile…</span></div>
+      } @else if (error() && !profile()) {
+        <div class="profile-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div>
+        @if (requiresSignIn()) {
+          <a mat-flat-button color="primary" routerLink="/login">Sign in again</a>
+        }
+      } @else if (profile(); as employee) {
+        <h1 class="visually-hidden">Employee details</h1>
+        @if (saved()) {
+          <div class="success-banner" role="status"><mat-icon>check_circle</mat-icon> Profile saved and audit history updated.</div>
+        }
+        @if (error()) {
+          <div class="profile-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div>
+        }
+        @if (catalogError()) {
+          <div class="profile-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ catalogError() }}</span></div>
+        }
+        @if (duplicateChecking()) {
+          <div class="profile-check-status" role="status">Checking email, mobile, PAN, and Aadhaar for duplicates...</div>
+        }
+        @if (duplicateCheckError()) {
+          <div class="profile-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ duplicateCheckError() }}</span></div>
+        }
+
+        <nav class="employee-form-tabs" role="tablist" aria-label="Employee details sections">
+          @for (section of formSections; track section.id) {
+            <button
+              type="button"
+              role="tab"
+              class="employee-form-tab"
+              [class.active]="activeSection() === section.id"
+              [attr.id]="'employee-section-' + section.id + '-tab'"
+              [attr.aria-selected]="activeSection() === section.id"
+              [attr.aria-controls]="'employee-section-' + section.id + '-panel'"
+              [disabled]="saving()"
+              (click)="selectSection(section.id)"
+            >
+              <span>{{ section.label }}</span>
+              <span class="section-status" [class.completed]="isSectionComplete(section.id)">
+                {{ sectionStatus(section.id) }}
+              </span>
+            </button>
+          }
+        </nav>
+
+        <div class="profile-layout">
+          <mat-card class="profile-card">
+            <mat-card-content>
+              <div class="card-title">
+                <div><h2>Profile details</h2></div>
+                <div class="card-title-actions">
+                  @if (!employee.hasLinkedAccount) {
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      [disabled]="accountCreating()"
+                      (click)="createEmployeeLogin(employee)">
+                      <mat-icon>{{ accountCreating() ? 'hourglass_top' : 'person_add' }}</mat-icon>
+                      {{ accountCreating() ? 'Creating…' : 'Create employee login' }}
+                    </button>
+                  } @else {
+                    <span class="account-linked-label">
+                      <mat-icon>check_circle</mat-icon>
+                      Login linked
+                    </span>
+                  }
+                  <mat-icon>manage_accounts</mat-icon>
+                </div>
+              </div>
+
+              <form [formGroup]="form" (ngSubmit)="save(employee)" novalidate>
+                <div
+                  role="tabpanel"
+                  id="employee-section-personal-panel"
+                  aria-labelledby="employee-section-personal-tab"
+                  [hidden]="activeSection() !== 'personal'"
+                >
+                <div class="form-grid">
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Full name</mat-label>
+                    <input matInput formControlName="fullName" autocomplete="name" required />
+                    @if (form.controls.fullName.hasError('required') && form.controls.fullName.touched) { <mat-error>Name is required.</mat-error> }
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Email address</mat-label>
+                    <input matInput type="email" formControlName="email" autocomplete="email" required />
+                    @if (form.controls.email.hasError('email')) { <mat-error>Enter a valid email address.</mat-error> }
+                    @else if (duplicateFields().email) { <mat-error>This email address is already in use.</mat-error> }
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Mobile number</mat-label>
+                    <input matInput formControlName="mobileNumber" autocomplete="tel" required />
+                    @if (duplicateFields().mobileNumber) { <mat-error>This mobile number is already in use.</mat-error> }
+                  </mat-form-field>
+                  <app-date-input label="Date of birth" formControlName="dateOfBirth" />
+                  <app-custom-search-dropdown
+                    label="Gender"
+                    placeholder="Select"
+                    [options]="['Male', 'Female', 'Transgender']"
+                    formControlName="gender"
+                  />
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Total experience (years)</mat-label>
+                    <input matInput type="number" min="0" max="999.99" step="0.1" formControlName="totalExperienceYears" />
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Qualification</mat-label>
+                    <mat-select formControlName="qualificationId">
+                      <mat-option value="">Not specified</mat-option>
+                      @for (option of qualificationOptions(); track option.id) {
+                        <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                      }
+                      @if (!qualificationOptions().length && !catalogsLoading()) {
+                        <mat-option disabled>No qualifications configured</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Designation</mat-label>
+                    <mat-select formControlName="designationId">
+                      <mat-option value="">Not specified</mat-option>
+                      @for (option of designationOptions(); track option.id) {
+                        <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                      }
+                      @if (!designationOptions().length && !catalogsLoading()) {
+                        <mat-option disabled>No designations configured</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Department</mat-label>
+                    <mat-select formControlName="departmentId">
+                      <mat-option value="">Not specified</mat-option>
+                      @for (option of departmentOptions(); track option.id) {
+                        <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                      }
+                      @if (!departmentOptions().length && !catalogsLoading()) {
+                        <mat-option disabled>No departments configured</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Employee source</mat-label>
+                    <mat-select formControlName="employeeSource">
+                      <mat-option value="">Not specified</mat-option>
+                      @if (legacyEmployeeSource(); as source) {
+                        <mat-option [value]="source">{{ source }} (current)</mat-option>
+                      }
+                      @for (source of employeeSourceOptions; track source) {
+                        <mat-option [value]="source">{{ source }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Employment status</mat-label>
+                    <mat-select formControlName="employmentStatus">
+                      @for (status of employmentStatuses; track status) { <mat-option [value]="status">{{ status }}</mat-option> }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Registration status</mat-label>
+                    <mat-select formControlName="registrationStatus">
+                      @for (status of registrationStatuses; track status) { <mat-option [value]="status">{{ status }}</mat-option> }
+                    </mat-select>
+                  </mat-form-field>
+                  <app-date-input label="Joining date" formControlName="joiningDate" />
+                  <mat-form-field floatLabel="always" appearance="outline" class="full-width">
+                    <mat-label>Skills</mat-label>
+                    <mat-select formControlName="skillIds" multiple>
+                      @for (option of skillOptions(); track option.id) {
+                        <mat-option [value]="skillOptionId(option)">{{ option.name }}</mat-option>
+                      }
+                      @if (!skillOptions().length && !catalogsLoading()) {
+                        <mat-option disabled>No skills configured. Add skills in Employee Dropdown Catalogs.</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                </div>
+                </div>
+                <div
+                  role="tabpanel"
+                  id="employee-section-address-panel"
+                  aria-labelledby="employee-section-address-tab"
+                  [hidden]="activeSection() !== 'address'"
+                >
+                <div class="form-grid">
+                  <section class="address-section full-width" aria-labelledby="permanent-address-title">
+                    <h2 id="permanent-address-title">Permanent address</h2>
+                    <div class="address-grid" formGroupName="permanentAddressDetails">
+                      <mat-form-field floatLabel="always" appearance="outline" class="address-full-width">
+                        <mat-label>Address Line 1</mat-label>
+                        <input matInput formControlName="addressLine1" maxlength="500" placeholder="House / Flat No., Building Name" required />
+                        @if (form.controls.permanentAddressDetails.controls.addressLine1.hasError('required') && form.controls.permanentAddressDetails.controls.addressLine1.touched) {
+                          <mat-error>Address Line 1 is required.</mat-error>
+                        }
+
+                      </mat-form-field>
+                      <div class="geography-row">
+                        <mat-form-field floatLabel="always" appearance="outline">
+                          <mat-label>Country</mat-label>
+                          <mat-select formControlName="countryId" required (selectionChange)="onAddressCountryChange('permanent', $event.value)">
+                            <mat-option value="">Select country</mat-option>
+                            @for (country of countryOptions(); track country.id) { <mat-option [value]="country.id">{{ country.name }}</mat-option> }
+                            @if (!countryOptions().length && !catalogsLoading()) { <mat-option disabled>No countries configured</mat-option> }
+                          </mat-select>
+                          @if (form.controls.permanentAddressDetails.controls.countryId.hasError('required') && form.controls.permanentAddressDetails.controls.countryId.touched) {
+                            <mat-error>Country is required.</mat-error>
+                          }
+                        </mat-form-field>
+                        <mat-form-field floatLabel="always" appearance="outline">
+                          <mat-label>State</mat-label>
+                          <mat-select formControlName="stateId" required [disabled]="!form.controls.permanentAddressDetails.controls.countryId.value" (selectionChange)="onAddressStateChange('permanent', $event.value)">
+                            <mat-option value="">Select state</mat-option>
+                            @for (state of permanentStateOptions(); track state.id) { <mat-option [value]="state.id">{{ state.name }}</mat-option> }
+                          </mat-select>
+                          @if (form.controls.permanentAddressDetails.controls.stateId.hasError('required') && form.controls.permanentAddressDetails.controls.stateId.touched) {
+                            <mat-error>State is required.</mat-error>
+                          }
+                        </mat-form-field>
+                        <mat-form-field floatLabel="always" appearance="outline">
+                          <mat-label>District</mat-label>
+                          <mat-select formControlName="districtId" [disabled]="!form.controls.permanentAddressDetails.controls.stateId.value">
+                            <mat-option value="">Select district</mat-option>
+                            @for (district of permanentDistrictOptions(); track district.id) { <mat-option [value]="district.id">{{ district.name }}</mat-option> }
+                          </mat-select>
+                        </mat-form-field>
+                      </div>
+                      <mat-form-field floatLabel="always" appearance="outline" class="city-field">
+                        <mat-label>City</mat-label>
+                        <input matInput formControlName="city" maxlength="160" placeholder="Enter city" required />
+                        @if (form.controls.permanentAddressDetails.controls.city.hasError('required') && form.controls.permanentAddressDetails.controls.city.touched) {
+                          <mat-error>City is required.</mat-error>
+                        }
+                      </mat-form-field>
+                      <mat-form-field floatLabel="always" appearance="outline" class="pin-code-field">
+                        <mat-label>PIN Code</mat-label>
+                        <input matInput formControlName="pinCode" maxlength="20" placeholder="6-digit PIN" required />
+                        @if (form.controls.permanentAddressDetails.controls.pinCode.hasError('required') && form.controls.permanentAddressDetails.controls.pinCode.touched) {
+                          <mat-error>PIN Code is required.</mat-error>
+                        }
+                      </mat-form-field>
+                      <mat-form-field floatLabel="always" appearance="outline" class="landmark-field">
+                        <mat-label>Landmark</mat-label>
+                        <input matInput formControlName="landmark" maxlength="200" placeholder="Nearby landmark" />
+                      </mat-form-field>
+                    </div>
+                  </section>
+                  <mat-checkbox
+                    class="same-address-checkbox full-width"
+                    formControlName="isPresentAddressSameAsPermanent"
+                    (change)="setPresentAddressSameAsPermanent($event.checked)">
+                    Current address is same as permanent address
+                  </mat-checkbox>
+                  @if (!form.controls.isPresentAddressSameAsPermanent.value) {
+                    <section class="address-section full-width" aria-labelledby="present-address-title">
+                      <h2 id="present-address-title">Present address</h2>
+                      <div class="address-grid" formGroupName="presentAddressDetails">
+                        <mat-form-field floatLabel="always" appearance="outline" class="address-full-width">
+                          <mat-label>Address Line 1</mat-label>
+                          <input matInput formControlName="addressLine1" maxlength="500" placeholder="House / Flat No., Building Name" required />
+                          @if (form.controls.presentAddressDetails.controls.addressLine1.hasError('required') && form.controls.presentAddressDetails.controls.addressLine1.touched) {
+                            <mat-error>Address Line 1 is required.</mat-error>
+                          }
+                        </mat-form-field>
+                        <div class="geography-row">
+                          <mat-form-field floatLabel="always" appearance="outline">
+                            <mat-label>Country</mat-label>
+                            <mat-select formControlName="countryId" required (selectionChange)="onAddressCountryChange('present', $event.value)">
+                              <mat-option value="">Select country</mat-option>
+                              @for (country of countryOptions(); track country.id) { <mat-option [value]="country.id">{{ country.name }}</mat-option> }
+                              @if (!countryOptions().length && !catalogsLoading()) { <mat-option disabled>No countries configured</mat-option> }
+                            </mat-select>
+                            @if (form.controls.presentAddressDetails.controls.countryId.hasError('required') && form.controls.presentAddressDetails.controls.countryId.touched) {
+                              <mat-error>Country is required.</mat-error>
+                            }
+                          </mat-form-field>
+                          <mat-form-field floatLabel="always" appearance="outline">
+                            <mat-label>State</mat-label>
+                            <mat-select formControlName="stateId" required [disabled]="!form.controls.presentAddressDetails.controls.countryId.value" (selectionChange)="onAddressStateChange('present', $event.value)">
+                              <mat-option value="">Select state</mat-option>
+                              @for (state of presentStateOptions(); track state.id) { <mat-option [value]="state.id">{{ state.name }}</mat-option> }
+                            </mat-select>
+                            @if (form.controls.presentAddressDetails.controls.stateId.hasError('required') && form.controls.presentAddressDetails.controls.stateId.touched) {
+                              <mat-error>State is required.</mat-error>
+                            }
+                          </mat-form-field>
+                          <mat-form-field floatLabel="always" appearance="outline">
+                            <mat-label>District</mat-label>
+                            <mat-select formControlName="districtId" [disabled]="!form.controls.presentAddressDetails.controls.stateId.value">
+                              <mat-option value="">Select district</mat-option>
+                              @for (district of presentDistrictOptions(); track district.id) { <mat-option [value]="district.id">{{ district.name }}</mat-option> }
+                            </mat-select>
+                          </mat-form-field>
+                        </div>
+                        <mat-form-field floatLabel="always" appearance="outline" class="city-field">
+                          <mat-label>City</mat-label>
+                          <input matInput formControlName="city" maxlength="160" placeholder="Enter city" required />
+                          @if (form.controls.presentAddressDetails.controls.city.hasError('required') && form.controls.presentAddressDetails.controls.city.touched) {
+                            <mat-error>City is required.</mat-error>
+                          }
+                        </mat-form-field>
+                        <mat-form-field floatLabel="always" appearance="outline" class="pin-code-field">
+                          <mat-label>PIN Code</mat-label>
+                          <input matInput formControlName="pinCode" maxlength="20" placeholder="6-digit PIN" required />
+                          @if (form.controls.presentAddressDetails.controls.pinCode.hasError('required') && form.controls.presentAddressDetails.controls.pinCode.touched) {
+                            <mat-error>PIN Code is required.</mat-error>
+                          }
+                        </mat-form-field>
+                        <mat-form-field floatLabel="always" appearance="outline" class="landmark-field">
+                          <mat-label>Landmark</mat-label>
+                          <input matInput formControlName="landmark" maxlength="200" placeholder="Nearby landmark" />
+                        </mat-form-field>
+                      </div>
+                    </section>
+                  }
+                </div>
+                </div>
+                <div
+                  role="tabpanel"
+                  id="employee-section-identity-panel"
+                  aria-labelledby="employee-section-identity-tab"
+                  [hidden]="activeSection() !== 'identity'"
+                >
+                  <div class="form-grid">
+                    <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>PAN card number</mat-label>
+                      <input
+                        matInput
+                        formControlName="panNumber"
+                        autocomplete="off"
+                        autocapitalize="characters"
+                        spellcheck="false"
+                        maxlength="10"
+                        placeholder="ABCDE1234F"
+                        required
+                      />
+                      <mat-hint>Re-enter the 10-character PAN.</mat-hint>
+                      @if (form.controls.panNumber.hasError('required') && form.controls.panNumber.touched) {
+                        <mat-error>PAN card number is required.</mat-error>
+                      } @else if (form.controls.panNumber.hasError('pattern')) {
+                        <mat-error>Enter a valid PAN, for example ABCDE1234F.</mat-error>
+                      } @else if (duplicateFields().panNumber) {
+                        <mat-error>This PAN card number is already in use.</mat-error>
+                      }
+                    </mat-form-field>
+                    <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
+                      <mat-label>Aadhaar card number</mat-label>
+                      <input
+                        matInput
+                        formControlName="aadhaarNumber"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        spellcheck="false"
+                        maxlength="12"
+                        placeholder="12-digit Aadhaar"
+                        required
+                      />
+                      <mat-hint>Re-enter the 12-digit number.</mat-hint>
+                      @if (form.controls.aadhaarNumber.hasError('required') && form.controls.aadhaarNumber.touched) {
+                        <mat-error>Aadhaar card number is required.</mat-error>
+                      } @else if (form.controls.aadhaarNumber.hasError('pattern')) {
+                        <mat-error>Enter exactly 12 digits.</mat-error>
+                      } @else if (duplicateFields().aadhaarNumber) {
+                        <mat-error>This Aadhaar number is already in use.</mat-error>
+                      }
+                    </mat-form-field>
+                  </div>
+                </div>
+              </form>
+            </mat-card-content>
+          </mat-card>
+
+          <div class="side-panels">
+            <mat-card class="side-card">
+              <mat-card-content>
+                <div class="card-title"><div><h2>Documents</h2><p>Metadata and review status</p></div><mat-icon>folder_open</mat-icon></div>
+                @if (employee.documents.length) {
+                  <ul class="document-list">
+                    @for (document of employee.documents; track document.id) {
+                      <li>
+                        <span class="document-icon"><mat-icon>description</mat-icon></span>
+                        <span class="document-copy"><strong>{{ document.documentType }}</strong><small>{{ document.originalFileName }} · {{ document.byteLength | number }} bytes</small><small>Scan: {{ document.malwareScanStatus }}</small></span>
+                        <span class="document-state">{{ document.verificationStatus }}</span>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="muted-empty">No documents are attached to this profile.</p>
+                }
+                <p class="privacy-note"><mat-icon>lock</mat-icon> File contents are kept private; secure download is not available here.</p>
+              </mat-card-content>
+            </mat-card>
+
+            <mat-card class="side-card history-card">
+              <mat-card-content>
+                <div class="card-title"><div><h2>Profile history</h2><p>Latest 50 recorded changes</p></div><mat-icon>history</mat-icon></div>
+                @if (employee.history.length) {
+                  <ol class="history-list">
+                    @for (item of employee.history; track item.id) {
+                      <li>
+                        <span class="timeline-dot"></span>
+                        <div class="history-copy">
+                          <strong>{{ item.changeSummary }}</strong>
+                          <small>{{ item.changedAt | appDate: 'dateTime' }} · Staff ID {{ item.changedByUserId }}</small>
+                          @if (item.previousValues || item.newValues) {
+                            <details>
+                              <summary>View changed values</summary>
+                              <div class="change-values">
+                                @if (item.previousValues) { <div><b>Before</b><pre>{{ item.previousValues | json }}</pre></div> }
+                                @if (item.newValues) { <div><b>After</b><pre>{{ item.newValues | json }}</pre></div> }
+                              </div>
+                            </details>
+                          }
+                        </div>
+                      </li>
+                    }
+                  </ol>
+                } @else {
+                  <p class="muted-empty">No profile changes have been recorded yet.</p>
+                }
+              </mat-card-content>
+            </mat-card>
+          </div>
+        </div>
+
+        <div
+          role="tabpanel"
+          id="employee-section-workExperience-panel"
+          aria-labelledby="employee-section-workExperience-tab"
+          [hidden]="activeSection() !== 'workExperience'"
+        >
+          <app-employee-work-experience [employeeId]="employee.id" [draftOnly]="true" />
+        </div>
+
+        <div class="form-actions">
+          @if (activeSection() !== 'personal') {
+            <button mat-button type="button" [disabled]="saving()" (click)="previousSection()">Previous</button>
+          }
+          @if (activeSection() !== 'workExperience') {
+            <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="nextSection()">Next</button>
+          } @else {
+            <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="save(employee)">
+              <mat-icon>{{ saving() ? 'hourglass_top' : 'save' }}</mat-icon>
+              {{ saving() ? 'Saving…' : 'Save changes' }}
+            </button>
+          }
+        </div>
+      }
+    </section>

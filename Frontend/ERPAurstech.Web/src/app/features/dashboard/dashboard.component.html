@@ -1,0 +1,434 @@
+@if (auth.userRoles().includes('Client')) {
+      <section class="crm-dashboard client-dashboard">
+        <div class="crm-welcome">
+          <div>
+            <p class="crm-eyebrow"><span></span> CLIENT WORKSPACE</p>
+            <h1>Welcome, {{ clientDashboard()?.companyName || 'Valued Client' }}!</h1>
+            <p>Your client services, manpower, requirements, and account activity are connected in one place.</p>
+          </div>
+          <div class="crm-status">
+            <mat-icon>verified</mat-icon>
+            <strong>{{ clientDashboard()?.registrationStatus || 'Approved' }}</strong>
+          </div>
+        </div>
+
+        @if (clientLoading()) {
+          <div class="dashboard-loading" role="status">
+            <span class="count-skeleton"></span>
+            Loading client overview…
+          </div>
+        }
+
+        <div class="crm-metrics">
+          <mat-card>
+            <mat-card-content>
+              <span class="metric-icon blue"><mat-icon>business</mat-icon></span>
+              <div><strong>{{ clientDashboard()?.activeServices || 0 }}</strong><span>Active Services</span></div>
+            </mat-card-content>
+          </mat-card>
+          <mat-card>
+            <mat-card-content>
+              <span class="metric-icon green"><mat-icon>assignment</mat-icon></span>
+              <div><strong>{{ clientDashboard()?.pendingRequirements || 0 }}</strong><span>Pending Requirements</span></div>
+            </mat-card-content>
+          </mat-card>
+          <mat-card>
+            <mat-card-content>
+              <span class="metric-icon amber"><mat-icon>paid</mat-icon></span>
+              <div><strong>{{ outstandingAmount() }}</strong><span>Outstanding Amount</span></div>
+            </mat-card-content>
+          </mat-card>
+        </div>
+
+        <div class="crm-content-grid">
+          <mat-card class="trend-card">
+            <mat-card-header>
+              <mat-card-title><mat-icon>show_chart</mat-icon> Activity Trends</mat-card-title>
+              <div class="period-pills" aria-label="Chart period"><span class="active">7D</span><span>30D</span><span>90D</span></div>
+            </mat-card-header>
+            <mat-card-content>
+              <div class="chart-shell" aria-label="Client activity trend chart">
+                <div class="chart-y-axis"><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></div>
+                <svg viewBox="0 0 620 220" role="img" aria-label="No activity trend data yet" preserveAspectRatio="none">
+                  <g class="grid"><line x1="0" y1="20" x2="620" y2="20"/><line x1="0" y1="65" x2="620" y2="65"/><line x1="0" y1="110" x2="620" y2="110"/><line x1="0" y1="155" x2="620" y2="155"/><line x1="0" y1="200" x2="620" y2="200"/></g>
+                  <polyline class="trend-line" points="0,170 103,145 206,118 309,132 412,92 516,108 620,72"/>
+                  <g class="trend-dots"><circle cx="0" cy="170" r="5"/><circle cx="103" cy="145" r="5"/><circle cx="206" cy="118" r="5"/><circle cx="309" cy="132" r="5"/><circle cx="412" cy="92" r="5"/><circle cx="516" cy="108" r="5"/><circle cx="620" cy="72" r="5"/></g>
+                </svg>
+                <div class="chart-x-axis"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+              </div>
+            </mat-card-content>
+          </mat-card>
+
+          <mat-card id="activity" class="activity-card">
+            <mat-card-header>
+              <mat-card-title><mat-icon>notifications_active</mat-icon> Live Activity</mat-card-title>
+              <span class="online-pill"><span></span> Active</span>
+            </mat-card-header>
+            <mat-card-content>
+              <div id="profile" class="activity-profile">
+                <span class="activity-avatar">{{ clientInitials() }}</span>
+                <div><strong>{{ clientDashboard()?.companyName || 'Client account' }}</strong><small>{{ clientDashboard()?.clientCode || 'Awaiting profile' }}</small></div>
+                <mat-icon>more_vert</mat-icon>
+              </div>
+              <div class="activity-feed">
+                <div class="activity-item primary"><span class="feed-icon"><mat-icon>description</mat-icon></span><div><strong>Registration status</strong><p>{{ clientDashboard()?.registrationStatus || 'Submitted' }}</p></div></div>
+                <div class="activity-item"><span class="feed-icon"><mat-icon>fact_check</mat-icon></span><div><strong>Requirements</strong><p>{{ clientDashboard()?.pendingRequirements || 0 }} pending</p></div></div>
+                <div class="activity-item"><span class="feed-icon"><mat-icon>receipt_long</mat-icon></span><div><strong>Invoices</strong><p>{{ clientDashboard()?.generatedInvoices || 0 }} generated</p></div></div>
+              </div>
+              <div id="notifications" class="activity-feed" aria-label="Client notifications">
+                @if (notificationsLoading()) {
+                  <div class="activity-item"><div><strong>Notifications</strong><p>Loading updates...</p></div></div>
+                } @else if (notificationError()) {
+                  <div class="activity-item"><div><strong>Notifications unavailable</strong><p>Refresh the page to try again.</p></div></div>
+                } @else if (notifications().length === 0) {
+                  <div class="activity-item"><div><strong>No notifications yet</strong><p>Registration updates will appear here.</p></div></div>
+                } @else {
+                  @for (notification of notifications(); track notification.id) {
+                    <div class="activity-item" [class.primary]="!notification.readAt">
+                      <span class="feed-icon"><mat-icon>notifications</mat-icon></span>
+                      <div>
+                        <strong>{{ notification.title }}</strong>
+                        <p>{{ notification.message }}</p>
+                        <small>{{ notification.createdAt | appDate: 'dateTime' }}</small>
+                        @if (notification.targetUrl) {
+                          <a [routerLink]="notification.targetUrl">View status</a>
+                        }
+                      </div>
+                      @if (notificationActionError()) {
+                        <p role="alert">This notification could not be marked as read. Please try again.</p>
+                      }
+                      @if (!notification.readAt) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          aria-label="Mark notification as read"
+                          matTooltip="Mark as read"
+                          (click)="markNotificationRead(notification)"
+                        >
+                          <mat-icon>done</mat-icon>
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            </mat-card-content>
+          </mat-card>
+        </div>
+
+        <div class="crm-bottom-grid">
+          <mat-card id="requirements" class="requirements-card">
+            <mat-card-header>
+              <mat-card-title><mat-icon>assignment</mat-icon> Recent Requirements</mat-card-title>
+              <button mat-button type="button" color="primary">View all <mat-icon>arrow_forward</mat-icon></button>
+            </mat-card-header>
+            <mat-card-content>
+              <div class="requirements-empty">
+                <mat-icon>assignment_add</mat-icon>
+                <div><strong>No requirements yet</strong><small>Submit a new manpower or business requirement to track it here.</small></div>
+                <button mat-flat-button color="primary" type="button"><mat-icon>add</mat-icon> New requirement</button>
+              </div>
+            </mat-card-content>
+          </mat-card>
+
+          <mat-card id="services" class="services-card">
+            <mat-card-header><mat-card-title><mat-icon>donut_small</mat-icon> Service Overview</mat-card-title></mat-card-header>
+            <mat-card-content>
+              <div class="service-donut"><div><strong>{{ clientDashboard()?.activeServices || 0 }}</strong><span>Services</span></div></div>
+              <div class="service-legend">
+                <span><i class="blue-dot"></i> Active <strong>{{ clientDashboard()?.activeServices || 0 }}</strong></span>
+                <span><i class="violet-dot"></i> Completed <strong>{{ clientDashboard()?.completedActivities || 0 }}</strong></span>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        </div>
+
+        <div class="crm-shortcut-grid">
+          <article id="manpower"><mat-icon>group_add</mat-icon><div><strong>Manpower</strong><span>View assignments</span></div><mat-icon>arrow_forward</mat-icon></article>
+          <article id="invoices"><mat-icon>receipt_long</mat-icon><div><strong>Billing & invoices</strong><span>{{ clientDashboard()?.generatedInvoices || 0 }} invoices</span></div><mat-icon>arrow_forward</mat-icon></article>
+          <article id="reports"><mat-icon>insights</mat-icon><div><strong>Performance</strong><span>View reports</span></div><mat-icon>arrow_forward</mat-icon></article>
+        </div>
+      </section>
+    } @else if (auth.canManageClientAccounts()) {
+      <section class="admin-dashboard">
+        <header class="admin-dashboard-heading">
+          <div>
+            <p class="dashboard-breadcrumb"><mat-icon>home</mat-icon><span>/</span> Dashboard</p>
+            <h1>Dashboard</h1>
+          </div>
+        </header>
+
+        <section class="admin-metric-grid" aria-label="Business overview">
+          <a class="admin-metric-card tone-blue" routerLink="/client-management/overview" aria-label="Open registered clients">
+            <span class="admin-metric-icon"><mat-icon>groups</mat-icon></span>
+            <div><span class="admin-metric-label">Total Clients</span><strong>{{ report()?.clients ?? '—' }}</strong><small>Registered clients</small></div>
+          </a>
+          <a class="admin-metric-card tone-green" routerLink="/crm/employees" aria-label="Open employee profiles">
+            <span class="admin-metric-icon"><mat-icon>badge</mat-icon></span>
+            <div><span class="admin-metric-label">Total Employees</span><strong>{{ report()?.employees ?? '—' }}</strong><small>Employee profiles</small></div>
+          </a>
+          <a class="admin-metric-card tone-violet" [routerLink]="['/billing-invoicing']" [queryParams]="{ tab: 'invoices' }" aria-label="Open invoice list">
+            <span class="admin-metric-icon"><mat-icon>receipt_long</mat-icon></span>
+            <div><span class="admin-metric-label">Total Invoices</span><strong>{{ report()?.invoices ?? '—' }}</strong><small>Invoices issued</small></div>
+          </a>
+          <a class="admin-metric-card tone-amber" routerLink="/billing-invoicing" aria-label="Open billing revenue overview">
+            <span class="admin-metric-icon"><mat-icon>currency_rupee</mat-icon></span>
+            <div><span class="admin-metric-label">Total Revenue</span><strong>{{ report() ? formatAmount(report()!.invoicedTotal, 'INR') : '—' }}</strong><small>Invoiced amount</small></div>
+          </a>
+          <a class="admin-metric-card tone-cyan" [routerLink]="['/billing-invoicing']" [queryParams]="{ tab: 'outstanding' }" aria-label="Open outstanding payments">
+            <span class="admin-metric-icon"><mat-icon>account_balance_wallet</mat-icon></span>
+            <div>
+              <span class="admin-metric-label">Pending Payments</span>
+              <strong>{{ outstandingSummary() }}</strong>
+              <small>Outstanding balance</small>
+            </div>
+          </a>
+        </section>
+
+        @if (reportError() || billingError()) {
+          <p class="dashboard-load-error" role="alert">
+            Some dashboard totals could not be loaded.
+            @if (reportError()) { <span>Reports are unavailable.</span> }
+            @if (billingError()) { <span>Billing data is unavailable.</span> }
+          </p>
+        }
+
+        <div class="admin-dashboard-top-grid">
+          <article class="dashboard-panel revenue-panel">
+            <header class="dashboard-panel-heading">
+              <h2>Revenue Overview</h2>
+              <div class="revenue-chart-controls">
+                @if (revenueCurrencies().length > 1) {
+                  <label class="chart-currency-picker">
+                    <span class="visually-hidden">Revenue currency</span>
+                    <select [value]="selectedRevenueCurrency()" (change)="onRevenueCurrencyChange($event)">
+                      @for (currency of revenueCurrencies(); track currency) {
+                        <option [value]="currency">{{ currency }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+                <label class="revenue-period-picker">
+                  <span class="visually-hidden">Revenue period</span>
+                  <select [value]="selectedRevenueMonths()" (change)="onRevenuePeriodChange($event)">
+                    <option value="3">Last 3 Months</option>
+                    <option value="6">Last 6 Months</option>
+                    <option value="12">Last 12 Months</option>
+                  </select>
+                </label>
+              </div>
+            </header>
+            @if (revenueLoading()) {
+              <div class="dashboard-empty compact" role="status">Loading revenue trend…</div>
+            } @else if (revenueError()) {
+              <div class="dashboard-empty compact" role="alert">Revenue trend is unavailable.</div>
+            } @else if (revenueCurrencies().length === 0) {
+              <div class="dashboard-empty compact">Invoice and payment trends will appear here when available.</div>
+            } @else {
+              <div class="revenue-legend">
+                <span><i class="legend-revenue"></i>Revenue</span>
+                <span><i class="legend-invoices"></i>Invoices</span>
+              </div>
+              <div class="revenue-chart">
+                <div class="revenue-axis">
+                  <span>{{ formatChartAmount(revenueAxisMaximum()) }}</span>
+                  <span>{{ formatChartAmount(revenueAxisMaximum() * 2 / 3) }}</span>
+                  <span>{{ formatChartAmount(revenueAxisMaximum() / 3) }}</span>
+                  <span>0</span>
+                </div>
+                <svg viewBox="0 0 500 190" role="img" [attr.aria-label]="'Monthly revenue and invoice amounts in ' + selectedRevenueCurrency()">
+                  <g class="revenue-grid-lines">
+                    <line x1="20" y1="20" x2="480" y2="20" />
+                    <line x1="20" y1="68" x2="480" y2="68" />
+                    <line x1="20" y1="116" x2="480" y2="116" />
+                    <line x1="20" y1="164" x2="480" y2="164" />
+                  </g>
+                  <polygon class="revenue-area" [attr.points]="chartAreaPoints('paymentsReceived')" />
+                  <polyline class="revenue-series revenue-series-revenue" [attr.points]="chartPoints('paymentsReceived')" />
+                  <polyline class="revenue-series revenue-series-invoices" [attr.points]="chartPoints('invoicedTotal')" />
+                  <g class="revenue-dots revenue-dots-revenue">
+                    @for (point of revenueMonths(); track point.year + '-' + point.month) {
+                      <circle [attr.cx]="chartX($index)" [attr.cy]="chartY(point.paymentsReceived)" r="4" />
+                    }
+                  </g>
+                  <g class="revenue-dots revenue-dots-invoices">
+                    @for (point of revenueMonths(); track point.year + '-' + point.month) {
+                      <circle [attr.cx]="chartX($index)" [attr.cy]="chartY(point.invoicedTotal)" r="4" />
+                    }
+                  </g>
+                  <g class="revenue-point-labels">
+                    @for (point of revenueMonths(); track point.year + '-' + point.month) {
+                      @if (point.paymentsReceived > 0) {
+                        <text [attr.x]="chartX($index)" [attr.y]="chartY(point.paymentsReceived) - 8">
+                          {{ formatChartAmount(point.paymentsReceived) }}
+                        </text>
+                      }
+                    }
+                  </g>
+                </svg>
+                <div class="revenue-month-labels">
+                  @for (point of revenueMonths(); track point.year + '-' + point.month) {
+                    <span>{{ point.label }}</span>
+                  }
+                </div>
+              </div>
+            }
+          </article>
+
+          <article class="dashboard-panel quick-access-panel">
+            <header class="dashboard-panel-heading"><h2>Module Quick Access</h2></header>
+            <div class="quick-access-grid">
+              @for (module of moduleLinks; track module.label) {
+                <a class="quick-access-item" [attr.data-tone]="module.tone" [routerLink]="module.route">
+                  <mat-icon>{{ module.icon }}</mat-icon>
+                  <span>{{ module.label }}</span>
+                </a>
+              }
+            </div>
+          </article>
+        </div>
+
+        <div class="admin-dashboard-middle-grid">
+          <article class="dashboard-panel activities-panel">
+            <header class="dashboard-panel-heading">
+              <h2>Recent Activities</h2>
+              <a routerLink="/registrations">View all <mat-icon>arrow_forward</mat-icon></a>
+            </header>
+            @if (activityLoading()) {
+              <div class="dashboard-empty compact" role="status">Loading recent activity…</div>
+            } @else if (activityError()) {
+              <div class="dashboard-empty compact" role="alert">Recent activity is unavailable.</div>
+            } @else if (recentActivities().length === 0) {
+              <div class="dashboard-empty compact">Client approval activity will appear here.</div>
+            } @else {
+              <div class="activity-list">
+                @for (activity of recentActivities(); track $index) {
+                  <div class="dashboard-activity">
+                    <span [attr.class]="'activity-dot ' + activityTone($index)"></span>
+                    <mat-icon>{{ activityIcon(activity.action) }}</mat-icon>
+                    <div><strong>{{ activity.action }}</strong><span>{{ activity.actorName || 'System' }}</span></div>
+                    <time>{{ activity.occurredAt | appDate: 'dateTime' }}</time>
+                  </div>
+                }
+              </div>
+            }
+          </article>
+
+          <article class="dashboard-panel billing-status-panel">
+            <header class="dashboard-panel-heading"><h2>Billing Status</h2></header>
+            @if (billingLoading()) {
+              <div class="dashboard-empty compact" role="status">Loading billing status…</div>
+            } @else if (billingError()) {
+              <div class="dashboard-empty compact" role="alert">Billing status is unavailable.</div>
+            } @else if (!billingBreakdownAvailable()) {
+              <div class="dashboard-empty compact" role="alert">Invoice status breakdown is unavailable.</div>
+            } @else {
+              <div class="billing-status-content">
+                <div
+                  class="billing-donut"
+                  [style.background]="billingDonutGradient()"
+                >
+                  <div><strong>{{ billingDashboard()?.issuedInvoices ?? 0 }}</strong><span>Total</span></div>
+                </div>
+                <div class="billing-status-legend">
+                  @for (segment of billingStatusSegments(); track segment.label) {
+                    <span>
+                      <i [style.backgroundColor]="segment.color"></i>
+                      {{ segment.label }}
+                      <strong>{{ segment.percentage }}%</strong>
+                    </span>
+                  }
+                </div>
+              </div>
+            }
+          </article>
+
+          <article class="dashboard-panel actions-panel">
+            <header class="dashboard-panel-heading"><h2>Priority Actions</h2></header>
+            @if (activityLoading() || billingLoading()) {
+              <div class="dashboard-empty compact" role="status">Loading action items…</div>
+            } @else if (activityError() || billingError()) {
+              <div class="dashboard-empty compact" role="alert">Priority actions are unavailable.</div>
+            } @else if (actionItems().length === 0) {
+              <div class="dashboard-empty compact">
+                No priority actions right now.
+              </div>
+            } @else {
+              <div class="priority-list">
+                @for (action of actionItems(); track action.label) {
+                  <a class="priority-item" [attr.data-tone]="action.tone" [routerLink]="action.route">
+                    <mat-icon>{{ action.icon }}</mat-icon>
+                    <span><strong>{{ action.label }}</strong><small>{{ action.detail }}</small></span>
+                    <b>{{ action.count }}</b>
+                  </a>
+                }
+              </div>
+            }
+          </article>
+        </div>
+
+        <div class="admin-dashboard-bottom-grid">
+          <article class="dashboard-panel recent-invoices-panel">
+            <header class="dashboard-panel-heading">
+              <h2>Recent Invoices</h2>
+              <a routerLink="/billing-invoicing">View all <mat-icon>arrow_forward</mat-icon></a>
+            </header>
+            @if (invoiceLoading()) {
+              <div class="dashboard-empty compact" role="status">Loading invoices…</div>
+            } @else if (invoiceError()) {
+              <div class="dashboard-empty compact" role="alert">Recent invoices are unavailable.</div>
+            } @else if (recentInvoices().length === 0) {
+              <div class="dashboard-empty compact">No invoices have been issued yet.</div>
+            } @else {
+              <div class="invoice-table-wrap">
+                <table class="invoice-table">
+                  <thead><tr><th>Invoice No</th><th>Client Name</th><th>Invoice Date</th><th>Amount</th><th>Status</th></tr></thead>
+                  <tbody>
+                    @for (invoice of recentInvoices(); track invoice.id) {
+                      <tr>
+                        <td>{{ invoice.invoiceNumber }}</td>
+                        <td>{{ invoice.clientName }}</td>
+                        <td>{{ invoice.invoiceDate | appDate: 'date' }}</td>
+                        <td>{{ formatAmount(invoice.totalAmount, invoice.currencyCode) }}</td>
+                        <td><span class="invoice-status" [attr.data-status]="invoice.status.toLowerCase()">{{ invoice.status }}</span></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </article>
+
+          <article class="dashboard-panel performance-panel">
+            <header class="dashboard-panel-heading"><h2>Performance Overview</h2><span>This year</span></header>
+            @if (reportLoading()) {
+              <div class="dashboard-empty compact" role="status">Loading overview…</div>
+            } @else if (report()) {
+              <div class="performance-stats">
+                <div><span class="performance-ring ring-blue"><mat-icon>work</mat-icon></span><strong>{{ report()!.publishedJobs }}</strong><small>Published jobs</small></div>
+                <div><span class="performance-ring ring-green"><mat-icon>assignment_turned_in</mat-icon></span><strong>{{ report()!.activeAssignments }}</strong><small>Active assignments</small></div>
+                <div><span class="performance-ring ring-violet"><mat-icon>group_add</mat-icon></span><strong>{{ report()!.jobApplications }}</strong><small>Job applications</small></div>
+                <div><span class="performance-ring ring-cyan"><mat-icon>monitoring</mat-icon></span><strong>{{ report()!.performanceSheets }}</strong><small>Performance sheets</small></div>
+              </div>
+            } @else {
+              <div class="dashboard-empty compact" role="alert">Performance overview is unavailable.</div>
+            }
+          </article>
+        </div>
+      </section>
+    } @else {
+      <section class="dashboard">
+        <div class="welcome-panel">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot"></span> YOUR WORKSPACE</p>
+            <h1>{{ auth.canManageRegistrations() ? 'Good to have you back.' : 'Welcome to your workspace.' }}</h1>
+            <p class="welcome-copy">{{ auth.canManageRegistrations() ? 'Keep client onboarding moving with a clear view of your review queue.' : 'Your business services and account details are ready in one secure place.' }}</p>
+          </div>
+          @if (auth.canManageRegistrations()) {
+            <a mat-flat-button color="primary" routerLink="/registrations"><mat-icon>fact_check</mat-icon>Review registrations</a>
+          } @else {
+            <span class="welcome-art" aria-hidden="true"><mat-icon>space_dashboard</mat-icon></span>
+          }
+        </div>
+      </section>
+    }

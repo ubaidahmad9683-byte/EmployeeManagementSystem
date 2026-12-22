@@ -1,0 +1,11 @@
+const express = require("express");
+const authenticateJwt = require("../middleware/authenticateJwt");
+const c = require("../controllers/employeeModulesController");
+const router = express.Router();
+router.use(authenticateJwt);
+router.get("/", c.skillsList);
+router.get("/:id", c.skillsGet);
+router.post("/", c.skillsCreate);
+router.put("/:id", c.skillsUpdate);
+router.delete("/:id", c.skillsDelete);
+module.exports = router;

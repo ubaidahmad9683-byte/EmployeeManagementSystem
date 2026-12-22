@@ -1,0 +1,46 @@
+<h2 mat-dialog-title>
+      <span>{{ data.isEditing ? 'Edit approver' : 'Add approver' }}</span>
+      <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+        <mat-icon>close</mat-icon>
+      </button>
+    </h2>
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <mat-dialog-content class="approver-dialog-fields">
+        <mat-form-field appearance="outline">
+          <mat-label>Employee code</mat-label>
+          <mat-select formControlName="employeeCode" required>
+            <mat-option value="">Select an employee</mat-option>
+            @for (employee of data.employees; track employee.employeeCode) {
+              <mat-option [value]="employee.employeeCode">
+                {{ employee.employeeCode }}
+              </mat-option>
+            }
+          </mat-select>
+          @if (data.employees.length === 0) {
+            <mat-hint>No employee records are available.</mat-hint>
+          }
+          @if (form.controls.employeeCode.hasError('required') && form.controls.employeeCode.touched) {
+            <mat-error>Select an employee code.</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Approver name</mat-label>
+          <input matInput [value]="selectedEmployee()?.employeeName ?? ''" readonly />
+          @if (selectedEmployee()?.hasActiveAccount === false) {
+            <mat-hint>Filled automatically. Reviewer access will be added when an active account is linked.</mat-hint>
+          } @else {
+            <mat-hint>Filled automatically from the selected employee.</mat-hint>
+          }
+        </mat-form-field>
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button type="button" mat-dialog-close>Cancel</button>
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          [disabled]="form.invalid || data.employees.length === 0">
+          {{ data.isEditing ? 'Save changes' : 'Add approver' }}
+        </button>
+      </mat-dialog-actions>
+    </form>

@@ -1,0 +1,470 @@
+<section class="manpower-page">
+  <div class="requirement-actions">
+    @if (can('Manpower.Create')) {
+      <button class="primary-button" type="button" (click)="openRequirementForm()">
+        <mat-icon>add</mat-icon>
+        New requirement
+      </button>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="notice error" role="alert">{{ error() }}</div>
+  }
+
+  <ng-template #requirementDialog>
+    <div mat-dialog-title class="editor-heading requirement-dialog-heading">
+      <div>
+        <p class="eyebrow">Client request</p>
+        <h2 id="manpower-requirement-dialog-title">Create manpower requirement</h2>
+      </div>
+      <button class="icon-button" type="button" aria-label="Close form" (click)="closeEditor()">×</button>
+    </div>
+    @if (error()) {
+      <div class="notice error requirement-dialog-error" role="alert">{{ error() }}</div>
+    }
+    <form [formGroup]="requirementForm" (ngSubmit)="createRequirement()">
+      <mat-dialog-content class="requirement-dialog-content">
+        <div class="form-grid">
+          <label>
+            <span>Client</span>
+            <select formControlName="clientId">
+              <option value="">Select an approved client</option>
+              @for (client of clients(); track client.id) {
+                <option [value]="client.id">{{ client.companyName }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Job role</span>
+            <input formControlName="jobRole" placeholder="e.g. Security Officer" />
+          </label>
+          <label>
+            <span>Required employees</span>
+            <input formControlName="requiredCount" type="number" min="1" />
+          </label>
+          <label>
+            <span>Minimum experience (years)</span>
+            <input formControlName="requiredExperienceYears" type="number" min="0" step="0.5" />
+          </label>
+          <label>
+            <span>Work location</span>
+            <input formControlName="workLocation" placeholder="City or site" />
+          </label>
+          <app-date-input label="Joining date" formControlName="joiningDate" />
+          <label>
+            <span>Shift</span>
+            <select formControlName="shiftDetails">
+              <option value="General">General</option>
+              <option value="Morning">Morning</option>
+              <option value="Night">Night</option>
+              <option value="Rotational">Rotational</option>
+            </select>
+          </label>
+          <label class="wide-field">
+            <span>Requirement notes</span>
+            <textarea formControlName="description" rows="3" placeholder="Skills, working hours, or deployment notes"></textarea>
+          </label>
+        </div>
+      </mat-dialog-content>
+      <mat-dialog-actions align="end" class="editor-actions">
+        <button class="secondary-button" type="button" (click)="closeEditor()">Cancel</button>
+        <button class="primary-button" type="submit">Submit for approval</button>
+      </mat-dialog-actions>
+    </form>
+  </ng-template>
+
+  @if (editor() === 'assignment' && selectedRequirement(); as requirement) {
+    <form class="editor-card" [formGroup]="assignmentForm" (ngSubmit)="assignEmployee()">
+      <div class="editor-heading">
+        <div>
+          <p class="eyebrow">Resource allocation</p>
+          <h2>Assign employee · {{ requirement.jobRole }}</h2>
+          <p>{{ requirement.clientName }} · {{ requirement.workLocation }}</p>
+        </div>
+        <button class="icon-button" type="button" aria-label="Close form" (click)="closeEditor()">×</button>
+      </div>
+      <div class="form-grid compact-grid">
+        <label class="wide-field">
+          <span>Available employee</span>
+          <select formControlName="employeeId">
+            <option value="">Choose an available employee</option>
+            @for (resource of availability()?.items ?? []; track resource.employeeId) {
+              @if (resource.availabilityStatus === 'Available') {
+                <option [value]="resource.employeeId">
+                  {{ resource.employeeName }} · {{ resource.employeeCode }} · {{ resource.location || 'Location not set' }}
+                </option>
+              }
+            }
+          </select>
+        </label>
+        <app-date-input label="Assignment starts" formControlName="startDate" />
+        <app-date-input label="Assignment ends (optional)" formControlName="endDate" />
+      </div>
+      <p class="form-hint">Only approved and active employees without an overlapping assignment can be allocated.</p>
+      <div class="editor-actions">
+        <button class="secondary-button" type="button" (click)="closeEditor()">Cancel</button>
+        <button class="primary-button" type="submit">Assign employee</button>
+      </div>
+    </form>
+  }
+
+  <div class="workspace-toolbar">
+    <nav class="view-tabs" aria-label="Manpower views">
+      <button type="button" [class.selected]="activeView() === 'roster'" (click)="setView('roster')">
+        <mat-icon>calendar_view_week</mat-icon> Weekly roster
+      </button>
+      <button type="button" [class.selected]="activeView() === 'allocations'" (click)="setView('allocations')">
+        <mat-icon>grid_view</mat-icon> Allocations
+      </button>
+      <button type="button" [class.selected]="activeView() === 'availability'" (click)="setView('availability')">
+        <mat-icon>groups</mat-icon> Availability
+      </button>
+    </nav>
+
+    <div class="week-controls">
+      <button class="icon-button" type="button" aria-label="Previous week" (click)="moveWeek(-1)">‹</button>
+      <span class="week-range">{{ weekRangeLabel() }}</span>
+      <button class="icon-button" type="button" aria-label="Next week" (click)="moveWeek(1)">›</button>
+      <button class="secondary-button today-button" type="button" (click)="goToCurrentWeek()">This week</button>
+      @if (activeView() === 'roster' && can('EmployeeAssignment.Update')) {
+        <button class="primary-button publish-button" type="button" [disabled]="publishing()" (click)="publishRoster()">
+          <mat-icon>publish</mat-icon>
+          {{ publishing() ? 'Publishing…' : 'Publish roster' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (overview(); as data) {
+    <section class="kpi-grid" aria-label="Manpower dashboard">
+      <article class="kpi-card">
+        <span class="kpi-icon purple"><mat-icon>assignment</mat-icon></span>
+        <div><span>Total requirements</span><strong>{{ data.totalRequirements }}</strong></div>
+        <small>{{ data.newRequirements }} awaiting review</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-icon amber"><mat-icon>pending_actions</mat-icon></span>
+        <div><span>Pending approvals</span><strong>{{ data.pendingApprovals }}</strong></div>
+        <small>New client requests</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-icon purple"><mat-icon>fact_check</mat-icon></span>
+        <div><span>Approved requirements</span><strong>{{ data.approvedRequirements }}</strong></div>
+        <small>Ready for allocation or fulfilment</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-icon blue"><mat-icon>groups</mat-icon></span>
+        <div><span>Required / allocated</span><strong>{{ data.totalRequired }} / {{ data.totalAllocated }}</strong></div>
+        <small>{{ data.totalJoined }} joined and active</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-icon green"><mat-icon>person_search</mat-icon></span>
+        <div><span>Available employees</span><strong>{{ data.availableEmployees }}</strong></div>
+        <small>Approved and unassigned today</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-icon teal"><mat-icon>badge</mat-icon></span>
+        <div><span>Deployed employees</span><strong>{{ data.deployedEmployees }}</strong></div>
+        <small>Active assignment today</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-icon red"><mat-icon>warning</mat-icon></span>
+        <div><span>Approved requirement shortage</span><strong>{{ data.manpowerShortage }}</strong></div>
+        <small>Open positions across approved requests</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-icon amber"><mat-icon>hourglass_top</mat-icon></span>
+        <div><span>Pending joining</span><strong>{{ data.pendingJoining }}</strong></div>
+        <small>Approved employees awaiting start</small>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-icon green"><mat-icon>task_alt</mat-icon></span>
+        <div><span>Partial / fully fulfilled</span><strong>{{ data.partiallyFulfilled }} / {{ data.fullyFulfilled }}</strong></div>
+        <small>Partially / fully allocated requirements</small>
+      </article>
+    </section>
+  } @else if (loading()) {
+    <div class="loading-state"><span class="loader"></span>Loading workforce data…</div>
+  }
+
+  @if (activeView() === 'roster') {
+    <section class="content-card roster-card">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Deployment schedule</p>
+          <h2>Weekly employee roster</h2>
+          <p>Shift and client assignments for {{ weekRangeLabel() }}.</p>
+        </div>
+        <span class="count-pill">{{ weeklyAssignments().length }} assignments</span>
+      </div>
+      <div class="roster-scroll">
+        <div class="roster-grid">
+          <div class="roster-corner">Employee</div>
+          @for (day of weekDays(); track day.date) {
+            <div class="day-heading">
+              <span>{{ day.day }}</span><strong>{{ day.number }}</strong><small>{{ day.label }}</small>
+            </div>
+          }
+          @if (rosterEmployees().length) {
+            @for (employee of rosterEmployees(); track employee.employeeId) {
+              <div class="employee-cell">
+                <span class="avatar">{{ initials(employee.employeeName) }}</span>
+                <span class="employee-meta"><strong>{{ employee.employeeName }}</strong><small>{{ employee.employeeCode }} · {{ employee.designation || 'Employee' }}</small></span>
+              </div>
+              @for (day of weekDays(); track day.date) {
+                <div class="roster-day">
+                  @for (assignment of assignmentsFor(employee.employeeId, day.date); track assignment.id) {
+                    <article class="shift-card" [class.deployed]="assignment.status === 'Active'">
+                      <strong>{{ assignment.shiftDetails || 'Shift not set' }}</strong>
+                      <span>{{ assignment.clientName }}</span>
+                      <small>{{ assignment.jobRole }} · {{ assignment.workLocation }}</small>
+                    </article>
+                  } @empty {
+                    <span class="empty-slot">—</span>
+                  }
+                </div>
+              }
+            }
+          } @else {
+            <div class="empty-state roster-empty">
+              <mat-icon>event_busy</mat-icon>
+              <strong>No employee assignments for this week</strong>
+              <span>Approve a manpower request and allocate available employees to build the roster.</span>
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="content-card requirements-card">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Workforce demand</p>
+          <h2>Requirements & fulfilment</h2>
+          <p>Track approvals, resource allocation, and remaining positions.</p>
+        </div>
+        @if (can('Manpower.Create')) {
+          <button class="secondary-button" type="button" (click)="openRequirementForm()">Add requirement</button>
+        }
+      </div>
+      <div class="requirements-list">
+        @for (requirement of overview()?.requirements ?? []; track requirement.id) {
+          <article class="requirement-row">
+            <div class="requirement-main">
+              <span class="role-icon"><mat-icon>work</mat-icon></span>
+              <div>
+                <strong>{{ requirement.jobRole }}</strong>
+                <small>{{ requirement.clientName }} · {{ requirement.workLocation }}</small>
+              </div>
+            </div>
+            <div class="requirement-shift">
+              <span>{{ requirement.shiftDetails || 'Shift not specified' }}</span>
+              <small>{{ requirement.joiningDate ? displayDate(requirement.joiningDate) : 'Joining date open' }}</small>
+            </div>
+            <div class="fulfilment">
+              <div class="fulfilment-label"><span>{{ requirement.allocatedCount }} / {{ requirement.requiredCount }} allocated</span><strong>{{ requirement.joinedCount }} joined</strong></div>
+              <div class="progress-track"><span [style.width.%]="requirement.requiredCount ? Math.min(100, requirement.allocatedCount * 100 / requirement.requiredCount) : 0"></span></div>
+            </div>
+            <span class="status-pill" [class]="requirement.status.toLowerCase().replaceAll(' ', '-')">{{ requirement.status }}</span>
+            <div class="row-actions">
+              @if (requirement.status === 'New' && can('Manpower.Approve')) {
+                <button class="text-action approve" type="button" (click)="reviewRequirement(requirement, 'Approved')">Approve</button>
+                <button class="text-action reject" type="button" (click)="reviewRequirement(requirement, 'Rejected')">Reject</button>
+              }
+              @if (['Approved', 'In Progress', 'Partially Fulfilled'].includes(requirement.status) && can('EmployeeAssignment.Create')) {
+                <button class="text-action allocate" type="button" (click)="openAssignmentForm(requirement)">Allocate</button>
+              }
+            </div>
+          </article>
+        } @empty {
+          <div class="empty-state"><strong>No manpower requirements yet</strong><span>Create a requirement to start planning workforce deployment.</span></div>
+        }
+      </div>
+    </section>
+  }
+
+  @if (activeView() === 'allocations') {
+    <section class="content-card heatmap-card">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Capacity planning</p>
+          <h2>People’s allocations</h2>
+          <p>Six-week view of reserved and deployed employee assignments.</p>
+        </div>
+        <div class="heatmap-legend">
+          <span><i class="available-dot"></i> Available</span>
+          <span><i class="allocated-dot"></i> Allocated</span>
+          <span><i class="review-dot"></i> Review</span>
+          <span><i class="unavailable-dot"></i> Unavailable</span>
+        </div>
+      </div>
+      <p class="data-note">Cells show actual weekly assignment states; unavailable resources retain their current status. Weekly hours are not stored.</p>
+      <div class="heatmap-scroll">
+        <div class="heatmap-grid">
+          <div class="heatmap-person-heading">Employee</div>
+          @for (week of overview()?.allocationWeeks ?? []; track week) {
+            <div class="heatmap-week">{{ displayDate(week) }}<small>Week of</small></div>
+          }
+          @for (resource of availability()?.items ?? []; track resource.employeeId) {
+            <div class="heatmap-person">
+              <span class="avatar small-avatar">{{ initials(resource.employeeName) }}</span>
+              <span><strong>{{ resource.employeeName }}</strong><small>{{ resource.employeeCode }} · {{ resource.designation || 'Employee' }}</small></span>
+            </div>
+            @for (week of overview()?.allocationWeeks ?? []; track week) {
+              <div class="heatmap-cell"
+                [class.allocated-week]="allocationCountFor(resource, week) === 1"
+                [class.overbooked-week]="allocationCountFor(resource, week) > 1"
+                [class.available-week]="allocationCountFor(resource, week) === 0 && resource.availabilityStatus === 'Available'"
+                [class.unavailable-week]="allocationCountFor(resource, week) === 0 && resource.availabilityStatus !== 'Available'"
+                [title]="availabilityCellTitle(resource, week)">
+                <span>
+                  {{ availabilityCellLabel(resource, week) }}
+                </span>
+              </div>
+            }
+          } @empty {
+            <div class="empty-state"><strong>No employees found</strong><span>Approved employee resources will appear here.</span></div>
+          }
+        </div>
+      </div>
+      <div class="table-pagination">
+        <span>Showing {{ availability()?.items?.length ?? 0 }} of {{ availability()?.totalCount ?? 0 }} employees</span>
+        <div>
+          <button class="secondary-button" type="button" [disabled]="availabilityPage() <= 1" (click)="changePage(-1)">Previous</button>
+          <span>Page {{ availabilityPage() }} of {{ pageCount() }}</span>
+          <button class="secondary-button" type="button" [disabled]="availabilityPage() >= pageCount()" (click)="changePage(1)">Next</button>
+        </div>
+      </div>
+    </section>
+  }
+
+  @if (activeView() === 'availability') {
+    <section class="availability-layout">
+      <div class="content-card availability-card">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Resource pool</p>
+            <h2>Staff availability</h2>
+            <p>Search employee profiles and confirm their current assignment status.</p>
+          </div>
+          <span class="count-pill">{{ availability()?.totalCount ?? 0 }} employees</span>
+        </div>
+        <div class="availability-filters">
+          <div class="search-control">
+            <mat-icon>search</mat-icon>
+            <input aria-label="Search employees" [value]="searchText()" (input)="setSearch($event)" (keyup.enter)="searchResources()" placeholder="Search name, skill, role, or location" />
+            <button type="button" (click)="searchResources()">Search</button>
+          </div>
+          <label class="status-filter">
+            <span>Status</span>
+            <select [value]="availabilityFilter()" (change)="setAvailabilityFilter($event)">
+              <option>All</option>
+              <option>Available</option>
+              <option>Reserved</option>
+              <option>Deployed</option>
+              <option>On Leave</option>
+              <option>Awaiting joining</option>
+              <option>Verification pending</option>
+              <option>Inactive</option>
+            </select>
+          </label>
+        </div>
+        <div class="availability-matrix-scroll">
+          <div class="availability-matrix">
+            <div class="availability-matrix-heading">Employee</div>
+            <div class="availability-matrix-heading">Current status</div>
+            @for (week of overview()?.allocationWeeks ?? []; track week) {
+              <div class="availability-week-heading">{{ displayDate(week) }}<small>Week of</small></div>
+            }
+            @if (filteredAvailability().length) {
+              @for (resource of filteredAvailability(); track resource.employeeId) {
+                <div class="availability-employee">
+                  <span class="avatar small-avatar">{{ initials(resource.employeeName) }}</span>
+                  <span class="availability-identity">
+                    <strong>{{ resource.employeeName }}</strong>
+                    <small>{{ resource.employeeCode }} · {{ resource.designation || 'Designation not set' }}</small>
+                    <span class="availability-details">{{ resource.location || 'Location not set' }} · {{ resource.experienceYears ?? 0 }} yrs</span>
+                  </span>
+                </div>
+                <div class="availability-status-cell">
+                  <span class="status-pill" [class]="resource.availabilityStatus.toLowerCase().replaceAll(' ', '-')">{{ resource.availabilityStatus }}</span>
+                  @if (resource.availabilityStatus === 'Available' && can('EmployeeAssignment.Create')) {
+                    <button class="text-action allocate" type="button" (click)="assignResource(resource)">Assign</button>
+                  }
+                </div>
+                @for (week of overview()?.allocationWeeks ?? []; track week) {
+                  <div class="availability-week-cell"
+                    [class.allocated-week]="allocationCountFor(resource, week) === 1"
+                    [class.overbooked-week]="allocationCountFor(resource, week) > 1"
+                    [class.available-week]="allocationCountFor(resource, week) === 0 && resource.availabilityStatus === 'Available'"
+                    [class.unavailable-week]="allocationCountFor(resource, week) === 0 && resource.availabilityStatus !== 'Available'"
+                    [title]="availabilityCellTitle(resource, week)">
+                    {{ availabilityCellLabel(resource, week) }}
+                  </div>
+                }
+              }
+            } @else {
+              <div class="empty-state availability-empty">
+                <strong>No matching resources</strong>
+                <span>Try a different search or availability filter.</span>
+              </div>
+            }
+          </div>
+        </div>
+        <div class="table-pagination">
+          <span>Showing {{ filteredAvailability().length }} of {{ availability()?.totalCount ?? 0 }} employees</span>
+          <div>
+            <button class="secondary-button" type="button" [disabled]="availabilityPage() <= 1" (click)="changePage(-1)">Previous</button>
+            <span>Page {{ availabilityPage() }} of {{ pageCount() }}</span>
+            <button class="secondary-button" type="button" [disabled]="availabilityPage() >= pageCount()" (click)="changePage(1)">Next</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="content-card intelligence-card">
+        <div class="intelligence-header">
+          <span class="intelligence-icon"><mat-icon>insights</mat-icon></span>
+          <div><p class="eyebrow">Resource intelligence</p><h2>Suggested resources</h2></div>
+        </div>
+        <p class="intelligence-copy">Rule-based fit indicators compare role keywords, experience, and location. Review profiles before assigning.</p>
+        <label class="requirement-filter">
+          <span>For requirement</span>
+          <select [value]="recommendationRequirementId()" (change)="setRecommendationRequirement($event)">
+            <option value="">Select an approved requirement</option>
+            @for (requirement of allocatableRequirements(); track requirement.id) {
+              <option [value]="requirement.id">{{ requirement.jobRole }} · {{ requirement.clientName }}</option>
+            }
+          </select>
+        </label>
+        <div class="recommendation-list">
+          @for (recommendation of recommendations(); track recommendation.resource.employeeId) {
+            <article class="recommendation">
+              <span class="avatar small-avatar">{{ initials(recommendation.resource.employeeName) }}</span>
+              <div>
+                <strong>{{ recommendation.resource.employeeName }}</strong>
+                <small>{{ recommendation.resource.designation || 'Employee' }} · {{ recommendation.resource.location || 'Location not set' }}</small>
+                <div class="match-meter"><span [style.width.%]="recommendation.score"></span></div>
+              </div>
+              <strong class="match-score">{{ recommendation.score }}%</strong>
+              @if (can('EmployeeAssignment.Create')) {
+                @if (recommendationRequirement(); as requirement) {
+                  <button class="mini-action" type="button" (click)="openAssignmentForm(requirement)">Assign</button>
+                }
+              }
+            </article>
+          } @empty {
+            <div class="empty-state compact-empty">
+              <mat-icon>person_search</mat-icon>
+              <strong>{{ recommendationRequirement() ? 'No available matches on this page' : 'Choose a requirement' }}</strong>
+              <span>Search or page through the resource pool to find more candidates.</span>
+            </div>
+          }
+        </div>
+        <div class="intelligence-foot"><mat-icon>verified_user</mat-icon> Assignment eligibility is rechecked by the API.</div>
+      </aside>
+    </section>
+  } @else if (activeView() !== 'roster' && loading()) {
+    <div class="loading-state"><span class="loader"></span>Loading workforce data…</div>
+  }
+</section>

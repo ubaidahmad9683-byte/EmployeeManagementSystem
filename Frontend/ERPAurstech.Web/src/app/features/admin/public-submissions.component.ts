@@ -1,0 +1,773 @@
+import { Component, inject, signal, TemplateRef, ViewChild } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTabsModule } from '@angular/material/tabs';
+import { AppDatePipe } from '../../core/app-date.pipe';
+import { PublicSubmissionsService } from '../../core/public-submissions.service';
+import { PublicClientEnquiry, PublicEmployeeApplication } from '../../core/public-submissions.models';
+import { PublicClientEnquiryEditDialogComponent } from './public-client-enquiry-edit-dialog.component';
+import { PublicEmployeeApplicationEditDialogComponent } from './public-employee-application-edit-dialog.component';
+import { firstValueFrom } from 'rxjs';
+import { ClientEnquiryService } from '../../core/client-enquiry.service';
+import { PublicEmployeeApplicationService } from '../../core/public-employee-application.service';
+import { ClientEnquiryRequest } from '../../core/client-enquiry.models';
+
+@Component({
+  selector: 'app-public-submissions',
+  imports: [
+    AppDatePipe,
+    MatButtonModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatPaginatorModule,
+    MatSelectModule,
+    MatTabsModule,
+  ],
+  templateUrl: './public-submissions.component.html',
+  styleUrl: './public-submissions.component.scss',
+})
+export class PublicSubmissionsComponent {
+  private readonly service = inject(PublicSubmissionsService);
+  private readonly dialog = inject(MatDialog);
+  private readonly clientEnquiryService = inject(ClientEnquiryService);
+  private readonly employeeApplicationService = inject(PublicEmployeeApplicationService);
+
+  @ViewChild('clientEnquiryDetails') clientEnquiryDetails?: TemplateRef<unknown>;
+  @ViewChild('employeeApplicationDetails') employeeApplicationDetails?: TemplateRef<unknown>;
+  private clientEnquiryDetailsRef: MatDialogRef<unknown> | null = null;
+  private employeeApplicationDetailsRef: MatDialogRef<unknown> | null = null;
+
+  readonly clientEnquiries = signal<PublicClientEnquiry[]>([]);
+  readonly employeeApplications = signal<PublicEmployeeApplication[]>([]);
+  readonly loading = signal(true);
+  readonly error = signal('');
+  readonly locationError = signal('');
+  readonly selectedClientEnquiry = signal<PublicClientEnquiry | null>(null);
+  readonly selectedEmployeeApplication = signal<PublicEmployeeApplication | null>(null);
+  readonly pendingClientEnquiryDeleteId = signal<string | null>(null);
+  readonly deletingClientEnquiryId = signal<string | null>(null);
+  readonly clientEnquiryActionError = signal('');
+  readonly pendingDeleteId = signal<string | null>(null);
+  readonly deletingApplicationId = signal<string | null>(null);
+  readonly applicationActionError = signal('');
+  readonly clientLocations = signal<string[]>([]);
+  readonly clientSearch = signal('');
+  readonly employeeSearch = signal('');
+  readonly locationFilter = signal('');
+  readonly requirementFilter = signal<boolean | null>(null);
+  readonly experienceFilter = signal('');
+  readonly clientPageIndex = signal(0);
+  readonly employeePageIndex = signal(0);
+  readonly clientPageSize = signal(10);
+  readonly employeePageSize = signal(10);
+  readonly clientTotalCount = signal(0);
+  readonly employeeTotalCount = signal(0);
+  readonly experienceTypes = ['Fresher', 'Experience'];
+  readonly exportingRequirements = signal(false);
+  readonly exportingCandidates = signal(false);
+  readonly importingRequirements = signal(false);
+  readonly importingCandidates = signal(false);
+  private selectedTabIndex = 0;
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+  title = signal('Public submissions');
+
+  constructor() {
+    this.loadClientLocations();
+    this.load();
+  }
+
+  viewClientEnquiry(item: PublicClientEnquiry): void {
+    this.selectedClientEnquiry.set(item);
+    if (this.clientEnquiryDetails) {
+      this.clientEnquiryDetailsRef = this.dialog.open(this.clientEnquiryDetails, {
+        width: '760px',
+        maxWidth: '95vw',
+        panelClass: 'public-submission-dialog',
+        ariaLabel: 'Manpower Requirement Details',
+      });
+    }
+  }
+
+  editClientEnquiry(item: PublicClientEnquiry): void {
+    this.dialog.open(PublicClientEnquiryEditDialogComponent, {
+      width: '760px',
+      maxWidth: '95vw',
+      panelClass: 'public-submission-dialog',
+      data: item,
+      ariaLabel: `Edit manpower requirement for ${item.companyName}`,
+    }).afterClosed().subscribe((updated: PublicClientEnquiry | undefined) => {
+      if (!updated) return;
+      this.clientEnquiries.update(items =>
+        items.map(enquiry => enquiry.id === updated.id ? updated : enquiry),
+      );
+      if (this.selectedClientEnquiry()?.id === updated.id) {
+        this.selectedClientEnquiry.set(updated);
+      }
+      this.load();
+    });
+  }
+
+  confirmDeleteClientEnquiry(item: PublicClientEnquiry): void {
+    this.clientEnquiryActionError.set('');
+    this.pendingClientEnquiryDeleteId.set(item.id);
+  }
+
+  cancelDeleteClientEnquiry(): void {
+    this.pendingClientEnquiryDeleteId.set(null);
+    this.clientEnquiryActionError.set('');
+  }
+
+  deleteClientEnquiry(item: PublicClientEnquiry): void {
+    if (this.pendingClientEnquiryDeleteId() !== item.id || this.deletingClientEnquiryId()) return;
+    this.deletingClientEnquiryId.set(item.id);
+    this.clientEnquiryActionError.set('');
+    this.error.set('');
+    this.service.deleteClientEnquiry(item.id).subscribe({
+      next: () => {
+        this.pendingClientEnquiryDeleteId.set(null);
+        this.deletingClientEnquiryId.set(null);
+        if (this.selectedClientEnquiry()?.id === item.id) {
+          this.selectedClientEnquiry.set(null);
+          this.clientEnquiryDetailsRef?.close();
+        }
+        if (this.clientEnquiries().length === 1 && this.clientPageIndex() > 0) {
+          this.clientPageIndex.update(index => index - 1);
+        }
+        this.load();
+      },
+      error: () => {
+        this.deletingClientEnquiryId.set(null);
+        const message = 'Could not delete this manpower requirement. Please try again.';
+        this.error.set(message);
+        this.clientEnquiryActionError.set(message);
+      },
+    });
+  }
+
+  viewEmployeeApplication(item: PublicEmployeeApplication): void {
+    this.selectedEmployeeApplication.set(item);
+    if (this.employeeApplicationDetails) {
+      this.employeeApplicationDetailsRef = this.dialog.open(this.employeeApplicationDetails, {
+        width: '760px',
+        maxWidth: '95vw',
+        panelClass: 'public-submission-dialog',
+        ariaLabel: 'Candidate Application Details',
+      });
+    }
+  }
+
+  editEmployeeApplication(item: PublicEmployeeApplication): void {
+    this.dialog.open(PublicEmployeeApplicationEditDialogComponent, {
+      width: '760px',
+      maxWidth: '95vw',
+      panelClass: 'public-submission-dialog',
+      data: item,
+      ariaLabel: `Edit application for ${item.fullName}`,
+    }).afterClosed().subscribe((updated: PublicEmployeeApplication | undefined) => {
+      if (!updated) return;
+      this.employeeApplications.update(items =>
+        items.map(application => application.id === updated.id ? updated : application),
+      );
+      if (this.selectedEmployeeApplication()?.id === updated.id) {
+        this.selectedEmployeeApplication.set(updated);
+      }
+      this.load();
+    });
+  }
+
+  confirmDeleteEmployeeApplication(item: PublicEmployeeApplication): void {
+    this.applicationActionError.set('');
+    this.pendingDeleteId.set(item.id);
+  }
+
+  cancelDeleteEmployeeApplication(): void {
+    this.pendingDeleteId.set(null);
+    this.applicationActionError.set('');
+  }
+
+  deleteEmployeeApplication(item: PublicEmployeeApplication): void {
+    if (this.pendingDeleteId() !== item.id || this.deletingApplicationId()) return;
+    this.deletingApplicationId.set(item.id);
+    this.applicationActionError.set('');
+    this.error.set('');
+    this.service.deleteEmployeeApplication(item.id).subscribe({
+      next: () => {
+        this.pendingDeleteId.set(null);
+        this.deletingApplicationId.set(null);
+        if (this.selectedEmployeeApplication()?.id === item.id) {
+          this.selectedEmployeeApplication.set(null);
+          this.employeeApplicationDetailsRef?.close();
+        }
+        if (this.employeeApplications().length === 1 && this.employeePageIndex() > 0) {
+          this.employeePageIndex.update(index => index - 1);
+        }
+        this.load();
+      },
+      error: () => {
+        this.deletingApplicationId.set(null);
+        const message = 'Could not delete this application. Please try again.';
+        this.error.set(message);
+        this.applicationActionError.set(message);
+      },
+    });
+  }
+
+  downloadClientEnquiryIdentityDocument(
+    item: PublicClientEnquiry,
+    documentType: 'aadhaar-card-photo' | 'pan-card-photo',
+  ): void {
+    this.clientEnquiryActionError.set('');
+    this.service.downloadClientEnquiryIdentityDocument(item.id, documentType).subscribe({
+      next: file => this.saveDownloadedFile(file, `${documentType}.${this.fileExtension(file.type)}`),
+      error: () => this.clientEnquiryActionError.set('Could not download this manpower requirement document. Please try again.'),
+    });
+  }
+
+  viewClientEnquiryIdentityDocument(
+    item: PublicClientEnquiry,
+    documentType: 'aadhaar-card-photo' | 'pan-card-photo',
+  ): void {
+    this.clientEnquiryActionError.set('');
+    this.service.downloadClientEnquiryIdentityDocument(item.id, documentType).subscribe({
+      next: file => this.openDownloadedFile(file),
+      error: () => this.clientEnquiryActionError.set('Could not open this manpower requirement document. Please try downloading it instead.'),
+    });
+  }
+
+  private fileExtension(mediaType: string): string {
+    return mediaType === 'application/pdf'
+      ? 'pdf'
+      : mediaType === 'image/png'
+        ? 'png'
+        : mediaType === 'image/jpeg'
+          ? 'jpg'
+          : 'bin';
+  }
+
+  downloadEmployeeResume(item: PublicEmployeeApplication): void {
+    this.service.downloadEmployeeApplicationResume(item.id).subscribe({
+      next: file => this.saveDownloadedFile(file, item.resumeFileName || 'resume'),
+      error: () => this.error.set('Could not download this resume. Please try again.'),
+    });
+  }
+
+  viewEmployeeResume(item: PublicEmployeeApplication): void {
+    this.service.downloadEmployeeApplicationResume(item.id).subscribe({
+      next: file => this.openDownloadedFile(file),
+      error: () => this.applicationActionError.set('Could not open this resume. Please try downloading it instead.'),
+    });
+  }
+
+  downloadEmployeeIdentityCardPhoto(
+    item: PublicEmployeeApplication,
+    documentType: 'aadhaar-card-photo' | 'pan-card-photo',
+  ): void {
+    this.applicationActionError.set('');
+    this.service.downloadEmployeeApplicationIdentityCardPhoto(item.id, documentType).subscribe({
+      next: file => {
+        const extension = file.type === 'application/pdf'
+          ? 'pdf'
+          : file.type === 'image/png'
+            ? 'png'
+            : file.type === 'image/jpeg'
+              ? 'jpg'
+              : null;
+        if (!extension) {
+          this.applicationActionError.set('The downloaded candidate document has an unsupported file type.');
+          return;
+        }
+
+        this.saveDownloadedFile(file, `${documentType}.${extension}`);
+      },
+      error: () => this.applicationActionError.set('Could not download this candidate document. Please try again.'),
+    });
+  }
+
+  viewEmployeeIdentityCardPhoto(
+    item: PublicEmployeeApplication,
+    documentType: 'aadhaar-card-photo' | 'pan-card-photo',
+  ): void {
+    this.applicationActionError.set('');
+    this.service.downloadEmployeeApplicationIdentityCardPhoto(item.id, documentType).subscribe({
+      next: file => this.openDownloadedFile(file),
+      error: () => this.applicationActionError.set('Could not open this candidate document. Please try downloading it instead.'),
+    });
+  }
+
+  private openDownloadedFile(file: Blob): void {
+    const url = URL.createObjectURL(file);
+    const viewWindow = window.open(url, '_blank');
+    if (!viewWindow) {
+      this.applicationActionError.set('The browser blocked the document preview. Please allow pop-ups and try again.');
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return;
+    }
+    viewWindow.opener = null;
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  async downloadRequirementsExcel(): Promise<void> {
+    if (this.exportingRequirements()) return;
+    this.exportingRequirements.set(true);
+    this.error.set('');
+
+    try {
+      const rows: PublicClientEnquiry[] = [];
+      const pageSize = 100;
+      let page = 1;
+
+      while (true) {
+        const result = await firstValueFrom(this.service.getClientEnquiries(
+          page,
+          pageSize,
+          this.clientSearch(),
+          this.requirementFilter(),
+          this.locationFilter(),
+        ));
+        rows.push(...result.items);
+        if (page * result.pageSize >= result.totalCount) break;
+        page++;
+      }
+
+      const excelRows: Record<string, unknown>[] = [];
+      rows.forEach(item => {
+        const common = {
+          'Company Type': item.otherCompanyType || item.companyType,
+          'Company Name': item.companyName,
+          'Location': item.location,
+          'Contact Person': item.contactPersonName,
+          'Position': item.contactPersonPosition,
+          'Contact Number': item.contactNumber,
+          'Email': item.email,
+          'Status': item.requirementAvailable ? 'Requirements available' : 'No requirements',
+          'Submitted At': item.submittedAt,
+        };
+
+        if (!item.requirements.length) {
+          excelRows.push({
+            ...common,
+            'Requirement Type': '',
+            'Quantity': '',
+            'Working Shift': '',
+            'Working Hours': '',
+            'Salary Range': '',
+            'Experience': '',
+          });
+          return;
+        }
+
+        item.requirements.forEach(requirement => {
+          excelRows.push({
+            ...common,
+            'Requirement Type': requirement.otherCategory || requirement.category,
+            'Quantity': requirement.quantity,
+            'Working Shift': requirement.workingShift,
+            'Working Hours': requirement.workingHours,
+            'Salary Range': requirement.salaryRange,
+            'Experience': requirement.experienceRequirement,
+          });
+        });
+      });
+
+      await this.writeExcel(excelRows, 'Manpower Requirements', 'manpower-requirements.xlsx');
+    } catch {
+      this.error.set('Could not download the manpower requirements Excel file.');
+    } finally {
+      this.exportingRequirements.set(false);
+    }
+  }
+
+  async downloadCandidatesExcel(): Promise<void> {
+    if (this.exportingCandidates()) return;
+    this.exportingCandidates.set(true);
+    this.error.set('');
+
+    try {
+      const rows: PublicEmployeeApplication[] = [];
+      const pageSize = 100;
+      let page = 1;
+
+      while (true) {
+        const result = await firstValueFrom(this.service.getEmployeeApplications(
+          page,
+          pageSize,
+          this.employeeSearch(),
+          this.experienceFilter(),
+        ));
+        rows.push(...result.items);
+        if (page * result.pageSize >= result.totalCount) break;
+        page++;
+      }
+
+      const excelRows = rows.map(item => ({
+        'Name': item.fullName,
+        'Date of Birth': item.dateOfBirth,
+        'Gender': item.gender,
+        'Contact Number': item.contactNumber,
+        'Email': item.email,
+        'Address': item.address,
+        'Qualification': item.qualification,
+        'Experience Type': item.experienceType,
+        'Experience Years': item.experienceYears ?? '',
+        'Experience Months': item.experienceMonths ?? '',
+        'Recent Salary': item.recentSalary ?? '',
+        'Expected Salary': item.expectedSalary ?? '',
+        'Interested In': item.interestedIn.join(', '),
+        'Preferred Locations': item.preferredLocations.join(', '),
+        'Submitted At': item.submittedAt,
+        'Resume Uploaded': item.resumeFileName ? 'Yes' : 'No',
+        'Aadhaar Card Photo': item.hasAadhaarCardPhoto ? 'Uploaded' : 'Not uploaded',
+        'PAN Card Photo': item.hasPanCardPhoto ? 'Uploaded' : 'Not uploaded',
+      }));
+
+      await this.writeExcel(excelRows, 'Candidate Information', 'candidate-information.xlsx');
+    } catch {
+      this.error.set('Could not download the candidate information Excel file.');
+    } finally {
+      this.exportingCandidates.set(false);
+    }
+  }
+
+  async uploadRequirementsExcel(event: Event): Promise<void> {
+    if (this.importingRequirements()) return;
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) return;
+    if (!/\.(xlsx|xls)$/i.test(file.name)) {
+      this.error.set('Choose an Excel .xlsx or .xls file.');
+      return;
+    }
+
+    this.importingRequirements.set(true);
+    this.error.set('');
+    try {
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!worksheet) throw new Error('Worksheet missing');
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: '' });
+      if (!rows.length) throw new Error('No rows');
+
+      const groups = new Map<string, ClientEnquiryRequest>();
+      const requirementCategories = ['Skilled', 'Semi-Skilled', 'Unskilled', 'Technical', 'Non-Technical', 'Supervisor', 'Helper', 'Security', 'Housekeeping', 'Other'];
+      const workingShifts = ['Day', 'General', 'Second', 'Night'];
+      const workingHours = [8, 9, 10, 12];
+
+      rows.forEach(row => {
+        const get = (...names: string[]) => {
+          const key = Object.keys(row).find(candidate =>
+            names.some(name => candidate.trim().toLowerCase() === name.toLowerCase()),
+          );
+          return key ? String(row[key] ?? '').trim() : '';
+        };
+        const companyName = get('Company Name');
+        const location = get('Location');
+        const email = get('Email');
+        if (!companyName || !location || !email) return;
+
+        const key = [companyName, location, email].join('|').toLowerCase();
+        if (!groups.has(key)) {
+          const companyType = get('Company Type');
+          const knownCompanyTypes = ['Hospital', 'Clinic', 'Nursing Home', 'Diagnostic Centre', 'Other'];
+          const isKnownCompany = knownCompanyTypes.includes(companyType);
+          const status = get('Status').toLowerCase();
+          groups.set(key, {
+            companyType: isKnownCompany ? companyType : (companyType ? 'Other' : 'Hospital'),
+            otherCompanyType: isKnownCompany ? null : (companyType || null),
+            companyName,
+            location,
+            contactPersonName: get('Contact Person'),
+            contactPersonPosition: get('Position'),
+            contactNumber: get('Contact Number'),
+            email,
+            requirementAvailable: status !== 'no requirements',
+            requirements: [],
+          });
+        }
+
+        const requirementType = get('Requirement Type', 'Category');
+        const quantity = Number(get('Quantity'));
+        if (!requirementType || !Number.isFinite(quantity) || quantity < 1) return;
+
+        const shift = get('Working Shift');
+        const hours = Number(get('Working Hours'));
+        const category = requirementCategories.includes(requirementType) ? requirementType : 'Other';
+        const request = groups.get(key)!;
+        request.requirements.push({
+          category,
+          otherCategory: category === 'Other' ? requirementType : null,
+          quantity,
+          workingShift: workingShifts.includes(shift) ? shift : 'General',
+          workingHours: workingHours.includes(hours) ? hours : 8,
+          salaryRange: get('Salary Range') || '10K - 12K',
+          experienceRequirement: get('Experience') || 'Fresher',
+        });
+      });
+
+      if (!groups.size) throw new Error('No valid rows');
+
+      let imported = 0;
+      let skipped = 0;
+      for (const request of groups.values()) {
+        try {
+          await firstValueFrom(this.clientEnquiryService.submit(request));
+          imported++;
+        } catch {
+          skipped++;
+        }
+      }
+
+      this.error.set('');
+      this.load();
+      this.loadClientLocations();
+      if (skipped) {
+        this.error.set(`${imported} manpower requirement submission(s) imported; ${skipped} duplicate or invalid submission(s) skipped.`);
+      }
+    } catch {
+      this.error.set('Could not import the manpower requirements Excel file.');
+    } finally {
+      this.importingRequirements.set(false);
+    }
+  }
+
+  async uploadCandidatesExcel(event: Event): Promise<void> {
+    if (this.importingCandidates()) return;
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) return;
+    if (!/\.(xlsx|xls)$/i.test(file.name)) {
+      this.error.set('Choose an Excel .xlsx or .xls file.');
+      return;
+    }
+
+    this.importingCandidates.set(true);
+    this.error.set('');
+    try {
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!worksheet) throw new Error('Worksheet missing');
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: '' });
+      if (!rows.length) throw new Error('No rows');
+
+      let imported = 0;
+      let skipped = 0;
+      for (const row of rows) {
+        const get = (...names: string[]) => {
+          const key = Object.keys(row).find(candidate =>
+            names.some(name => candidate.trim().toLowerCase() === name.toLowerCase()),
+          );
+          return key ? String(row[key] ?? '').trim() : '';
+        };
+
+        const fullName = get('Name', 'Full Name');
+        const email = get('Email');
+        const contactNumber = get('Contact Number');
+        if (!fullName || !email || !contactNumber) {
+          skipped++;
+          continue;
+        }
+
+        const dateValue = row['Date of Birth'];
+        const dateOfBirth = dateValue instanceof Date
+          ? this.toDateInput(dateValue)
+          : get('Date of Birth');
+        const experienceTypeValue = get('Experience Type');
+        const experienceType = experienceTypeValue === 'Experience' ? 'Experience' : 'Fresher';
+        const experienceYears = Number(get('Experience Years')) || null;
+        const experienceMonths = Number(get('Experience Months')) || null;
+        const recentSalary = Number(get('Recent Salary')) || null;
+        const expectedSalary = Number(get('Expected Salary')) || null;
+        const splitValues = (value: string) => value
+          .split(/[,;]/)
+          .map(item => item.trim())
+          .filter(Boolean);
+
+        const body = new FormData();
+        body.append('FullName', fullName);
+        body.append('DateOfBirth', dateOfBirth);
+        body.append('Gender', get('Gender') || 'Other');
+        body.append('ContactNumber', contactNumber);
+        body.append('Email', email);
+        body.append('Address', get('Address'));
+        body.append('Qualification', get('Qualification'));
+        splitValues(get('Interested In')).forEach(value => body.append('InterestedIn', value));
+        body.append('ExperienceType', experienceType);
+        if (experienceType === 'Experience') {
+          if (experienceYears !== null) body.append('ExperienceYears', String(experienceYears));
+          if (experienceMonths !== null) body.append('ExperienceMonths', String(experienceMonths));
+        }
+        splitValues(get('Preferred Locations')).forEach(value => body.append('PreferredLocations', value));
+        if (recentSalary !== null) body.append('RecentSalary', String(recentSalary));
+        if (expectedSalary !== null) body.append('ExpectedSalary', String(expectedSalary));
+
+        try {
+          await firstValueFrom(this.employeeApplicationService.submit(body));
+          imported++;
+        } catch {
+          skipped++;
+        }
+      }
+
+      this.load();
+      if (skipped) {
+        this.error.set(`${imported} candidate(s) imported; ${skipped} invalid or duplicate row(s) skipped.`);
+      }
+    } catch {
+      this.error.set('Could not import the candidate Excel file.');
+    } finally {
+      this.importingCandidates.set(false);
+    }
+  }
+
+  private async writeExcel(
+    rows: Record<string, unknown>[],
+    sheetName: string,
+    fileName: string,
+  ): Promise<void> {
+    const XLSX = await import('xlsx');
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+    XLSX.writeFile(workbook, fileName, { compression: true });
+  }
+
+  private saveDownloadedFile(file: Blob, fileName: string): void {
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set('');
+    if (this.selectedTabIndex === 0) {
+      this.service.getClientEnquiries(
+        this.clientPageIndex() + 1,
+        this.clientPageSize(),
+        this.clientSearch(),
+        this.requirementFilter(),
+        this.locationFilter(),
+      ).subscribe({
+        next: (result) => {
+          const items = (Array.isArray(result?.items) ? result.items : []).map(item => ({
+            ...item,
+            requirements: Array.isArray(item.requirements) ? item.requirements : [],
+          }));
+          this.clientEnquiries.set(items);
+          this.clientTotalCount.set(result.totalCount);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.error.set('Could not load public submissions.');
+          this.loading.set(false);
+        },
+      });
+      return;
+    }
+    this.service.getEmployeeApplications(
+      this.employeePageIndex() + 1,
+      this.employeePageSize(),
+      this.employeeSearch(),
+      this.experienceFilter(),
+    ).subscribe({
+      next: (result) => {
+        this.employeeApplications.set(result.items);
+        this.employeeTotalCount.set(result.totalCount);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.error.set('Could not load public submissions.');
+        this.loading.set(false);
+      },
+    });
+  }
+
+  onTabChange(index: number): void {
+    this.selectedTabIndex = index;
+    this.load();
+  }
+
+  onClientSearch(event: Event): void {
+    this.clientSearch.set((event.target as HTMLInputElement).value);
+    this.scheduleSearch(() => {
+      this.clientPageIndex.set(0);
+      this.load();
+    });
+  }
+
+  onEmployeeSearch(event: Event): void {
+    this.employeeSearch.set((event.target as HTMLInputElement).value);
+    this.scheduleSearch(() => {
+      this.employeePageIndex.set(0);
+      this.load();
+    });
+  }
+
+  onRequirementFilterChange(value: boolean | null): void {
+    this.requirementFilter.set(value);
+    this.clientPageIndex.set(0);
+    this.load();
+  }
+
+  onLocationFilterChange(value: string): void {
+    this.locationFilter.set(value);
+    this.clientPageIndex.set(0);
+    this.load();
+  }
+
+  onExperienceFilterChange(value: string): void {
+    this.experienceFilter.set(value);
+    this.employeePageIndex.set(0);
+    this.load();
+  }
+
+  onClientPage(event: PageEvent): void {
+    this.clientPageIndex.set(event.pageIndex);
+    this.clientPageSize.set(event.pageSize);
+    this.load();
+  }
+
+  onEmployeePage(event: PageEvent): void {
+    this.employeePageIndex.set(event.pageIndex);
+    this.employeePageSize.set(event.pageSize);
+    this.load();
+  }
+
+  private scheduleSearch(load: () => void): void {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(load, 300);
+  }
+
+  private toDateInput(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  private loadClientLocations(): void {
+    this.service.getClientEnquiryLocations().subscribe({
+      next: (locations) => {
+        this.clientLocations.set(locations);
+        this.locationError.set('');
+      },
+      error: () => this.locationError.set('Could not load submission locations.'),
+    });
+  }
+}

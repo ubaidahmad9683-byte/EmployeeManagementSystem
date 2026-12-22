@@ -1,0 +1,11 @@
+const express = require("express");
+const c = require("../controllers/portedController");
+const authenticateJwt = require("../middleware/authenticateJwt");
+const router = express.Router();
+router.use(authenticateJwt);
+router.get("/", c.list("AspNetRoles"));
+router.get("/:roleId", c.getById("AspNetRoles", "Id"));
+router.post("/", c.insert("AspNetRoles"));
+router.put("/:roleId", c.update("AspNetRoles", "Id"));
+router.delete("/:roleId", c.remove("AspNetRoles", "Id"));
+module.exports = router;

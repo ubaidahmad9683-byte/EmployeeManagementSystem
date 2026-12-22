@@ -1,0 +1,283 @@
+<section class="registrations" aria-labelledby="page-title">
+      @if (error()) {
+        <div class="notice error-notice" role="alert">
+          <mat-icon>error_outline</mat-icon><span>{{ error() }}</span>
+          <button mat-button type="button" (click)="reload()">Try again</button>
+        </div>
+      }
+
+      <section class="applications-panel" aria-label="Client applications">
+        <div class="section-title">
+          <div>
+            <a mat-flat-button color="primary" routerLink="/client-management/new">
+              <mat-icon>person_add</mat-icon> New Client
+            </a>
+          </div>
+          <div class="applications-heading-actions">
+            <span class="result-count">{{ totalCount() }} records</span>
+            <div class="heading-actions registration-heading-actions">
+              <button mat-stroked-button type="button" [disabled]="loading()" (click)="reload()">
+                <mat-icon [class.spinning]="loading()">refresh</mat-icon> Refresh
+              </button>
+              <button mat-stroked-button type="button" [disabled]="exporting() || applications().length === 0" (click)="exportExcel()">
+                <mat-icon>download</mat-icon> Excel
+              </button>
+              <button mat-stroked-button type="button" [disabled]="exporting() || applications().length === 0" (click)="exportPdf()">
+                <mat-icon>picture_as_pdf</mat-icon> PDF
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="filter-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Search</mat-label>
+            <mat-icon matPrefix>search</mat-icon>
+            <input matInput [value]="search()" (input)="search.set(inputValue($event)); applyFilters()" />
+          </mat-form-field>
+          <app-custom-search-dropdown
+            label="Approval status"
+            placeholder="Approval status"
+            [showLabel]="false"
+            [options]="statusOptions()"
+            [ngModel]="statusFilter() || 'All statuses'"
+            (ngModelChange)="selectApprovalStatus($event === 'All statuses' ? '' : $event)"
+          />
+          <app-custom-search-dropdown
+            label="Business category"
+            placeholder="Business category"
+            [showLabel]="false"
+            [options]="categoryOptions()"
+            [ngModel]="categoryFilter() || 'All categories'"
+            (ngModelChange)="categoryFilter.set($event === 'All categories' ? '' : $event); applyFilters()"
+          />
+          <app-custom-search-dropdown
+            label="Assigned approver"
+            placeholder="Assigned approver"
+            [showLabel]="false"
+            [options]="reviewerOptions()"
+            [ngModel]="selectedReviewerName()"
+            (ngModelChange)="selectReviewer($event)"
+          />
+        </div>
+        <div class="secondary-filter-scroll">
+          <div class="secondary-filter-row">
+            <app-date-input
+              class="date-filter"
+              label="Registered from"
+              name="registeredFrom"
+              [ngModel]="registeredFrom()"
+              (ngModelChange)="registeredFrom.set($event ?? ''); applyFilters()"
+            />
+            <app-date-input
+              class="date-filter"
+              label="Registered to"
+              name="registeredTo"
+              [ngModel]="registeredTo()"
+              (ngModelChange)="registeredTo.set($event ?? ''); applyFilters()"
+            />
+            <mat-form-field appearance="outline">
+              <mat-label>Document status</mat-label>
+              <mat-select [value]="documentFilter()" (selectionChange)="documentFilter.set($event.value); applyFilters()">
+                <mat-option value="">All documents</mat-option>
+                <mat-option value="Pending">Pending</mat-option><mat-option value="Approved">Verified</mat-option><mat-option value="Rejected">Re-upload requested</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <button mat-button type="button" class="clear-filters" (click)="clearFilters()"><mat-icon>filter_alt_off</mat-icon> Clear filters</button>
+          </div>
+        </div>
+
+        @if (loading() && applications().length === 0) {
+          <div class="loading-panel" role="status"><mat-icon>hourglass_top</mat-icon>Loading client applications…</div>
+        } @else if (applications().length === 0 && !error()) {
+          <div class="empty-state"><mat-icon>task_alt</mat-icon><h3>No matching applications</h3><p>Try changing your search or filters.</p></div>
+        } @else {
+          <div class="table-scroll">
+            <table mat-table [dataSource]="applications()" matSort
+              [matSortActive]="sortBy()" [matSortDirection]="sortDescending() ? 'desc' : 'asc'"
+              (matSortChange)="sortChanged($event)" aria-label="Client applications">
+              <ng-container matColumnDef="applicationId">
+                <th mat-header-cell *matHeaderCellDef>Application ID</th>
+                <td mat-cell class="application-id-cell" *matCellDef="let row"><strong>{{ row.clientCode }}</strong></td>
+              </ng-container>
+              <ng-container matColumnDef="companyName">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header="companyName">Company name</th>
+                <td mat-cell *matCellDef="let row"><strong>{{ row.companyName }}</strong><small>{{ row.clientCode }}</small></td>
+              </ng-container>
+              <ng-container matColumnDef="contactPerson">
+                <th mat-header-cell *matHeaderCellDef>Contact person</th>
+                <td mat-cell *matCellDef="let row">{{ row.contactPersonName }}</td>
+              </ng-container>
+              <ng-container matColumnDef="mobile">
+                <th mat-header-cell *matHeaderCellDef>Mobile number</th>
+                <td mat-cell *matCellDef="let row">{{ row.mobileNumber }}</td>
+              </ng-container>
+              <ng-container matColumnDef="email">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header="email">Email address</th>
+                <td mat-cell *matCellDef="let row">{{ row.email }}</td>
+              </ng-container>
+              <ng-container matColumnDef="gstNumber">
+                <th mat-header-cell *matHeaderCellDef>GST number</th>
+                <td mat-cell *matCellDef="let row">{{ row.gstNumber || '—' }}</td>
+              </ng-container>
+              <ng-container matColumnDef="businessCategory">
+                <th mat-header-cell *matHeaderCellDef>Business category</th>
+                <td mat-cell *matCellDef="let row">{{ row.businessCategory || '—' }}</td>
+              </ng-container>
+              <ng-container matColumnDef="registeredAt">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header="registeredAt">Registration date</th>
+                <td mat-cell *matCellDef="let row">{{ row.registeredAt | appDate }}</td>
+              </ng-container>
+              <ng-container matColumnDef="assignedReviewer">
+                <th mat-header-cell *matHeaderCellDef>Assigned reviewer</th>
+                <td mat-cell *matCellDef="let row">{{ row.assignedReviewerName || 'Unassigned' }}</td>
+              </ng-container>
+              <ng-container matColumnDef="documentStatus">
+                <th mat-header-cell *matHeaderCellDef>Document verification</th>
+                <td mat-cell *matCellDef="let row"><span class="status-badge" [class]="documentStatusClass(row)">{{ documentStatus(row) }}</span></td>
+              </ng-container>
+              <ng-container matColumnDef="approvalStatus">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header="status">Approval status</th>
+                <td mat-cell *matCellDef="let row"><span class="status-badge" [class]="statusClass(row.registrationStatus)">{{ row.registrationStatus }}</span></td>
+              </ng-container>
+              <ng-container matColumnDef="actions">
+                <th mat-header-cell *matHeaderCellDef>Actions</th>
+                <td mat-cell *matCellDef="let row">
+                  <button mat-icon-button type="button" [attr.aria-label]="'View details for ' + row.companyName" (click)="viewDetails(row)"><mat-icon>visibility</mat-icon></button>
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+              <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+            </table>
+          </div>
+          <mat-paginator [length]="totalCount()" [pageIndex]="page() - 1" [pageSize]="pageSize()"
+            [pageSizeOptions]="[10, 20, 50, 100]" (page)="pageChanged($event)" aria-label="Client applications pages" />
+        }
+      </section>
+
+      <ng-template #applicationDetailsDialog>
+      @if (selectedApplication(); as application) {
+        <section class="details-panel" aria-labelledby="application-details-title">
+          <header class="details-heading">
+            <div><p class="eyebrow">APPLICATION {{ application.clientCode }}</p><h2 id="application-details-title">{{ application.companyName }}</h2>
+              <span class="status-badge" [class]="statusClass(application.registrationStatus)">{{ application.registrationStatus }}</span>
+            </div>
+            <button mat-icon-button type="button" aria-label="Close application details" (click)="closeApplicationDetails()"><mat-icon>close</mat-icon></button>
+          </header>
+
+          <div class="workflow-actions">
+            @if (canAssign(application)) {
+              <mat-form-field appearance="outline">
+                <mat-label>Assign reviewer</mat-label>
+                <mat-select [value]="reviewerSelection()" (selectionChange)="reviewerSelection.set($event.value)">
+                  @for (reviewer of reviewers(); track reviewer.employeeCode) {
+                    <mat-option [value]="reviewer.userId ?? ''" [disabled]="!reviewer.canBeAssigned">
+                      {{ reviewerLabel(reviewer) }}
+                    </mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <button mat-stroked-button type="button" [disabled]="busy() || !canAssignSelectedReviewer()" (click)="assignReviewer(application)"><mat-icon>assignment_ind</mat-icon> Assign / reassign</button>
+              @if (!hasAssignableReviewer()) {
+                <div class="reviewer-empty-hint" role="status">
+                  <mat-icon>info_outline</mat-icon>
+                  <span>No active approvers are available. Link an Employee account and activate it in</span>
+                  <a mat-button routerLink="/approvers">Approver Management</a>
+                </div>
+              }
+            }
+            @if (application.registrationStatus === 'Submitted' || application.registrationStatus === 'Pending Assignment' || application.registrationStatus === 'Resubmitted') {
+              <button mat-stroked-button type="button" [disabled]="busy()" (click)="startReview(application)"><mat-icon>rate_review</mat-icon> Start review</button>
+            }
+            @if (canReview(application)) {
+              <button mat-stroked-button type="button" [disabled]="busy()" (click)="requestClarification(application)"><mat-icon>help_outline</mat-icon> Request clarification</button>
+              <button mat-stroked-button type="button" [disabled]="busy()" (click)="holdApplication(application)"><mat-icon>pause_circle</mat-icon> Put on hold</button>
+            }
+            @if (canDecide(application)) {
+              <button mat-stroked-button class="reject-button" type="button" [disabled]="busy()" (click)="confirmDecision(application, 'reject')"><mat-icon>cancel</mat-icon> Reject</button>
+              <button mat-flat-button color="primary" type="button" [disabled]="busy() || !canApprove(application)" (click)="confirmDecision(application, 'approve')"><mat-icon>check_circle</mat-icon> Approve</button>
+              @if (!canApprove(application)) {
+                <p class="approval-requirement" role="note">
+                  <mat-icon>info_outline</mat-icon>
+                  Verify every company document before approving.
+                </p>
+              }
+            }
+          </div>
+
+          <mat-tab-group>
+            <mat-tab label="Company information">
+              <div class="details-table-wrap">
+                <table class="details-table">
+                  <tbody>
+                    <tr><th>Company name</th><td>{{ application.companyName }}</td></tr>
+                    <tr><th>Client / application ID</th><td>{{ application.clientCode }}</td></tr>
+                    <tr><th>Business category</th><td>{{ application.businessCategory || 'Not provided' }}</td></tr>
+                    <tr><th>GST number</th><td>{{ application.gstNumber || 'Not provided' }}</td></tr>
+                    <tr><th>Company address</th><td>{{ application.companyAddress }}</td></tr>
+                    <tr><th>Registration date</th><td>{{ application.registeredAt | appDate:'dateTime' }}</td></tr>
+                    <tr><th>Assigned reviewer</th><td>{{ application.assignedReviewerName || 'Not assigned' }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </mat-tab>
+            <mat-tab label="Contact information">
+              <div class="details-table-wrap">
+                <table class="details-table">
+                  <tbody>
+                    <tr><th>Contact person</th><td>{{ application.contactPersonName }}</td></tr>
+                    <tr><th>Mobile number</th><td>{{ application.mobileNumber }}</td></tr>
+                    <tr><th>Email address</th><td>{{ application.email }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </mat-tab>
+            <mat-tab label="Documents ({{ application.documents.length }})">
+              @if (application.documents.length) {
+                <div class="table-scroll detail-table-scroll">
+                  <table class="document-table">
+                    <thead><tr><th>Document name</th><th>Type</th><th>Uploaded</th><th>Status</th><th>Verified by</th><th>Remarks</th><th>Actions</th></tr></thead>
+                    <tbody>
+                      @for (document of application.documents; track document.attachmentId) {
+                        <tr>
+                          <td>{{ document.fileName }}<small>{{ document.byteLength | number }} bytes</small></td>
+                          <td>{{ document.documentType }}</td>
+                          <td>{{ document.uploadedAt | appDate }}</td>
+                          <td><span class="status-badge" [class]="statusClass(document.verificationStatus)">{{ document.verificationStatus }}</span></td>
+                          <td>{{ document.verifiedByName || '—' }}<small>{{ document.verifiedAt ? (document.verifiedAt | appDate) : '' }}</small></td>
+                          <td>{{ document.remarks || '—' }}</td>
+                          <td class="document-actions">
+                            <button mat-icon-button type="button" [disabled]="busy()" [attr.aria-label]="'Preview ' + document.fileName" (click)="openDocument(application, document.attachmentId, true)"><mat-icon>visibility</mat-icon></button>
+                            <button mat-icon-button type="button" [disabled]="busy()" [attr.aria-label]="'Download ' + document.fileName" (click)="openDocument(application, document.attachmentId, false)"><mat-icon>download</mat-icon></button>
+                            @if (canReview(application) && document.verificationStatus !== 'Approved') {
+                              <button mat-icon-button type="button" [disabled]="busy()" aria-label="Verify document" (click)="verifyDocument(application, document.attachmentId)"><mat-icon>verified</mat-icon></button>
+                              <button mat-icon-button type="button" [disabled]="busy()" aria-label="Request document re-upload" (click)="rejectDocument(application, document.attachmentId)"><mat-icon>drive_file_rename_outline</mat-icon></button>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else { <p class="empty-note detail-empty">No documents were uploaded with this application.</p> }
+            </mat-tab>
+            <mat-tab label="Approval history">
+              <ol class="timeline">
+                @for (event of history(); track $index) {
+                  <li><span class="timeline-dot"></span><div><strong>{{ event.action }}</strong><small>{{ event.actorName || 'System' }} · {{ event.occurredAt | appDate:'dateTime' }}</small>@if (event.remarks) { <p>{{ event.remarks }}</p> }</div></li>
+                } @empty { <li class="empty-note">No approval history has been recorded yet.</li> }
+              </ol>
+            </mat-tab>
+          </mat-tab-group>
+        </section>
+      }
+      </ng-template>
+
+      @if (printRows().length) {
+        <section class="print-export" id="approval-print-export">
+          <h1>Client approval applications</h1>
+          <table><thead><tr><th>Application ID</th><th>Company</th><th>Contact</th><th>Mobile</th><th>Email</th><th>GST</th><th>Business category</th><th>Registration date</th><th>Reviewer</th><th>Document status</th><th>Approval status</th></tr></thead>
+            <tbody>@for (row of printRows(); track row.clientId) { <tr><td>{{ row.clientCode }}</td><td>{{ row.companyName }}</td><td>{{ row.contactPersonName }}</td><td>{{ row.mobileNumber }}</td><td>{{ row.email }}</td><td>{{ row.gstNumber || '' }}</td><td>{{ row.businessCategory || '' }}</td><td>{{ row.registeredAt | date:'mediumDate' }}</td><td>{{ row.assignedReviewerName || '' }}</td><td>{{ documentStatus(row) }}</td><td>{{ row.registrationStatus }}</td></tr> }</tbody>
+          </table>
+        </section>
+      }
+    </section>

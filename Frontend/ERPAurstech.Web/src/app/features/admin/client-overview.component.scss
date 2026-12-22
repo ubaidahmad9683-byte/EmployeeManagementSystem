@@ -1,0 +1,152 @@
+.client-overview {
+      width: 100%;
+    }
+
+    .overview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .overview-eyebrow {
+      margin: 0 0 0.25rem;
+      color: var(--app-primary);
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--app-ink);
+      font-size: clamp(1.35rem, 2.5vw, 1.8rem);
+      line-height: 1.2;
+    }
+
+    .overview-description {
+      margin: 0.35rem 0 0;
+      color: var(--app-muted);
+      font-size: 0.88rem;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-auto-rows: 88px;
+      gap: 0.8rem;
+    }
+
+    .summary-card {
+      display: grid;
+      box-sizing: border-box;
+      height: 100%;
+      grid-template-columns: auto 1fr;
+      align-content: center;
+      align-items: center;
+      gap: 0.25rem 0.7rem;
+      border: 1px solid var(--app-border);
+      border-radius: 16px;
+      padding: 0.75rem;
+      background: #fff;
+      box-shadow: 0 5px 18px rgb(34 54 88 / 4%);
+      color: inherit;
+      text-decoration: none;
+      transition: transform 150ms ease, box-shadow 150ms ease;
+    }
+
+    .summary-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgb(34 54 88 / 10%);
+    }
+
+    .summary-card:focus-visible {
+      outline: 3px solid var(--app-primary);
+      outline-offset: 2px;
+    }
+
+    .blue-card { border-color: #dbe8ff; background: #f3f7ff; }
+    .amber-card { border-color: #f7e3b2; background: #fff8e9; }
+    .violet-card { border-color: #e2d6ff; background: #f7f3ff; }
+    .orange-card { border-color: #f5ddc8; background: #fff6ed; }
+    .red-card { border-color: #f3d4d1; background: #fff4f3; }
+    .green-card { border-color: #ceeedd; background: #f0faf4; }
+    .rose-card { border-color: #f4d3df; background: #fff3f6; }
+    .gray-card { border-color: #dfe4eb; background: #f4f6f9; }
+
+    .summary-card > span:nth-child(2) {
+      color: var(--app-muted);
+      font-size: 0.78rem;
+      line-height: 1.2;
+    }
+
+    .summary-card strong {
+      grid-column: 2;
+      color: var(--app-ink);
+      font-size: 1.55rem;
+      line-height: 1.15;
+    }
+
+    .blue-card strong { color: #285eb3; }
+    .amber-card strong { color: #9c6100; }
+    .violet-card strong { color: #6844b8; }
+    .orange-card strong { color: #b35a12; }
+    .red-card strong { color: #ad352f; }
+    .green-card strong { color: #087a55; }
+    .rose-card strong { color: #a9345a; }
+    .gray-card strong { color: #596679; }
+
+    .summary-icon {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      grid-row: span 2;
+      place-items: center;
+      border-radius: 12px;
+    }
+
+    .summary-icon.blue { background: #eaf2ff; color: #2363bd; }
+    .summary-icon.amber { background: #fff4df; color: #a36300; }
+    .summary-icon.violet { background: #f0eaff; color: #6844b8; }
+    .summary-icon.orange { background: #fff0e3; color: #b35a12; }
+    .summary-icon.red { background: #ffeded; color: #ad352f; }
+    .summary-icon.green { background: #e8f7ef; color: #087a55; }
+    .summary-icon.rose { background: #ffeef3; color: #a9345a; }
+    .summary-icon.gray { background: #edf0f4; color: #596679; }
+
+    .loading-message,
+    .error-message {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      border: 1px solid var(--app-border);
+      border-radius: 12px;
+      padding: 1rem;
+      background: #fff;
+      color: var(--app-muted);
+    }
+
+    .error-message {
+      color: #ad352f;
+    }
+
+    @media (max-width: 520px) {
+      .overview-header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+
+    @media (max-width: 1050px) {
+      .summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 720px) {
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 420px) {
+      .summary-grid { grid-template-columns: 1fr; }
+      .summary-grid { grid-auto-rows: 84px; }
+    }

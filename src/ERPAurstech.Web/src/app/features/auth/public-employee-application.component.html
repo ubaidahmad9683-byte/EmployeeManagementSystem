@@ -1,0 +1,204 @@
+<section class="registration-page employee-application-page" aria-labelledby="employee-application-title">
+      <header class="registration-page-heading">
+        <p class="registration-eyebrow"><mat-icon>person_add</mat-icon> EMPLOYEE APPLICATION</p>
+        <h1 id="employee-application-title">Apply For a Position</h1>
+        <p class="story-description">Share your profile and resume. No login is required.</p>
+      </header>
+
+      <mat-card class="auth-card registration-card">
+        <mat-card-content>
+          @if (submission(); as result) {
+            <div class="registration-result" role="status">
+              <mat-icon>task_alt</mat-icon>
+              <h2>Application Submitted Successfully</h2>
+              <p>Your resume, Aadhaar card, and PAN card have been uploaded successfully.</p>
+              <p>Your employee application has been received by our team.</p>
+              <span class="reference-code">{{ result.applicationId }}</span>
+            </div>
+            <button mat-flat-button color="primary" type="button" class="success-link" (click)="resetForm()">Submit another application</button>
+          } @else {
+            @if (error()) {
+              <div class="registration-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div>
+            }
+            <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+              <div class="field-grid">
+                <mat-form-field appearance="outline">
+                  <mat-label>Name</mat-label>
+                  <input matInput formControlName="fullName" autocomplete="name" required />
+                </mat-form-field>
+                <app-date-input
+                  label="Date of birth"
+                  name="dateOfBirth"
+                  [required]="true"
+                  formControlName="dateOfBirth"
+                />
+                <app-custom-search-dropdown
+                  label="Gender"
+                  placeholder="Select Gender"
+                  [required]="true"
+                  [showLabel]="false"
+                  [options]="genders"
+                  formControlName="gender"
+                />
+                <mat-form-field appearance="outline">
+                  <mat-label>Contact number</mat-label>
+                  <input matInput type="tel" formControlName="contactNumber" autocomplete="tel" required />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Email address</mat-label>
+                  <input matInput type="email" formControlName="email" autocomplete="email" required />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Qualification</mat-label>
+                  <input matInput formControlName="qualification" required />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Interested in</mat-label>
+                  <mat-select formControlName="interestedIn" multiple required>
+                    @for (interest of interests; track interest) { <mat-option [value]="interest">{{ interest }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+                <app-custom-search-dropdown
+                  label="Experience"
+                  placeholder="Select Experience"
+                  [required]="true"
+                  [showLabel]="false"
+                  [options]="['Fresher', 'Experience']"
+                  formControlName="experienceType"
+                />
+                @if (form.controls.experienceType.value === 'Experience') {
+                  <mat-form-field appearance="outline">
+                    <mat-label>Years</mat-label>
+                    <input matInput type="number" min="0" max="60" formControlName="experienceYears" required />
+                    @if (form.controls.experienceYears.hasError('required') && form.controls.experienceYears.touched) {
+                      <mat-error>Enter years of experience.</mat-error>
+                    }
+                    @if ((form.controls.experienceYears.hasError('min') || form.controls.experienceYears.hasError('max')) && form.controls.experienceYears.touched) {
+                      <mat-error>Enter a value from 0 to 60.</mat-error>
+                    }
+                    @if (form.controls.experienceYears.hasError('pattern') && form.controls.experienceYears.touched) {
+                      <mat-error>Enter a whole number of years.</mat-error>
+                    }
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Months</mat-label>
+                    <input matInput type="number" min="0" max="11" formControlName="experienceMonths" required />
+                    @if (form.controls.experienceMonths.hasError('required') && form.controls.experienceMonths.touched) {
+                      <mat-error>Enter months of experience.</mat-error>
+                    }
+                    @if ((form.controls.experienceMonths.hasError('min') || form.controls.experienceMonths.hasError('max')) && form.controls.experienceMonths.touched) {
+                      <mat-error>Enter a value from 0 to 11.</mat-error>
+                    }
+                    @if (form.controls.experienceMonths.hasError('pattern') && form.controls.experienceMonths.touched) {
+                      <mat-error>Enter a whole number of months.</mat-error>
+                    }
+                    @if (form.hasError('experienceDurationZero')) {
+                      <mat-error>Experience duration must be greater than zero.</mat-error>
+                    }
+                  </mat-form-field>
+                }
+                <mat-form-field appearance="outline">
+                  <mat-label>Preferred locations to work</mat-label>
+                  <mat-select formControlName="preferredLocations" multiple required>
+                    @for (location of locations; track location) { <mat-option [value]="location">{{ location }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+                <div class="resume-upload-card">
+                  <label class="resume-upload-button" for="employee-resume">
+                    <mat-icon aria-hidden="true">upload_file</mat-icon>
+                    <span>Upload resume (PDF, DOC, or DOCX)</span>
+                  </label>
+                  <input
+                    id="employee-resume"
+                    type="file"
+                    accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    aria-label="Upload resume PDF or Word document"
+                    (change)="selectResume($event)"
+                  />
+                  @if (resumeReading()) {
+                    <span class="resume-status">Reading resume locally…</span>
+                  } @else if (resumeNotice()) {
+                    <span class="resume-status">{{ resumeNotice() }}</span>
+                  }
+                  @if (resumeUploadStatus()) {
+                    <span class="document-upload-success" role="status">
+                      <mat-icon aria-hidden="true">check_circle</mat-icon>
+                      {{ resumeUploadStatus() }}
+                    </span>
+                  }
+                </div>
+                <section class="candidate-documents full-width" aria-labelledby="candidate-documents-title">
+                  <div class="candidate-documents-heading">
+                    <h2 id="candidate-documents-title">Candidate Documents</h2>
+                    <p>Optional. PDF, PNG, or JPEG files up to 5 MB each.</p>
+                  </div>
+                  <div class="candidate-document-grid">
+                    <div class="resume-upload-card candidate-document-upload">
+                      <label for="aadhaar-card-photo">
+                        <mat-icon aria-hidden="true">upload_file</mat-icon>
+                        <span>{{ aadhaarCardPhoto()?.name || 'Aadhaar Card Photo' }}</span>
+                      </label>
+                      <input
+                        id="aadhaar-card-photo"
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                        aria-label="Upload Aadhaar Card Photo"
+                        [disabled]="loading()"
+                        (change)="selectIdentityDocument('aadhaar', $event)"
+                      />
+                      @if (aadhaarPhotoError()) {
+                        <span class="identity-document-error" role="alert">{{ aadhaarPhotoError() }}</span>
+                      }
+                      @if (aadhaarUploadStatus()) {
+                        <span class="identity-document-success" role="status">
+                          <mat-icon aria-hidden="true">check_circle</mat-icon>
+                          {{ aadhaarUploadStatus() }}
+                        </span>
+                      }
+                    </div>
+                    <div class="resume-upload-card candidate-document-upload">
+                      <label for="pan-card-photo">
+                        <mat-icon aria-hidden="true">upload_file</mat-icon>
+                        <span>{{ panCardPhoto()?.name || 'PAN Card Photo' }}</span>
+                      </label>
+                      <input
+                        id="pan-card-photo"
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                        aria-label="Upload PAN Card Photo"
+                        [disabled]="loading()"
+                        (change)="selectIdentityDocument('pan', $event)"
+                      />
+                      @if (panPhotoError()) {
+                        <span class="identity-document-error" role="alert">{{ panPhotoError() }}</span>
+                      }
+                      @if (panUploadStatus()) {
+                        <span class="identity-document-success" role="status">
+                          <mat-icon aria-hidden="true">check_circle</mat-icon>
+                          {{ panUploadStatus() }}
+                        </span>
+                      }
+                    </div>
+                  </div>
+                </section>
+                <mat-form-field appearance="outline">
+                  <mat-label>Recent salary</mat-label>
+                  <input matInput type="number" min="0" formControlName="recentSalary" />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Expected salary</mat-label>
+                  <input matInput type="number" min="0" formControlName="expectedSalary" />
+                </mat-form-field>
+                <mat-form-field class="full-width" appearance="outline">
+                  <mat-label>Address</mat-label>
+                  <textarea matInput rows="3" formControlName="address" autocomplete="street-address" required></textarea>
+                </mat-form-field>
+              </div>
+              <button mat-flat-button color="primary" type="submit" class="submit-button" [disabled]="loading()">
+                {{ loading() ? 'Submitting…' : 'Submit' }}
+              </button>
+            </form>
+          }
+        </mat-card-content>
+      </mat-card>
+    </section>

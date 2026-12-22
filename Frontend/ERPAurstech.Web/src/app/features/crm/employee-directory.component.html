@@ -1,0 +1,156 @@
+<section class="crm-page employee-overview-page" aria-label="Employee CRM">
+      <section class="lifecycle-section" aria-label="Employee Lifecycle Overview">
+        <ol class="lifecycle-grid lifecycle-priority">
+          <li class="lifecycle-step">
+            <span class="lifecycle-stage">1</span>
+            <span class="lifecycle-label">Registration Submitted</span>
+            <strong>{{ metric('registrationSubmitted') }}</strong>
+            <span class="lifecycle-description">New Applications</span>
+          </li>
+          <li class="lifecycle-step">
+            <span class="lifecycle-stage">2</span>
+            <span class="lifecycle-label">Under HR Review</span>
+            <strong>{{ metric('underHrReview') }}</strong>
+          </li>
+          <li class="lifecycle-step">
+            <span class="lifecycle-stage">3</span>
+            <span class="lifecycle-label">Document Verification</span>
+            <strong>{{ metric('documentVerification') }}</strong>
+          </li>
+          <li class="lifecycle-step">
+            <span class="lifecycle-stage">4</span>
+            <span class="lifecycle-label">Approved</span>
+            <strong>{{ metric('approvedRegistrations') }}</strong>
+          </li>
+        </ol>
+      </section>
+      <div class="summary-grid primary-summary-grid" aria-label="Employee overview">
+        <mat-card class="metric-card metric-total">
+          <mat-card-content>
+            <span class="metric-icon"><mat-icon>badge</mat-icon></span>
+            <span class="metric-copy"><small>Total employees</small><strong>{{ metric('totalEmployees') }}</strong></span>
+          </mat-card-content>
+        </mat-card>
+        <mat-card class="metric-card metric-active">
+          <mat-card-content>
+            <span class="metric-icon"><mat-icon>verified</mat-icon></span>
+            <span class="metric-copy"><small>Active</small><strong>{{ metric('activeEmployees') }}</strong></span>
+          </mat-card-content>
+        </mat-card>
+        <mat-card class="metric-card metric-review">
+          <mat-card-content>
+            <span class="metric-icon"><mat-icon>pending_actions</mat-icon></span>
+            <span class="metric-copy"><small>Registration review</small><strong>{{ metric('pendingRegistrations') }}</strong></span>
+          </mat-card-content>
+        </mat-card>
+        <mat-card class="metric-card metric-leave">
+          <mat-card-content>
+            <span class="metric-icon"><mat-icon>event_busy</mat-icon></span>
+            <span class="metric-copy"><small>On leave</small><strong>{{ metric('onLeaveEmployees') }}</strong></span>
+          </mat-card-content>
+        </mat-card>
+      </div>
+      @if (dashboardError()) {
+        <p class="metric-error" role="status">Employee overview counts are unavailable.</p>
+      }
+      <section class="analytics-section" aria-labelledby="analytics-title">
+        <h2 id="analytics-title">Employee Analytics</h2>
+        <div class="analytics-grid">
+          @for (chart of analyticsCharts(); track chart.title) {
+            <article class="analytics-card" [class.attrition-card]="chart.type === 'pie'">
+              <div class="analytics-card-heading">
+                <h3>{{ chart.title }}</h3>
+                <p>{{ chart.description }}</p>
+              </div>
+              @if ((chart.type === 'donut' || chart.type === 'pie') && chart.points.length) {
+                <div class="donut-layout" [class.attrition-layout]="chart.type === 'pie'">
+                  <div
+                    class="donut-chart"
+                    [class.pie-chart]="chart.type === 'pie'"
+                    [class.pie-empty]="chart.type === 'pie' && chartTotal(chart.points) === 0"
+                    role="img"
+                    [attr.aria-label]="chart.type === 'pie' && chartTotal(chart.points) === 0
+                      ? 'Employee Attrition, no attrition recorded'
+                      : chart.title + ', ' + chart.points.length + ' categories'"
+                    [style.background]="donutGradient(chart.points)"
+                  >
+                    @if (chart.type === 'donut') {
+                      <span class="donut-total">{{ chartTotal(chart.points) }}</span>
+                      <span class="donut-caption">Employees</span>
+                    }
+                    @if (chart.type === 'pie' && chartTotal(chart.points) === 0) {
+                      <span class="pie-empty-label">No attrition recorded</span>
+                    }
+                  </div>
+                  <ul class="donut-legend">
+                    @for (point of chart.points; track point.label; let index = $index) {
+                      <li>
+                        <span class="legend-swatch" [style.background-color]="chartColor(index)"></span>
+                        <span>{{ point.label }}</span>
+                        <strong>{{ point.count }}</strong>
+                      </li>
+                    }
+                  </ul>
+                  @if (chart.type === 'pie') {
+                    <aside class="attrition-summary" aria-label="Attrition at a glance">
+                      <div class="attrition-summary-heading">
+                        <span class="attrition-summary-icon"><mat-icon aria-hidden="true">monitoring</mat-icon></span>
+                        <span>Workforce impact</span>
+                      </div>
+                      <div
+                        class="attrition-summary-chart"
+                        role="img"
+                        aria-label="Inactive and terminated employee pie chart"
+                        [style.background]="donutGradient(chart.points)"
+                      >
+                        <strong>{{ chartTotal(chart.points).toLocaleString() }}</strong>
+                      </div>
+                      <div class="attrition-summary-main">
+                        <strong>{{ chartTotal(chart.points).toLocaleString() }}</strong>
+                        <span>employees currently inactive or terminated</span>
+                      </div>
+                      <div class="attrition-summary-rate">
+                        <span>Attrition rate</span>
+                        <strong>{{ attritionRate(chart.points) }}</strong>
+                      </div>
+                    </aside>
+                  }
+                </div>
+              } @else if (chart.type === 'monthly-bar' && chart.points.length) {
+                <div class="vertical-chart">
+                  @for (point of chart.points; track point.label) {
+                    <div class="vertical-bar-column" role="img" [attr.aria-label]="point.label + ': ' + point.count">
+                      <strong>{{ point.count }}</strong>
+                      <div class="vertical-bar-track">
+                        <span class="vertical-bar" [style.height.%]="chartWidth(point.count, chart.points)"></span>
+                      </div>
+                      <small>{{ monthShortLabel(point.label) }}</small>
+                    </div>
+                  }
+                </div>
+              } @else if (chart.points.length) {
+                <div class="chart-rows">
+                  @for (point of chart.points; track point.label) {
+                    <div class="chart-row">
+                      <div class="chart-label">
+                        <span>{{ point.label }}</span>
+                        <strong>{{ point.count }}</strong>
+                      </div>
+                      <div
+                        class="chart-track"
+                        role="img"
+                        [attr.aria-label]="point.label + ': ' + point.count"
+                      >
+                        <span class="chart-bar" [style.width.%]="chartWidth(point.count, chart.points)"></span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <p class="chart-empty">No data available yet.</p>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    </section>

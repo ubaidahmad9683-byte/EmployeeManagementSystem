@@ -1,0 +1,51 @@
+.client-workspace { display: grid; gap: 1rem; }
+.client-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid #dde6f7; border-radius: 20px; padding: 1.4rem clamp(1rem, 3vw, 2rem); background: linear-gradient(120deg, #fff, #f3f6ff); }
+.client-page-heading h1 { margin: 0; color: var(--app-ink); font-size: clamp(1.7rem, 3vw, 2.3rem); letter-spacing: -.04em; }
+.client-page-heading p:last-child { margin: .45rem 0 0; color: var(--app-muted); }
+.eyebrow { margin: 0 0 .45rem; color: var(--app-primary); font-size: .68rem; font-weight: 800; letter-spacing: .12em; }
+.workspace-card { display: grid; gap: 1rem; border: 1px solid var(--app-border); border-radius: 16px; padding: 1.15rem; background: #fff; }
+.workspace-card h2 { margin: 0; color: var(--app-ink); font-size: 1rem; }
+.card-title { display: flex; align-items: center; gap: .75rem; }
+.card-title > mat-icon, .record-icon { color: var(--app-primary); }
+.card-title h2 { margin: 0; }
+.card-title p { margin: .25rem 0 0; color: var(--app-muted); font-size: .78rem; }
+form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+label { display: grid; gap: .35rem; color: var(--app-ink); font-size: .78rem; font-weight: 700; }
+input, textarea, select { width: 100%; box-sizing: border-box; font-weight: 400; }
+input[readonly] { background: #f7f9fc; color: var(--app-muted); }
+.wide { grid-column: 1 / -1; }
+.form-actions { display: flex; grid-column: 1 / -1; align-items: center; gap: .5rem; }
+.workspace-message { border: 1px solid var(--app-border); border-radius: 12px; padding: .9rem 1rem; background: #fff; color: var(--app-muted); }
+.workspace-message.error { border-color: #f3c7c4; background: #fff5f4; color: #a4261a; }
+.workspace-message.success { border-color: #b6e2cb; background: #f1fbf5; color: #176b3a; }
+.empty-note { margin: 0; color: var(--app-muted); font-size: .84rem; }
+.record-list { display: grid; }
+.record-row { display: grid; grid-template-columns: auto minmax(130px, 1fr) minmax(100px, 1fr) auto; align-items: center; gap: .75rem; border-top: 1px solid #edf1f7; padding: .8rem 0; }
+.record-row:first-child { border-top: 0; }
+.record-row > div { display: grid; gap: .2rem; }
+.record-row strong { color: var(--app-ink); font-size: .82rem; }
+.record-row span, .record-row small { color: var(--app-muted); font-size: .75rem; }
+.record-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; background: #edf2ff; }
+.status-pill { justify-self: start; border-radius: 999px; padding: .3rem .6rem; background: #edf2ff; color: var(--app-primary) !important; font-weight: 700; }
+.status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; }
+.status-grid .workspace-card { align-content: start; gap: .4rem; }
+.status-grid span, .status-grid small { color: var(--app-muted); font-size: .76rem; }
+.status-grid strong { color: var(--app-ink); font-size: 1.8rem; }
+.performance-row { display: grid; grid-template-columns: 1fr; gap: .45rem; border-top: 1px solid #edf1f7; padding: .8rem 0; }
+.performance-row > div:first-child { display: grid; gap: .2rem; }
+.performance-row > div:first-child strong { font-size: .85rem; }
+.performance-row small, .performance-row p { margin: 0; color: var(--app-muted); font-size: .76rem; }
+.rating-row { display: grid; grid-template-columns: minmax(120px, 1fr) auto minmax(100px, 2fr); gap: .75rem; border-radius: 8px; padding: .5rem; background: #f7f9fc; font-size: .78rem; }
+.rating-row strong { color: var(--app-primary); }
+@media (max-width: 700px) {
+  .client-page-heading { align-items: flex-start; flex-direction: column; }
+  form { grid-template-columns: 1fr; }
+  .wide, .form-actions { grid-column: 1; }
+  .record-row { grid-template-columns: auto 1fr auto; }
+  .record-row > div:nth-of-type(2), .record-row > small { grid-column: 2 / -1; }
+}
+.approval-profile { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; }
+.approval-profile > div { display: grid; gap: .25rem; border-radius: 10px; padding: .8rem; background: #f7f9fc; }
+.approval-profile small { color: var(--app-muted); font-size: .72rem; }
+.approval-profile strong { color: var(--app-ink); font-size: .82rem; overflow-wrap: anywhere; }
+.workspace-card h3 { margin: .25rem 0 0; color: var(--app-ink); font-size: .9rem; }

@@ -1,0 +1,274 @@
+<section class="registration-page" aria-labelledby="register-title">
+  <header class="registration-page-heading">
+    <div>
+      <p class="registration-eyebrow"><mat-icon>business_center</mat-icon> CLIENT ONBOARDING</p>
+      <h1 id="register-title">Business Registration</h1>
+      <p class="story-description">
+        Tell us a little about your business. Our team will review your request and help you get started.
+      </p>
+    </div>
+  </header>
+
+  <mat-card class="auth-card registration-card">
+    @if (registration(); as result) {
+      <mat-card-content>
+        <div class="registration-result" role="status">
+          <mat-icon aria-hidden="true">task_alt</mat-icon>
+          <h2>Request received</h2>
+          <p>Your business registration is in our review queue.</p>
+          <span class="reference-code">{{ result.clientCode }}</span>
+          <span class="status-pill"><mat-icon>schedule</mat-icon>{{ result.registrationStatus }}</span>
+          <p>Save your client code. You’ll need it and your registration email to check status.</p>
+        </div>
+        <a
+          mat-stroked-button
+          class="success-link"
+          routerLink="/registration-status"
+          [queryParams]="{ clientCode: result.clientCode }"
+        >
+          <mat-icon>manage_search</mat-icon> Track registration status
+        </a>
+        <a mat-flat-button color="primary" class="success-link" routerLink="/login">Return to sign in</a>
+      </mat-card-content>
+    } @else {
+      <mat-card-content>
+        <div class="card-heading">
+          <span class="card-heading-icon"><mat-icon>domain_add</mat-icon></span>
+          <div>
+            <h2>Business details</h2>
+          </div>
+        </div>
+        @if (draftNotice()) {
+          <div class="draft-notice" role="status">
+            <mat-icon>save</mat-icon>
+            <span>{{ draftNotice() }}</span>
+          </div>
+        }
+        @if (error()) {
+          <div class="registration-error" role="alert">
+            <mat-icon>error_outline</mat-icon>
+            <span>{{ error() }}</span>
+          </div>
+        }
+        @if (!resumeMode() && !draftCode()) {
+          <button mat-button type="button" class="resume-draft-link" (click)="resumeMode.set(true)">
+            <mat-icon>history</mat-icon> Resume a saved draft
+          </button>
+        }
+        @if (resumeMode()) {
+          <form class="resume-draft-form" [formGroup]="resumeForm" (ngSubmit)="resumeDraft()" novalidate>
+            <h3>Resume a saved draft</h3>
+            <mat-form-field floatLabel="always" appearance="outline">
+              <mat-label>Registration email</mat-label>
+              <input matInput type="email" formControlName="email" autocomplete="email" required />
+            </mat-form-field>
+            <mat-form-field floatLabel="always" appearance="outline">
+              <mat-label>Draft password</mat-label>
+              <input matInput type="password" formControlName="password" autocomplete="current-password" required />
+            </mat-form-field>
+            <div class="resume-actions">
+              <button mat-button type="button" (click)="resumeMode.set(false)">Cancel</button>
+              <button mat-flat-button color="primary" type="submit" [disabled]="loading()">
+                {{ loading() ? 'Checking…' : 'Resume draft' }}
+              </button>
+            </div>
+          </form>
+        }
+        @if (!resumeMode()) {
+          <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <div class="field-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Company name</mat-label>
+              <input matInput formControlName="companyName" autocomplete="organization" required />
+              @if (form.controls.companyName.hasError('required') && form.controls.companyName.touched) {
+                <mat-error>Company name is required.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Contact person</mat-label>
+              <input matInput formControlName="contactPersonName" autocomplete="name" required />
+              @if (form.controls.contactPersonName.hasError('required') && form.controls.contactPersonName.touched) {
+                <mat-error>Contact person is required.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Mobile number</mat-label>
+              <input matInput type="tel" formControlName="mobileNumber" autocomplete="tel" required />
+              @if (form.controls.mobileNumber.hasError('required') && form.controls.mobileNumber.touched) {
+                <mat-error>Mobile number is required.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Work email</mat-label>
+              <input matInput type="email" formControlName="email" autocomplete="email" [readonly]="!!draftCode()" required />
+              @if (form.controls.email.hasError('required') && form.controls.email.touched) {
+                <mat-error>Email is required.</mat-error>
+              } @else if (form.controls.email.hasError('email')) {
+                <mat-error>Enter a valid email address.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Password</mat-label>
+              <input matInput type="password" formControlName="password" autocomplete="new-password" [readonly]="!!draftCode()" required />
+              @if (form.controls.password.hasError('minlength')) {
+                <mat-error>Use at least 12 characters.</mat-error>
+              } @else if (form.controls.password.invalid && form.controls.password.touched) {
+                <mat-error>Include upper/lowercase letters, a number, and a symbol.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Confirm password</mat-label>
+              <input matInput type="password" formControlName="confirmPassword" autocomplete="new-password" [readonly]="!!draftCode()" required />
+              @if (form.controls.confirmPassword.touched && form.hasError('passwordsDoNotMatch')) {
+                <mat-error>Passwords do not match.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>GST number (optional)</mat-label>
+              <input matInput formControlName="gstNumber" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Business category</mat-label>
+              <input matInput formControlName="businessCategory" required />
+              @if (form.controls.businessCategory.hasError('required') && form.controls.businessCategory.touched) {
+                <mat-error>Business category is required.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field class="full-width" appearance="outline">
+              <mat-label>Company address</mat-label>
+              <textarea matInput rows="3" formControlName="companyAddress" autocomplete="street-address" required></textarea>
+              @if (form.controls.companyAddress.hasError('required') && form.controls.companyAddress.touched) {
+                <mat-error>Company address is required.</mat-error>
+              }
+            </mat-form-field>
+
+            <section class="upload-group" aria-labelledby="company-documents-title">
+              <div class="upload-heading">
+                <span class="upload-icon"><mat-icon>domain</mat-icon></span>
+                <div>
+                  <h3 id="company-documents-title">Company documents <span class="required-mark">*</span></h3>
+                  <p>Upload at least one registration, tax, or company identity document before submission.</p>
+                </div>
+              </div>
+              <label class="file-picker">
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                  multiple
+                  aria-label="Upload company documents"
+                  (change)="selectDocuments($event, 'company')"
+                />
+                <mat-icon>upload_file</mat-icon>
+                <span><strong>Choose company documents</strong><small>Multiple files · PDF, PNG, or JPEG · 10 MB max each</small></span>
+              </label>
+              @if (existingDocuments().length > 0) {
+                <ul class="selected-files saved-files" aria-label="Documents saved with this draft">
+                  @for (document of existingDocuments(); track $index) {
+                    @if (document.documentType === 'Company') {
+                      <li>
+                        <mat-icon>description</mat-icon>
+                        <span>
+                          <strong>{{ document.fileName }}</strong>
+                          <small>{{ document.documentType }} · saved to draft</small>
+                        </span>
+                      </li>
+                    }
+                  }
+                </ul>
+              }
+              @if (companyDocuments().length > 0) {
+                <ul class="selected-files" aria-label="Selected company documents">
+                  @for (file of companyDocuments(); track $index; let index = $index) {
+                    <li>
+                      <mat-icon>description</mat-icon>
+                      <span><strong>{{ file.name }}</strong><small>{{ formatFileSize(file.size) }}</small></span>
+                      <button mat-icon-button type="button" [attr.aria-label]="'Remove ' + file.name" (click)="removeDocument('company', index)">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+
+            <section class="upload-group" aria-labelledby="supporting-documents-title">
+              <div class="upload-heading">
+                <span class="upload-icon supporting"><mat-icon>attach_file</mat-icon></span>
+                <div>
+                  <h3 id="supporting-documents-title">Supporting documents</h3>
+                  <p>Add any additional documents that help us review your application.</p>
+                </div>
+              </div>
+              <label class="file-picker">
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                  multiple
+                  aria-label="Upload supporting documents"
+                  (change)="selectDocuments($event, 'supporting')"
+                />
+                <mat-icon>upload_file</mat-icon>
+                <span><strong>Choose supporting documents</strong><small>Multiple files · PDF, PNG, or JPEG · 10 MB max each</small></span>
+              </label>
+              @if (existingDocuments().length > 0) {
+                <ul class="selected-files saved-files" aria-label="Supporting documents saved with this draft">
+                  @for (document of existingDocuments(); track $index) {
+                    @if (document.documentType === 'Supporting') {
+                      <li>
+                        <mat-icon>description</mat-icon>
+                        <span>
+                          <strong>{{ document.fileName }}</strong>
+                          <small>{{ document.documentType }} · saved to draft</small>
+                        </span>
+                      </li>
+                    }
+                  }
+                </ul>
+              }
+              @if (supportingDocuments().length > 0) {
+                <ul class="selected-files" aria-label="Selected supporting documents">
+                  @for (file of supportingDocuments(); track $index; let index = $index) {
+                    <li>
+                      <mat-icon>description</mat-icon>
+                      <span><strong>{{ file.name }}</strong><small>{{ formatFileSize(file.size) }}</small></span>
+                      <button mat-icon-button type="button" [attr.aria-label]="'Remove ' + file.name" (click)="removeDocument('supporting', index)">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+          </div>
+
+          @if (uploadError()) {
+            <div class="registration-error" role="alert">
+              <mat-icon>error_outline</mat-icon>
+              <span>{{ uploadError() }}</span>
+            </div>
+          }
+          <div class="registration-actions">
+            <button mat-stroked-button type="button" class="save-draft-button" [disabled]="loading()" (click)="saveDraft()">
+              <mat-icon>{{ loading() ? 'hourglass_top' : 'save' }}</mat-icon>
+              {{ loading() ? 'Saving…' : draftCode() ? 'Save draft changes' : 'Save draft' }}
+            </button>
+            <button mat-flat-button color="primary" class="submit-button" type="submit" [disabled]="loading()">
+              <mat-icon>{{ loading() ? 'hourglass_top' : 'send' }}</mat-icon>
+              {{ loading() ? 'Submitting…' : 'Submit registration' }}
+            </button>
+          </div>
+          </form>
+        }
+        <p class="form-footer">Already registered? <a routerLink="/login">Sign in to your account</a></p>
+      </mat-card-content>
+    }
+  </mat-card>
+</section>

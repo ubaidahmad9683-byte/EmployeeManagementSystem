@@ -1,0 +1,172 @@
+<section class="approvers-page">
+      @if (error()) {
+        <div class="notice error" role="alert">{{ error() }}</div>
+      }
+
+      <section class="list-card" aria-labelledby="approver-list-title">
+        <div class="list-heading">
+          <div>
+            <h2 id="approver-list-title">Approvers</h2>
+            <p>{{ filteredApprovers().length }} of {{ approvers().length }} shown</p>
+          </div>
+          <button mat-flat-button color="primary" type="button" (click)="startCreate()">
+            <mat-icon>person_add</mat-icon> Add Approver
+          </button>
+        </div>
+        <div class="list-controls">
+          <mat-form-field appearance="outline">
+            <mat-icon matPrefix>search</mat-icon>
+            <input
+              matInput
+              type="search"
+              [value]="search()"
+              (input)="updateSearch($event)"
+              aria-label="Search approvers"
+              placeholder="Search by employee code or name" />
+            @if (search()) {
+              <button
+                mat-icon-button
+                matSuffix
+                type="button"
+                aria-label="Clear approver search"
+                (click)="updateSearchValue('')">
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Approver</mat-label>
+            <mat-select [value]="approverFilter()" (selectionChange)="setApproverFilter($event.value)">
+              <mat-option value="all">All approvers</mat-option>
+              @for (approver of approvers(); track approver.approverId) {
+                <mat-option [value]="approver.approverId">
+                  {{ approver.approverName }} · {{ approver.employeeCode }}
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Reviewer access</mat-label>
+            <mat-select [value]="accountFilter()" (selectionChange)="setAccountFilter($event.value)">
+              <mat-option value="all">All</mat-option>
+              <mat-option value="active">Active account</mat-option>
+              <mat-option value="registration-pending">Registration pending</mat-option>
+              <mat-option value="not-registered">Not registered</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Department</mat-label>
+            <mat-select [value]="departmentFilter()" (selectionChange)="setDepartmentFilter($event.value)">
+              <mat-option value="all">All departments</mat-option>
+              <mat-option value="unassigned">Not assigned</mat-option>
+              @for (department of departments(); track department) {
+                <mat-option [value]="department">{{ department }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        @if (loading()) {
+          <p class="empty-state" role="status">Loading approvers…</p>
+        } @else if (approvers().length === 0) {
+          <p class="empty-state">No approvers have been configured yet.</p>
+        } @else if (filteredApprovers().length === 0) {
+          <p class="empty-state">No approvers match the search or selected filter.</p>
+        } @else {
+          <div class="table-scroll">
+            <table
+              mat-table
+              [dataSource]="pagedApprovers()"
+              matSort
+              [matSortActive]="sort().active"
+              [matSortDirection]="sort().direction"
+              [matSortDisableClear]="true"
+              (matSortChange)="sortChanged($event)"
+              aria-label="Approvers">
+              <ng-container matColumnDef="employeeCode">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header="employeeCode">Employee code</th>
+                <td mat-cell *matCellDef="let approver" class="approver-id">{{ approver.employeeCode }}</td>
+              </ng-container>
+              <ng-container matColumnDef="approverName">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header="approverName">Approver name</th>
+                <td mat-cell *matCellDef="let approver"><strong>{{ approver.approverName }}</strong></td>
+              </ng-container>
+              <ng-container matColumnDef="reviewerAccess">
+                <th mat-header-cell *matHeaderCellDef>Reviewer access</th>
+                <td mat-cell *matCellDef="let approver">
+                  <span
+                    class="access-status"
+                    [class.active]="hasActiveAccount(approver)"
+                    [class.registration-pending]="hasLinkedAccount(approver) && !hasActiveAccount(approver)"
+                    [class.not-registered]="!hasLinkedAccount(approver) && !hasActiveAccount(approver)">
+                    {{ reviewerAccessStatus(approver) }}
+                  </span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="department">
+                <th mat-header-cell *matHeaderCellDef>Department</th>
+                <td mat-cell *matCellDef="let approver">
+                  {{ approver.departmentName || 'Not assigned' }}
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="actions">
+                <th mat-header-cell *matHeaderCellDef>Actions</th>
+                <td mat-cell *matCellDef="let approver" class="row-actions">
+                  @if (pendingLinkId() === approver.approverId) {
+                    <span>Link Employee login with the same email?</span>
+                    <button mat-button type="button" [disabled]="saving()" (click)="linkEmployeeAccount(approver)">
+                      Link
+                    </button>
+                    <button mat-button type="button" [disabled]="saving()" (click)="pendingLinkId.set(null)">
+                      Cancel
+                    </button>
+                  } @else if (pendingDeleteId() === approver.approverId) {
+                    <span>Remove approver?</span>
+                    <button mat-button type="button" [disabled]="saving()" (click)="deleteApprover(approver)">
+                      Remove
+                    </button>
+                    <button mat-button type="button" (click)="pendingDeleteId.set(null)">Cancel</button>
+                  } @else {
+                    @if (!hasActiveAccount(approver)) {
+                      @if (hasLinkedAccount(approver)) {
+                        <span class="account-pending-hint">Approve employee registration or activate linked account</span>
+                      } @else {
+                        <span class="account-pending-hint">Complete Employee Registration</span>
+                        <button
+                          mat-icon-button
+                          type="button"
+                          [attr.aria-label]="'Link employee login for ' + approver.approverName"
+                          title="Link existing Employee login by exact email match"
+                          (click)="startLinkAccount(approver)">
+                          <mat-icon>link</mat-icon>
+                        </button>
+                      }
+                    }
+                    <button mat-icon-button type="button" [attr.aria-label]="'Edit ' + approver.approverName" (click)="startEdit(approver)">
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button mat-icon-button type="button" [attr.aria-label]="'Delete ' + approver.approverName" (click)="pendingDeleteId.set(approver.approverId)">
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  }
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+              <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+            </table>
+          </div>
+          <mat-paginator
+            [length]="filteredApprovers().length"
+            [pageIndex]="pageIndex()"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="[5, 10, 25]"
+            (page)="pageChanged($event)"
+            aria-label="Approver pages" />
+        }
+      </section>
+
+      @if (!loading() && employees().length === 0) {
+        <p class="empty-hint">
+          No employee records were found in the Employees table.
+        </p>
+      }
+    </section>

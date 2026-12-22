@@ -1,0 +1,48 @@
+<div class="custom-dropdown-field">
+      @if (showLabel) {
+        <label class="dropdown-label">{{ label }} @if (required) { <span class="required">*</span> }</label>
+      }
+      <div
+        class="custom-dropdown"
+        [class.focused]="isOpen"
+        [class.disabled]="disabled"
+        (click)="toggleDropdown()"
+      >
+        <input
+          class="custom-dropdown-input"
+          [class.placeholder]="!value"
+          [value]="searchText()"
+          [placeholder]="placeholder"
+          [disabled]="disabled"
+          autocomplete="off"
+          (click)="openDropdown($event)"
+          (input)="onSearchInput($event)"
+        />
+        <div class="dropdown-icons">
+          @if (value) {
+            <button
+              type="button"
+              class="clear-icon"
+              aria-label="Clear selection"
+              (click)="clearSelection($event)"
+            >&times;</button>
+          }
+          <span class="arrow" [class.rotate]="isOpen">&#9660;</span>
+        </div>
+        @if (isOpen) {
+          <div class="dropdown-menu" (click)="$event.stopPropagation()">
+            @for (option of filteredOptions(); track option) {
+              <button
+                type="button"
+                class="dropdown-option"
+                [class.selected]="value === option"
+                (mousedown)="selectOption(option)"
+              >{{ option }}</button>
+            }
+            @if (filteredOptions().length === 0) {
+              <div class="dropdown-option no-results">No matching options</div>
+            }
+          </div>
+        }
+      </div>
+    </div>

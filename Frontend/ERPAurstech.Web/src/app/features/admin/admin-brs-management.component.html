@@ -1,0 +1,602 @@
+<section class="brs-management">
+  <header class="page-heading">
+    <div class="heading-copy">
+      <span class="heading-icon" aria-hidden="true">
+        <mat-icon>
+          {{ moduleKey() === 'safety-slip-management'
+            ? 'health_and_safety'
+            : moduleKey() === 'performance-management' ? 'monitoring' : 'redeem' }}
+        </mat-icon>
+      </span>
+      <div>
+        <p class="eyebrow">Administration</p>
+        <h1>{{ title() }}</h1>
+        <p class="page-description">{{ description() }}</p>
+      </div>
+    </div>
+    @if (canCreate()) {
+      <button mat-flat-button color="primary" type="button" class="create-button" (click)="openEditor()">
+        <mat-icon>add</mat-icon>{{ createLabel() }}
+      </button>
+    }
+  </header>
+
+  @if (moduleKey() === 'safety-slip-management') {
+    <nav class="page-tabs" aria-label="Safety slip sections">
+      <button type="button" class="page-tab" [class.active]="activeTab() === 'slips'" (click)="setTab('slips')">Safety Slips</button>
+      <button type="button" class="page-tab" [class.active]="activeTab() === 'posts'" (click)="setTab('posts')">Post Records</button>
+      <button type="button" class="page-tab" [class.active]="activeTab() === 'documents'" (click)="setTab('documents')">Document Status</button>
+    </nav>
+
+    @if (editorOpen()) {
+      <section class="workflow-card editor-card">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">New record</p>
+            <h2>{{ editorTitle() }}</h2>
+          </div>
+          <button mat-icon-button type="button" aria-label="Close safety slip form" (click)="cancelEditor()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <form [formGroup]="safetyForm" (ngSubmit)="saveSafetySlip()">
+          <div class="form-grid safety-form-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Client</mat-label>
+              <select matNativeControl formControlName="clientId" required>
+                <option value="">{{ clientsLoading() ? 'Loading clients…' : 'Select a client' }}</option>
+                @for (client of clients(); track client.id) {
+                  <option [value]="client.id">{{ client.companyName }}</option>
+                }
+              </select>
+              <mat-error>Select a client.</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Employee ID (optional)</mat-label>
+              <select matNativeControl formControlName="employeeId">
+                <option value="">{{ employeesLoading() ? 'Loading employees…' : 'Not linked to an employee' }}</option>
+                @for (employee of employees(); track employee.id) {
+                  <option [value]="employee.id">{{ employee.employeeCode }} · {{ employee.fullName }}</option>
+                }
+              </select>
+            </mat-form-field>
+
+            <app-date-input label="Document date" [required]="true" formControlName="documentDate" />
+
+            <mat-form-field appearance="outline" class="wide-field">
+              <mat-label>Post details / title</mat-label>
+              <input matInput formControlName="title" maxlength="180" required>
+              <mat-error>Enter a post title.</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="wide-field">
+              <mat-label>Post description</mat-label>
+              <textarea matInput rows="3" formControlName="details" maxlength="2000"></textarea>
+              <mat-hint align="end">{{ safetyForm.controls.details.value.length }} / 2000</mat-hint>
+            </mat-form-field>
+
+            <div class="upload-field wide-field">
+              <label for="safety-document">Document attachment <span>(PDF, PNG or JPEG; up to 10 MB)</span></label>
+              <input id="safety-document" type="file" accept=".pdf,.png,.jpg,.jpeg" (change)="selectSafetyFile($event)">
+              @if (safetyFile(); as file) {
+                <p class="file-selection"><mat-icon>attach_file</mat-icon>{{ file.name }}</p>
+              }
+              <p class="field-help">Document ID, safety slip number, creator and approval status are generated or recorded automatically.</p>
+            </div>
+          </div>
+
+          @if (lookupError()) {
+            <p class="inline-error" role="alert">{{ lookupError() }}</p>
+          }
+          <div class="form-actions">
+            <button mat-button type="button" class="secondary-button" (click)="cancelEditor()">Cancel</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="safetyForm.invalid || saving()">
+              {{ saving() ? 'Saving…' : 'Create safety slip' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+
+    @if (loading()) {
+      <div class="state-card" role="status"><mat-icon>hourglass_top</mat-icon>Loading safety slip records…</div>
+    } @else if (loadError()) {
+      <div class="state-card error-state" role="alert">Unable to load safety slips. Check your access and try again.</div>
+    } @else {
+      <section class="workflow-card records-card">
+        <div class="records-heading">
+          <div>
+            <h2>
+              {{ activeTab() === 'posts' ? 'Post Records'
+                : activeTab() === 'documents' ? 'Document Status' : 'Safety Slip Records' }}
+            </h2>
+            <p>Generated slip numbers, attachments and approval progress.</p>
+          </div>
+          <div class="records-tools">
+            <mat-form-field appearance="outline" class="search-field">
+              <mat-label>Search slips, clients…</mat-label>
+              <input matInput (input)="updateSearch($event)">
+              <mat-icon matSuffix>search</mat-icon>
+            </mat-form-field>
+            <span class="record-count">{{ safetySlips().length }} records</span>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="records-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Safety Slip No.</th>
+                <th>Client / Post</th>
+                <th>Employee ID</th>
+                <th>Document Date</th>
+                <th>Document</th>
+                <th>Created By</th>
+                <th>Approval Status</th>
+                @if (activeTab() !== 'posts') { <th>Actions</th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of safetySlips(); track row.id; let index = $index) {
+                @if (
+                  matchesSearch(row.slipNumber, row.clientName, row.title, row.employeeId, row.createdByEmail, row.status)
+                  && (activeTab() !== 'documents' || row.documentAvailable)
+                ) {
+                  <tr>
+                    <td>{{ index + 1 }}</td>
+                    <td><strong>{{ row.slipNumber }}</strong><small class="sub-cell">ID {{ row.id }}</small></td>
+                    <td><strong>{{ row.clientName }}</strong><small class="sub-cell">{{ row.title }}</small></td>
+                    <td>{{ row.employeeId || '—' }}</td>
+                    <td>{{ row.documentDate | appDate }}</td>
+                    <td>
+                      <span class="document-state" [class.document-ready]="row.documentAvailable">
+                        <mat-icon>{{ row.documentAvailable ? 'attach_file' : 'remove' }}</mat-icon>
+                        {{ row.documentAvailable ? 'Available' : 'No document' }}
+                      </span>
+                    </td>
+                    <td>{{ row.createdByEmail || '—' }}</td>
+                    <td><span class="status-pill {{ row.status.toLowerCase() }}">{{ row.status }}</span></td>
+                    @if (activeTab() !== 'posts') {
+                      <td>
+                        <div class="row-actions">
+                          <button mat-button type="button" class="text-action" (click)="toggleSafetyHistory(row)">View history</button>
+                          @if (row.status === 'Pending' && allows('SafetySlip.Approve')) {
+                            <button mat-button type="button" class="text-action approve-action" (click)="reviewSafety(row, 'Approved')">Approve</button>
+                          }
+                          @if (row.status === 'Pending' && allows('SafetySlip.Reject')) {
+                            <button mat-button type="button" class="text-action reject-action" (click)="reviewSafety(row, 'Rejected')">Reject</button>
+                          }
+                          @if (row.status === 'Pending' && !row.attachmentId && allows('SafetySlip.Update')) {
+                            <label class="upload-row-action" [class.uploading]="uploadingSafetyId() === row.id">
+                              {{ uploadingSafetyId() === row.id ? 'Uploading…' : 'Upload' }}
+                              <input
+                                type="file"
+                                accept=".pdf,.png,.jpg,.jpeg"
+                                [disabled]="uploadingSafetyId() === row.id"
+                                (change)="uploadSafetyDocument($event, row)">
+                            </label>
+                          }
+                          @if (row.documentAvailable && allows('SafetySlip.Download')) {
+                            <button mat-icon-button type="button" aria-label="Download safety slip document" (click)="downloadSafetyDocument(row)">
+                              <mat-icon>download</mat-icon>
+                            </button>
+                          }
+                        </div>
+                      </td>
+                    }
+                  </tr>
+                  @if (historySlipId() === row.id) {
+                    <tr class="history-row">
+                      <td [attr.colspan]="activeTab() === 'posts' ? 8 : 9">
+                        <section class="history-panel" aria-label="Safety slip history">
+                          <div>
+                            <h3>History · {{ row.slipNumber }}</h3>
+                            <p>Document ID: {{ row.id }}</p>
+                            <p>Created {{ row.createdAt | appDate }} by {{ row.createdByEmail || '—' }}</p>
+                            <p>Current status: <strong>{{ row.status }}</strong></p>
+                          </div>
+                          @if (historyLoading()) {
+                            <p role="status">Loading audit history…</p>
+                          } @else if (historyError()) {
+                            <p class="inline-error" role="alert">Could not load the audit history.</p>
+                          } @else if (historyEntries().length) {
+                            <ol class="history-list">
+                              @for (entry of historyEntries(); track $index) {
+                                <li>
+                                  <time>{{ entry.occurredAt | appDate }}</time>
+                                  <strong>{{ historyAction(entry.action) }}</strong>
+                                  <span>{{ entry.actorEmail || 'System' }}</span>
+                                  @if (entry.changes) { <small>{{ entry.changes }}</small> }
+                                </li>
+                              }
+                            </ol>
+                          } @else {
+                            <p>No audit events are available for this slip.</p>
+                          }
+                        </section>
+                      </td>
+                    </tr>
+                  }
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (!safetySlips().length) { <p class="empty-state">No safety slips are available.</p> }
+      </section>
+    }
+  } @else if (moduleKey() === 'performance-management') {
+    <nav class="page-tabs" aria-label="Performance sections">
+      <button type="button" class="page-tab" [class.active]="activeTab() === 'sheets'" (click)="setTab('sheets')">Performance Sheets</button>
+      <button type="button" class="page-tab" [class.active]="activeTab() === 'appraisals'" (click)="setTab('appraisals')">Appraisal</button>
+      <button type="button" class="page-tab" [class.active]="activeTab() === 'kpis'" (click)="setTab('kpis')">Goals &amp; KPIs</button>
+    </nav>
+
+    @if (editorOpen()) {
+      <section class="workflow-card editor-card">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">{{ editingPerformanceId() ? 'Draft' : 'New record' }}</p>
+            <h2>{{ editorTitle() }}</h2>
+          </div>
+          <button mat-icon-button type="button" aria-label="Close performance form" (click)="cancelEditor()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <form [formGroup]="performanceForm" (ngSubmit)="savePerformance()">
+          <div class="form-grid performance-form-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Employee</mat-label>
+              <select matNativeControl formControlName="employeeId" required>
+                <option value="">{{ employeesLoading() ? 'Loading employees…' : 'Select employee' }}</option>
+                @for (employee of employees(); track employee.id) {
+                  <option [value]="employee.id">{{ employee.employeeCode }} · {{ employee.fullName }}</option>
+                }
+              </select>
+              <mat-error>Select an employee.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Client / Project (optional)</mat-label>
+              <select matNativeControl formControlName="clientId">
+                <option value="">{{ clientsLoading() ? 'Loading clients…' : 'No client / project' }}</option>
+                @for (client of clients(); track client.id) {
+                  <option [value]="client.id">{{ client.companyName }}</option>
+                }
+              </select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Performance period</mat-label>
+              <input matInput type="month" formControlName="period" required>
+              <mat-error>Choose a performance period.</mat-error>
+            </mat-form-field>
+          </div>
+
+          <div class="criteria-heading">
+            <div>
+              <h3>Performance criteria</h3>
+              <p>Rate each area from 1 to 5 and add optional remarks.</p>
+            </div>
+            <span class="overall-rating">{{ overallRating() }}</span>
+          </div>
+          <div class="criteria-table-wrap">
+            <table class="criteria-table">
+              <thead><tr><th>Performance Criterion</th><th>Rating (1–5)</th><th>Remarks</th></tr></thead>
+              <tbody formArrayName="criteria">
+                @for (criterion of performanceCriteria; track criterion.key; let index = $index) {
+                  <tr [formGroupName]="index">
+                    <th scope="row">{{ criterion.label }}</th>
+                    <td>
+                      <mat-form-field appearance="outline" class="rating-field">
+                        <mat-label>Rating</mat-label>
+                        <select matNativeControl formControlName="rating" required>
+                          <option [ngValue]="0">Select</option>
+                          <option [ngValue]="1">1</option>
+                          <option [ngValue]="2">2</option>
+                          <option [ngValue]="3">3</option>
+                          <option [ngValue]="4">4</option>
+                          <option [ngValue]="5">5</option>
+                        </select>
+                        <mat-error>Choose 1–5.</mat-error>
+                      </mat-form-field>
+                    </td>
+                    <td><input class="remark-input" type="text" formControlName="comments" maxlength="500" [attr.aria-label]="criterion.label + ' remarks'"></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <mat-form-field appearance="outline" class="wide-field manager-comments">
+            <mat-label>Manager comments</mat-label>
+            <textarea matInput rows="3" formControlName="managerComments" maxlength="2000"></textarea>
+          </mat-form-field>
+          @if (lookupError()) { <p class="inline-error" role="alert">{{ lookupError() }}</p> }
+          <div class="form-actions">
+            <button mat-button type="button" class="secondary-button" (click)="cancelEditor()">Cancel</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="performanceForm.invalid || saving()">
+              {{ saving() ? 'Saving…' : editingPerformanceId() ? 'Save changes' : 'Save performance sheet' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+
+    @if (loading()) {
+      <div class="state-card" role="status"><mat-icon>hourglass_top</mat-icon>Loading performance records…</div>
+    } @else if (loadError()) {
+      <div class="state-card error-state" role="alert">Unable to load performance sheets. Check your access and try again.</div>
+    } @else if (activeTab() === 'kpis') {
+      <section class="workflow-card kpi-card">
+        <div class="records-heading">
+          <div><h2>Performance KPIs</h2><p>Average criterion ratings from submitted performance sheets.</p></div>
+          <span class="record-count">{{ performanceSheets().length }} sheets</span>
+        </div>
+        <div class="kpi-grid">
+          @for (criterion of performanceCriteria; track criterion.key) {
+            <article class="kpi-tile">
+              <span>{{ criterion.label }}</span>
+              <strong>{{ criterionAverage(criterion.key) }} <small>/ 5</small></strong>
+              <div class="kpi-track"><span [style.width.%]="criterionAveragePercent(criterion.key)"></span></div>
+            </article>
+          }
+        </div>
+      </section>
+    } @else {
+      <section class="workflow-card records-card">
+        <div class="records-heading">
+          <div>
+            <h2>{{ activeTab() === 'appraisals' ? 'Pending Appraisals' : 'Performance Records' }}</h2>
+            <p>Review ratings, approve sheets and download performance summaries.</p>
+          </div>
+          <div class="records-tools">
+            <mat-form-field appearance="outline" class="search-field">
+              <mat-label>Search employees…</mat-label>
+              <input matInput (input)="updateSearch($event)">
+              <mat-icon matSuffix>search</mat-icon>
+            </mat-form-field>
+            <span class="record-count">{{ performanceSheets().length }} records</span>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="records-table performance-records">
+            <thead><tr><th>#</th><th>Employee</th><th>Client / Project</th><th>Period</th><th>Overall Rating</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              @for (row of performanceSheets(); track row.id; let index = $index) {
+                @if (
+                  matchesSearch(row.employeeName, row.status, clientName(row.clientId))
+                  && (activeTab() !== 'appraisals' || row.status === 'Draft' || row.status === 'Submitted')
+                ) {
+                  <tr>
+                    <td>{{ index + 1 }}</td>
+                    <td><strong>{{ row.employeeName }}</strong><small class="sub-cell">{{ row.employeeId }}</small></td>
+                    <td>{{ clientName(row.clientId) }}</td>
+                    <td>{{ row.periodStart | appDate }} – {{ row.periodEnd | appDate }}</td>
+                    <td><strong class="rating-value">{{ performanceOverall(row) }}</strong></td>
+                    <td><span class="status-pill {{ row.status.toLowerCase() }}">{{ row.status }}</span></td>
+                    <td>
+                      <div class="row-actions">
+                        <button mat-button type="button" class="text-action" (click)="reviewPerformance(row)">
+                          {{ reviewingPerformanceId() === row.id ? 'Hide review' : 'Review' }}
+                        </button>
+                        @if (row.status === 'Draft' && allows('Performance.Update')) {
+                          <button mat-button type="button" class="text-action" (click)="editPerformance(row)">Edit</button>
+                        }
+                        @if ((row.status === 'Draft' || row.status === 'Submitted') && allows('Performance.Approve')) {
+                          <button mat-button type="button" class="text-action approve-action" (click)="approvePerformance(row)">Approve</button>
+                        }
+                        @if ((row.status === 'Draft' || row.status === 'Submitted') && allows('Performance.Reject')) {
+                          <button mat-button type="button" class="text-action reject-action" (click)="rejectPerformance(row)">Reject</button>
+                        }
+                        @if (allows('Performance.Download')) {
+                          <button mat-icon-button type="button" aria-label="Download performance sheet" (click)="downloadPerformanceSheet(row)">
+                            <mat-icon>download</mat-icon>
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                  @if (reviewingPerformanceId() === row.id) {
+                    <tr class="detail-row">
+                      <td colspan="7">
+                        <section class="performance-detail">
+                          <div class="detail-grid">
+                            @for (detail of row.details; track detail.parameterName) {
+                              <div><span>{{ detail.parameterName }}</span><strong>{{ detail.rating }} / 5</strong><small>{{ detail.comments || 'No remarks' }}</small></div>
+                            }
+                          </div>
+                          @if (row.managerComments) { <p><strong>Manager comments:</strong> {{ row.managerComments }}</p> }
+                        </section>
+                      </td>
+                    </tr>
+                  }
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (!performanceSheets().length) { <p class="empty-state">No performance sheets are available.</p> }
+      </section>
+    }
+  } @else {
+    <nav class="page-tabs" aria-label="Referral sections">
+      <button type="button" class="page-tab" [class.active]="activeTab() === 'referrals'" (click)="setTab('referrals')">My Referrals</button>
+      <button type="button" class="page-tab" [class.active]="activeTab() === 'earnings'" (click)="setTab('earnings')">Referral Earnings</button>
+      <button type="button" class="page-tab" [class.active]="activeTab() === 'campaigns'" (click)="setTab('campaigns')">Referral Campaigns</button>
+    </nav>
+
+    @if (editorOpen() && !rewardReferralId()) {
+      <section class="workflow-card editor-card">
+        <div class="section-heading">
+          <div><p class="eyebrow">New referral</p><h2>{{ editorTitle() }}</h2></div>
+          <button mat-icon-button type="button" aria-label="Close referral form" (click)="cancelEditor()"><mat-icon>close</mat-icon></button>
+        </div>
+        <form [formGroup]="referralForm" (ngSubmit)="submitReferral()">
+          <div class="form-grid referral-form-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Referrer email address</mat-label>
+              <input matInput type="email" formControlName="referrerEmail" maxlength="256" required>
+              <mat-error>Enter the email of an existing referrer account.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Referral category</mat-label>
+              <select matNativeControl formControlName="category" required>
+                @for (category of referralCategories; track category.value) {
+                  <option [value]="category.value">{{ category.label }}</option>
+                }
+              </select>
+              <mat-error>Select a referral category.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Referred person / business</mat-label>
+              <input matInput formControlName="referredName" maxlength="160" required>
+              <mat-error>Enter the referred person or business name.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Mobile number</mat-label>
+              <input matInput type="tel" formControlName="referredContact" maxlength="20" autocomplete="tel">
+              <mat-hint>Use an international format if required.</mat-hint>
+              <mat-error>Enter a valid phone number.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="wide-field">
+              <mat-label>Referral description / business details</mat-label>
+              <textarea matInput rows="3" formControlName="details" maxlength="2000"></textarea>
+            </mat-form-field>
+          </div>
+          <p class="field-help">New referrals start with Submitted status. Review status and earnings are tracked below.</p>
+          <div class="form-actions">
+            <button mat-button type="button" class="secondary-button" (click)="cancelEditor()">Cancel</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="referralForm.invalid || saving()">
+              {{ saving() ? 'Submitting…' : 'Submit Referral' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+
+    @if (editorOpen() && rewardReferralId()) {
+      <section class="workflow-card editor-card reward-editor">
+        <div class="section-heading">
+          <div><p class="eyebrow">Referral earnings</p><h2>{{ editorTitle() }}</h2></div>
+          <button mat-icon-button type="button" aria-label="Close reward form" (click)="cancelEditor()"><mat-icon>close</mat-icon></button>
+        </div>
+        <form [formGroup]="rewardForm" (ngSubmit)="saveReward()">
+          <div class="form-grid reward-form-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Reward amount</mat-label>
+              <input matInput type="number" min="0" step="0.01" formControlName="amount" required>
+              <mat-error>Enter a non-negative reward amount.</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Currency</mat-label>
+              <input matInput formControlName="currencyCode" maxlength="3" required>
+              <mat-error>Enter a 3-letter currency code.</mat-error>
+            </mat-form-field>
+          </div>
+          <div class="form-actions">
+            <button mat-button type="button" class="secondary-button" (click)="cancelEditor()">Cancel</button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="rewardForm.invalid || saving()">Save reward</button>
+          </div>
+        </form>
+      </section>
+    }
+
+    @if (loading()) {
+      <div class="state-card" role="status"><mat-icon>hourglass_top</mat-icon>Loading referrals…</div>
+    } @else if (loadError()) {
+      <div class="state-card error-state" role="alert">Unable to load referrals. Check your access and try again.</div>
+    } @else if (activeTab() === 'campaigns') {
+      <section class="workflow-card category-card">
+        <div class="records-heading"><div><h2>Referral Campaign Categories</h2><p>Supported categories and submission volume.</p></div></div>
+        <div class="category-grid">
+          @for (category of referralCategories; track category.value) {
+            <article class="category-tile">
+              <span class="category-icon"><mat-icon>redeem</mat-icon></span>
+              <div><strong>{{ category.label }}</strong><small>Active referrals</small></div>
+              <b>{{ referralsInCategory(category.value) }}</b>
+            </article>
+          }
+        </div>
+      </section>
+    } @else {
+      <section class="workflow-card earnings-summary">
+        <article><span>Paid earnings</span><strong>{{ paidEarningsSummary() }}</strong><small>Rewards marked paid</small></article>
+        <article><span>Pending / approved</span><strong>{{ pendingEarningsSummary() }}</strong><small>Awaiting payment</small></article>
+        <article><span>Total referrals</span><strong>{{ referrals().length }}</strong><small>All submitted referrals</small></article>
+      </section>
+
+      <section class="workflow-card records-card">
+        <div class="records-heading">
+          <div>
+            <h2>{{ activeTab() === 'earnings' ? 'Referral Earnings' : 'Referral List' }}</h2>
+            <p>{{ activeTab() === 'earnings' ? 'Reward amount, approval and payment tracking.' : 'Review referrals and manage approved rewards.' }}</p>
+          </div>
+          <div class="records-tools">
+            <mat-form-field appearance="outline" class="search-field">
+              <mat-label>Search referrals…</mat-label>
+              <input matInput (input)="updateSearch($event)">
+              <mat-icon matSuffix>search</mat-icon>
+            </mat-form-field>
+            <span class="record-count">{{ referrals().length }} records</span>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="records-table referral-records">
+            <thead>
+              <tr><th>#</th><th>Referred Person / Business</th><th>Referrer Email</th><th>Category</th><th>Referral Date</th><th>Status</th><th>Reward / Earnings</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              @for (row of referrals(); track row.id; let index = $index) {
+                @if (
+                  matchesSearch(row.referredName, row.referrerEmail, row.category, row.status, row.referredContact)
+                  && (activeTab() !== 'earnings' || row.reward)
+                ) {
+                  <tr>
+                    <td>{{ index + 1 }}</td>
+                    <td>
+                      <strong>{{ row.referredName }}</strong>
+                      <small class="sub-cell">{{ row.referredContact || 'No mobile number' }}</small>
+                      <small class="sub-cell">{{ row.details || 'No description' }}</small>
+                    </td>
+                    <td>{{ row.referrerEmail }}</td>
+                    <td>{{ row.category === 'Man Power' ? 'Manpower' : row.category }}</td>
+                    <td>{{ row.submittedAt | appDate }}</td>
+                    <td><span class="status-pill {{ row.status.toLowerCase().replace(' ', '-') }}">{{ row.status }}</span></td>
+                    <td>{{ rewardSummary(row) }}</td>
+                    <td>
+                      <div class="row-actions">
+                        @if (row.status === 'Submitted' && allows('Referral.Update')) {
+                          <button mat-button type="button" class="text-action" (click)="reviewReferral(row, 'Under Review')">Review</button>
+                        }
+                        @if ((row.status === 'Submitted' || row.status === 'Under Review') && allows('Referral.Approve')) {
+                          <button mat-button type="button" class="text-action approve-action" (click)="reviewReferral(row, 'Approved')">Approve</button>
+                        }
+                        @if ((row.status === 'Submitted' || row.status === 'Under Review') && allows('Referral.Reject')) {
+                          <button mat-button type="button" class="text-action reject-action" (click)="reviewReferral(row, 'Rejected')">Reject</button>
+                        }
+                        @if (row.status === 'Approved' && !row.reward && allows('Referral.Update')) {
+                          <button mat-button type="button" class="text-action" (click)="openRewardEditor(row)">Add reward</button>
+                        }
+                        @if (row.reward?.status === 'Pending' && allows('Referral.Update')) {
+                          <button mat-button type="button" class="text-action approve-action" (click)="updateReward(row, 'Approved')">Approve reward</button>
+                          <button mat-button type="button" class="text-action reject-action" (click)="updateReward(row, 'Rejected')">Reject reward</button>
+                        }
+                        @if (row.reward?.status === 'Approved' && allows('Referral.Update')) {
+                          <button mat-button type="button" class="text-action" (click)="updateReward(row, 'Paid')">Mark paid</button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (!referrals().length) { <p class="empty-state">No referrals have been submitted.</p> }
+      </section>
+    }
+  }
+</section>

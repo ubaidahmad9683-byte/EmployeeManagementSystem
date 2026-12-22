@@ -1,0 +1,111 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.notification-toast {
+  display: grid;
+  grid-template-columns: 2.65rem minmax(0, 1fr) 1.15rem;
+  min-height: 4.65rem;
+  align-items: center;
+  gap: 0.9rem;
+  border-radius: 0.8rem;
+  padding: 0.85rem 0.8rem 0.85rem 1rem;
+  box-shadow: 0 8px 24px rgb(22 35 48 / 12%);
+}
+
+.notification-toast--success {
+  background: #b8e4d3;
+  color: #087c52;
+}
+
+.notification-toast--error {
+  background: #e8b8ba;
+  color: #c62832;
+}
+
+.notification-toast--warning {
+  background: #ffebc8;
+  color: #aa6800;
+}
+
+.notification-icon {
+  display: grid;
+  width: 2.65rem;
+  height: 2.65rem;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 35%);
+}
+
+.notification-icon mat-icon {
+  width: 1.65rem;
+  height: 1.65rem;
+  font-size: 1.65rem;
+  font-weight: 700;
+}
+
+.notification-toast--success .notification-icon {
+  background: #63c99e;
+  color: #087c52;
+}
+
+.notification-toast--error .notification-icon {
+  background: #e58689;
+  color: #c62832;
+}
+
+.notification-toast--warning .notification-icon {
+  background: #ffd58a;
+  color: #aa6800;
+}
+
+.notification-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+  padding-right: 0.25rem;
+}
+
+.notification-copy strong {
+  font-size: 0.82rem;
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  line-height: 1.2;
+}
+
+.notification-copy > span {
+  overflow-wrap: anywhere;
+  color: rgb(30 45 39 / 82%);
+  font-size: 0.76rem;
+  line-height: 1.3;
+}
+
+.notification-toast--error .notification-copy > span {
+  color: rgb(74 28 31 / 84%);
+}
+
+.notification-toast--warning .notification-copy > span {
+  color: rgb(81 55 18 / 86%);
+}
+
+.notification-close {
+  display: grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  align-self: start;
+  place-items: center;
+  margin-top: -0.5rem;
+  margin-right: -0.35rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: currentColor;
+  cursor: pointer;
+}
+
+.notification-close mat-icon {
+  width: 1rem;
+  height: 1rem;
+  font-size: 1rem;
+}
