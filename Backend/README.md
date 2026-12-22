@@ -2,8 +2,9 @@
 
 This directory contains an incomplete Node.js/Express API. The .NET source was removed before
 the migration was complete, so this backend has no complete API fallback. All active API data
-access uses MySQL (`mysql2`) and the `ERPDelivery` database. The MySQL schema was populated from
-the legacy database; no legacy database connection is required at runtime.
+access uses MySQL (`mysql2`) and the database selected by `MYSQL_DATABASE`. For the hosted
+database, set `MYSQL_DATABASE=u713143537_crm` and import the application schema/data there;
+no legacy database connection is required at runtime.
 
 Authentication verifies ASP.NET Core Identity password hashes and preserves login lockout,
 refresh-token rotation, and security-stamp behavior using MySQL. Global password-reset
@@ -25,7 +26,7 @@ and 24.x.
 ## Configuration and checks
 
 Copy `.env.example` to `.env`, then configure `MYSQL_HOST`, `MYSQL_PORT`,
-`MYSQL_DATABASE=ERPDelivery`, `MYSQL_USER`, and `MYSQL_PASSWORD`. Never commit `.env` or use
+`MYSQL_DATABASE=u713143537_crm`, `MYSQL_USER`, and `MYSQL_PASSWORD`. Never commit `.env` or use
 production credentials for testing. Configure `JWT_SECRET` with at least 32 bytes and set
 issuer/audience values to match the original API.
 To enable global password reset, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SENDER_ADDRESS`,
