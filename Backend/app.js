@@ -13,18 +13,32 @@ const frontendDirectory = path.join(__dirname, "public");
 const globalRateLimiter = createRateLimiter({ limit: 300, windowMs: 60 * 1000 });
 const authenticationRateLimiter = createRateLimiter({ limit: 10, windowMs: 60 * 1000 });
 const frontendAssets = express.static(frontendDirectory, { index: false });
+const corsOptions = (req, callback) => {
+  const origin = req.get("origin");
+  if (!origin) return callback(null, { origin: false });
+
+  let parsedOrigin;
+  try {
+    parsedOrigin = new URL(origin);
+  } catch {
+    return callback(new Error("Origin is not allowed"));
+  }
+
+  const forwardedProtocol = req.get("x-forwarded-proto");
+  const requestProtocol = (forwardedProtocol || req.protocol).split(",")[0].trim();
+  const requestHost = req.get("host");
+  const sameOrigin = parsedOrigin.protocol === `${requestProtocol}:`
+    && parsedOrigin.host.toLowerCase() === requestHost.toLowerCase();
+  if (sameOrigin) return callback(null, { origin: false });
+  if (origins.includes(origin)) return callback(null, { origin: true, credentials: true });
+  return callback(new Error("Origin is not allowed"));
+};
 app.disable("x-powered-by");
 app.use(helmet());
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: false }));
 const origins = (process.env.CORS_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean);
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || origins.includes(origin)) callback(null, true);
-    else callback(new Error("Origin is not allowed"));
-  },
-  credentials: true,
-}));
+app.use("/api", cors(corsOptions));
 app.use(globalRateLimiter);
 app.use("/api/v1/auth", authenticationRateLimiter);
 app.use("/api/v1/client-auth", authenticationRateLimiter);

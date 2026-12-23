@@ -1,42 +1,84 @@
 .public-submissions {
+  display: grid;
   min-width: 0;
+  gap: 0.8rem;
+}
+
+:host ::ng-deep .submission-tabs .mat-mdc-tab .mdc-tab__text-label {
+  color: #171c2a;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .submission-toolbar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.55rem;
   margin-top: 1rem;
-  padding: 0.75rem;
+  padding: 0.65rem;
   border: 1px solid var(--app-border);
   border-radius: 14px;
   background: #fff;
 }
 
+.requirements-toolbar {
+  grid-template-columns: minmax(180px, 1.5fr) minmax(125px, 0.75fr) minmax(125px, 0.75fr) auto;
+}
+
+.candidate-toolbar {
+  grid-template-columns: minmax(220px, 1fr) minmax(180px, 0.8fr) auto;
+}
+
 .submission-toolbar mat-form-field {
-  flex: 0 1 320px;
-  max-width: 320px;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  margin: 0;
 }
 
 .submission-toolbar .location-field,
 .submission-toolbar .filter-field {
-  flex: 0 1 220px;
-  max-width: 220px;
+  max-width: none;
+}
+
+:host ::ng-deep .submission-toolbar mat-form-field .mat-mdc-text-field-wrapper,
+:host ::ng-deep .submission-toolbar mat-form-field .mat-mdc-form-field-flex,
+:host ::ng-deep .submission-toolbar mat-form-field .mat-mdc-form-field-infix {
+  height: 40px !important;
+  min-height: 40px !important;
+  box-sizing: border-box;
+}
+
+:host ::ng-deep .submission-toolbar mat-form-field .mat-mdc-form-field-infix {
+  display: flex;
+  align-items: center;
+  border-top: 0;
+  padding-block: 0 !important;
+}
+
+:host ::ng-deep .submission-toolbar .mat-mdc-floating-label:not(.mdc-floating-label--float-above) {
+  top: 20px !important;
+}
+
+:host ::ng-deep .submission-toolbar mat-form-field .mat-mdc-form-field-subscript-wrapper {
+  display: none;
 }
 
 .excel-actions {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  margin-left: auto;
+  justify-self: end;
+  gap: 0.45rem;
   white-space: nowrap;
 }
 
 .export-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
   border: 0;
   color: #fff !important;
-  white-space: nowrap;
 }
 
 .download-button {
@@ -56,9 +98,17 @@
 }
 
 @media (max-width: 640px) {
-  .submission-toolbar mat-form-field {
-    flex: 1 1 100%;
-    max-width: none;
+  .requirements-toolbar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .requirements-toolbar mat-form-field:first-child,
+  .candidate-toolbar mat-form-field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .candidate-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 
@@ -73,12 +123,6 @@
   color: #fff;
 }
 
-.public-submissions .mat-mdc-paginator {
-  border: 1px solid var(--app-border);
-  border-top: 0;
-  border-radius: 0 0 14px 14px;
-}
-
 .submission-list {
   display: grid;
   gap: 1rem;
@@ -91,6 +135,81 @@
   border: 1px solid #e1e7f0;
   border-radius: 14px;
   background: #fff;
+}
+
+.submission-table-wrap {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.submission-paginator {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: -1px;
+  border: 1px solid #e1e7f0;
+  border-radius: 0 0 14px 14px;
+  padding: 0.55rem 0.9rem;
+  background: #fff;
+  color: #293448;
+  font-size: 0.82rem;
+}
+
+.results-range {
+  font-size: 0.82rem;
+}
+
+.paginator-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.page-size-control {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.page-size-control select {
+  width: 70px;
+  height: 34px !important;
+  min-height: 34px !important;
+  border: 1px solid #cbd2e0;
+  border-radius: 7px !important;
+  padding: 0 0.55rem;
+  background: #fff;
+  color: #293448;
+  font: inherit;
+}
+
+.page-arrow {
+  width: 36px !important;
+  height: 36px !important;
+  border: 1px solid #e1e5ef !important;
+  border-radius: 7px !important;
+  color: #5d6680 !important;
+}
+
+.page-arrow:disabled {
+  color: #929bad !important;
+}
+
+.current-page {
+  display: grid;
+  width: 32px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #8d63ed;
+  border-radius: 7px;
+  background: #f4efff;
+  color: #5d2ac4;
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .submission-table {
@@ -109,16 +228,28 @@
 
 .submission-table th {
   background: #f7f9fc;
-  color: #61718a;
-  font-size: 0.78rem;
+  color: #526581;
+  font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.submission-table td {
+  color: #252d3d;
+  font-size: 0.875rem;
+}
+
+.submission-table td strong {
+  color: #172033;
+  font-size: 0.875rem;
+  font-weight: 750;
 }
 
 .submission-table td small {
   display: block;
   margin-top: 0.15rem;
-  color: #728096;
+  color: #718096;
+  font-size: 0.75rem;
 }
 
 .submission-table tbody tr:last-child td {
@@ -127,6 +258,42 @@
 
 .submission-table td button {
   min-width: 82px;
+}
+
+.requirements-table {
+  table-layout: fixed;
+}
+
+.requirements-table tbody td,
+.candidate-table tbody td {
+  height: 40px;
+  padding: 0.6rem 0.85rem;
+}
+
+.requirements-table th:nth-child(1),
+.requirements-table td:nth-child(1) { width: 24%; }
+
+.requirements-table th:nth-child(2),
+.requirements-table td:nth-child(2) { width: 10%; }
+
+.requirements-table th:nth-child(3),
+.requirements-table td:nth-child(3) { width: 14%; }
+
+.requirements-table th:nth-child(4),
+.requirements-table td:nth-child(4) { width: 18%; }
+
+.requirements-table th:nth-child(5),
+.requirements-table td:nth-child(5) { width: 22%; }
+
+.requirements-table th:nth-child(6),
+.requirements-table td:nth-child(6) { width: 12%; }
+
+.submission-table td .view-button {
+  min-width: 92px;
+  min-height: 38px;
+  border-radius: 999px !important;
+  font-size: 0.82rem;
+  font-weight: 700;
 }
 
 .submission-table td.action-cell {
@@ -170,6 +337,18 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   margin: 0.25rem 0 1.1rem;
+}
+
+@media (max-width: 640px) {
+  .submission-paginator {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .paginator-controls {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 
 .detail-grid div {

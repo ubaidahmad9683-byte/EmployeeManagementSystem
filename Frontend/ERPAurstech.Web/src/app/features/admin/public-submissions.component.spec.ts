@@ -111,4 +111,15 @@ describe('PublicSubmissionsComponent', () => {
 
     expect(downloadIdentityDocument).toHaveBeenCalledWith(application.id, 'pan-card-photo');
   });
+
+  it('formats result ranges and page counts for the compact paginator', () => {
+    const component = TestBed.createComponent(PublicSubmissionsComponent).componentInstance;
+    component.clientTotalCount.set(25);
+
+    expect(component.clientRangeLabel()).toBe('Showing 1–10 of 25 results');
+    expect(component.clientPageCount()).toBe(3);
+
+    component.clientPageIndex.set(2);
+    expect(component.clientRangeLabel()).toBe('Showing 21–25 of 25 results');
+  });
 });

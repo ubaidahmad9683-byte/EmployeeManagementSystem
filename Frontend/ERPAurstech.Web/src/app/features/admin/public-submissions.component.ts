@@ -4,7 +4,7 @@ import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dial
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import type { PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 import { AppDatePipe } from '../../core/app-date.pipe';
@@ -26,7 +26,6 @@ import { ClientEnquiryRequest } from '../../core/client-enquiry.models';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatPaginatorModule,
     MatSelectModule,
     MatTabsModule,
   ],
@@ -747,6 +746,77 @@ export class PublicSubmissionsComponent {
     this.employeePageIndex.set(event.pageIndex);
     this.employeePageSize.set(event.pageSize);
     this.load();
+  }
+
+  clientPageCount(): number {
+    return Math.max(1, Math.ceil(this.clientTotalCount() / this.clientPageSize()));
+  }
+
+  employeePageCount(): number {
+    return Math.max(1, Math.ceil(this.employeeTotalCount() / this.employeePageSize()));
+  }
+
+  clientRangeLabel(): string {
+    return this.pageRangeLabel(this.clientPageIndex(), this.clientPageSize(), this.clientTotalCount());
+  }
+
+  employeeRangeLabel(): string {
+    return this.pageRangeLabel(this.employeePageIndex(), this.employeePageSize(), this.employeeTotalCount());
+  }
+
+  onClientPageSizeChange(event: Event): void {
+    this.clientPageSize.set(Number((event.target as HTMLSelectElement).value));
+    this.clientPageIndex.set(0);
+    this.load();
+  }
+
+  onEmployeePageSizeChange(event: Event): void {
+    this.employeePageSize.set(Number((event.target as HTMLSelectElement).value));
+    this.employeePageIndex.set(0);
+    this.load();
+  }
+
+  previousClientPage(): void {
+    if (this.clientPageIndex() === 0) return;
+    this.onClientPage({
+      pageIndex: this.clientPageIndex() - 1,
+      pageSize: this.clientPageSize(),
+      length: this.clientTotalCount(),
+    });
+  }
+
+  nextClientPage(): void {
+    if (this.clientPageIndex() + 1 >= this.clientPageCount()) return;
+    this.onClientPage({
+      pageIndex: this.clientPageIndex() + 1,
+      pageSize: this.clientPageSize(),
+      length: this.clientTotalCount(),
+    });
+  }
+
+  previousEmployeePage(): void {
+    if (this.employeePageIndex() === 0) return;
+    this.onEmployeePage({
+      pageIndex: this.employeePageIndex() - 1,
+      pageSize: this.employeePageSize(),
+      length: this.employeeTotalCount(),
+    });
+  }
+
+  nextEmployeePage(): void {
+    if (this.employeePageIndex() + 1 >= this.employeePageCount()) return;
+    this.onEmployeePage({
+      pageIndex: this.employeePageIndex() + 1,
+      pageSize: this.employeePageSize(),
+      length: this.employeeTotalCount(),
+    });
+  }
+
+  private pageRangeLabel(pageIndex: number, pageSize: number, totalCount: number): string {
+    if (totalCount === 0) return 'Showing 0 of 0 results';
+    const firstItem = pageIndex * pageSize + 1;
+    const lastItem = Math.min(firstItem + pageSize - 1, totalCount);
+    return `Showing ${firstItem}–${lastItem} of ${totalCount} results`;
   }
 
   private scheduleSearch(load: () => void): void {

@@ -1,11 +1,11 @@
-<section class="operations public-submissions">
+<section class="operations public-submissions" aria-label="Public submissions">
       @if (error()) { <div class="notice error">{{ error() }}</div> }
       @if (locationError()) { <div class="notice error">{{ locationError() }}</div> }
       @if (loading()) { <div class="workspace-message">Loading submissions...</div> }
 
       <mat-tab-group class="submission-tabs" (selectedIndexChange)="onTabChange($event)">
         <mat-tab label="Manpower requirements">
-          <div class="submission-toolbar">
+          <div class="submission-toolbar requirements-toolbar">
             <mat-form-field appearance="outline">
               <mat-label>Search manpower requirements</mat-label>
               <input matInput [value]="clientSearch()" (input)="onClientSearch($event)" />
@@ -30,22 +30,24 @@
             </mat-form-field>
             <div class="excel-actions" role="group" aria-label="Manpower requirement Excel actions">
               <button
-                mat-flat-button
+                mat-icon-button
                 class="export-button download-button"
                 type="button"
+                [attr.aria-label]="exportingRequirements() ? 'Preparing requirements Excel download' : 'Download requirements Excel'"
+                [title]="exportingRequirements() ? 'Preparing download...' : 'Download Excel'"
                 [disabled]="exportingRequirements()"
                 (click)="downloadRequirementsExcel()">
                 <mat-icon>download</mat-icon>
-                {{ exportingRequirements() ? 'Preparing...' : 'Download Excel' }}
               </button>
               <button
-                mat-flat-button
+                mat-icon-button
                 class="export-button upload-button"
                 type="button"
+                [attr.aria-label]="importingRequirements() ? 'Importing requirements Excel' : 'Upload requirements Excel'"
+                [title]="importingRequirements() ? 'Importing...' : 'Upload Excel'"
                 [disabled]="importingRequirements()"
                 (click)="requirementsFileInput.click()">
                 <mat-icon>upload</mat-icon>
-                {{ importingRequirements() ? 'Importing...' : 'Upload Excel' }}
               </button>
               <input
                 #requirementsFileInput
@@ -56,8 +58,8 @@
             </div>
           </div>
           @if (clientEnquiries().length) {
-            <div class="table-wrap">
-              <table class="submission-table">
+            <div class="table-wrap submission-table-wrap">
+              <table class="submission-table requirements-table">
                 <thead>
                   <tr><th>Company</th><th>Location</th><th>Contact person</th><th>Status</th><th>Submitted</th><th>Action</th></tr>
                 </thead>
@@ -76,18 +78,34 @@
               </table>
             </div>
           } @else if (!loading()) { <p class="empty-note">No manpower requirement submissions found.</p> }
-          <mat-paginator
-            [length]="clientTotalCount()"
-            [pageIndex]="clientPageIndex()"
-            [pageSize]="clientPageSize()"
-            [pageSizeOptions]="[10, 25, 50]"
-            (page)="onClientPage($event)"
-            showFirstLastButtons>
-          </mat-paginator>
+          <div class="submission-paginator" role="group" aria-label="Manpower requirements pagination">
+            <span class="results-range">{{ clientRangeLabel() }}</span>
+            <div class="paginator-controls">
+              <label class="page-size-control">
+                <span>Rows per page:</span>
+                <select [value]="clientPageSize()" (change)="onClientPageSizeChange($event)" aria-label="Rows per page">
+                  <option value="10">10</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                </select>
+              </label>
+              <button mat-icon-button class="page-arrow" type="button" aria-label="Previous page"
+                [disabled]="clientPageIndex() === 0" (click)="previousClientPage()">
+                <mat-icon>chevron_left</mat-icon>
+              </button>
+              <span class="current-page" aria-current="page" [attr.aria-label]="'Page ' + (clientPageIndex() + 1)">
+                {{ clientPageIndex() + 1 }}
+              </span>
+              <button mat-icon-button class="page-arrow" type="button" aria-label="Next page"
+                [disabled]="clientPageIndex() + 1 >= clientPageCount()" (click)="nextClientPage()">
+                <mat-icon>chevron_right</mat-icon>
+              </button>
+            </div>
+          </div>
         </mat-tab>
 
         <mat-tab label="Candidate Information">
-          <div class="submission-toolbar">
+          <div class="submission-toolbar candidate-toolbar">
             <mat-form-field appearance="outline">
               <mat-label>Search candidates</mat-label>
               <input matInput [value]="employeeSearch()" (input)="onEmployeeSearch($event)" />
@@ -104,22 +122,24 @@
             </mat-form-field>
             <div class="excel-actions" role="group" aria-label="Candidate Excel actions">
               <button
-                mat-flat-button
+                mat-icon-button
                 class="export-button download-button"
                 type="button"
+                [attr.aria-label]="exportingCandidates() ? 'Preparing candidates Excel download' : 'Download candidates Excel'"
+                [title]="exportingCandidates() ? 'Preparing download...' : 'Download Excel'"
                 [disabled]="exportingCandidates()"
                 (click)="downloadCandidatesExcel()">
                 <mat-icon>download</mat-icon>
-                {{ exportingCandidates() ? 'Preparing...' : 'Download Excel' }}
               </button>
               <button
-                mat-flat-button
+                mat-icon-button
                 class="export-button upload-button"
                 type="button"
+                [attr.aria-label]="importingCandidates() ? 'Importing candidates Excel' : 'Upload candidates Excel'"
+                [title]="importingCandidates() ? 'Importing...' : 'Upload Excel'"
                 [disabled]="importingCandidates()"
                 (click)="candidateFileInput.click()">
                 <mat-icon>upload</mat-icon>
-                {{ importingCandidates() ? 'Importing...' : 'Upload Excel' }}
               </button>
               <input
                 #candidateFileInput
@@ -130,8 +150,8 @@
             </div>
           </div>
           @if (employeeApplications().length) {
-            <div class="table-wrap">
-              <table class="submission-table">
+            <div class="table-wrap submission-table-wrap">
+              <table class="submission-table candidate-table">
                 <thead>
                   <tr><th>Name</th><th>Qualification</th><th>Experience</th><th>Contact</th><th>Submitted</th><th>Action</th></tr>
                 </thead>
@@ -152,14 +172,30 @@
               </table>
             </div>
           } @else if (!loading()) { <p class="empty-note">No candidates found.</p> }
-          <mat-paginator
-            [length]="employeeTotalCount()"
-            [pageIndex]="employeePageIndex()"
-            [pageSize]="employeePageSize()"
-            [pageSizeOptions]="[10, 25, 50]"
-            (page)="onEmployeePage($event)"
-            showFirstLastButtons>
-          </mat-paginator>
+          <div class="submission-paginator" role="group" aria-label="Candidate information pagination">
+            <span class="results-range">{{ employeeRangeLabel() }}</span>
+            <div class="paginator-controls">
+              <label class="page-size-control">
+                <span>Rows per page:</span>
+                <select [value]="employeePageSize()" (change)="onEmployeePageSizeChange($event)" aria-label="Rows per page">
+                  <option value="10">10</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                </select>
+              </label>
+              <button mat-icon-button class="page-arrow" type="button" aria-label="Previous page"
+                [disabled]="employeePageIndex() === 0" (click)="previousEmployeePage()">
+                <mat-icon>chevron_left</mat-icon>
+              </button>
+              <span class="current-page" aria-current="page" [attr.aria-label]="'Page ' + (employeePageIndex() + 1)">
+                {{ employeePageIndex() + 1 }}
+              </span>
+              <button mat-icon-button class="page-arrow" type="button" aria-label="Next page"
+                [disabled]="employeePageIndex() + 1 >= employeePageCount()" (click)="nextEmployeePage()">
+                <mat-icon>chevron_right</mat-icon>
+              </button>
+            </div>
+          </div>
         </mat-tab>
       </mat-tab-group>
 
