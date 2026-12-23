@@ -46,5 +46,13 @@ The API listens on `PORT` (default `8081`). `GET /api/v1/migration-status` check
 connectivity. The `../Database/migrate_sqlserver_to_mysql.js` script is a separate one-time data
 import utility and is not used by the running API.
 
+## Serving the Angular application
+
+Install the frontend dependencies from `../Frontend/ERPAurstech.Web`, then run
+`npm run build:frontend` from this directory. The command builds Angular and copies its browser
+output into `Backend/public`. Deploy the backend with that `public` directory included; Express
+serves the UI at `/` and supports Angular deep links, while `/api/...` remains reserved for API
+routes. Rebuild and redeploy `public` whenever the frontend changes.
+
 See [`API_MIGRATION_STATUS.md`](../API_MIGRATION_STATUS.md) for the endpoint inventory and known
 gaps.
