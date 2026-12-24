@@ -657,6 +657,10 @@ async function createInvoice(req, res, next) {
     const taxableAmount = Math.max(0, subtotal - discountTotal);
     const taxTotal = taxableAmount * taxRate / 100;
     const totalAmount = taxableAmount + taxTotal;
+    const integratedTax = Number(billing.IntegratedTaxPercentage || 0);
+    const cgstAmount = integratedTax > 0 ? 0 : taxTotal / 2;
+    const sgstAmount = integratedTax > 0 ? 0 : taxTotal / 2;
+    const igstAmount = integratedTax > 0 ? taxTotal : 0;
     const [countRows] = await connection.execute("SELECT COUNT(*) AS total FROM `Invoices`");
     const invoiceNumber = `INV-${new Date().getUTCFullYear()}-${String(Number(countRows[0]?.total || 0) + 1).padStart(6, "0")}`;
     const invoiceId = crypto.randomUUID();
@@ -668,8 +672,8 @@ async function createInvoice(req, res, next) {
         TaxRuleId, TaxRuleNameSnapshot, TaxRuleCodeSnapshot, SellerStateCodeSnapshot,
         CentralTaxPercentage, StateTaxPercentage, IntegratedTaxPercentage, Subtotal, TaxTotal,
         DiscountTotal, TaxableAmount, CgstAmount, SgstAmount, IgstAmount, TotalAmount, Status,
-        CreatedByUserId)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        CreatedByUserId, CreatedAt, Version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         invoiceId,
         invoiceNumber,
@@ -695,16 +699,22 @@ async function createInvoice(req, res, next) {
         taxTotal,
         discountTotal,
         taxableAmount,
-        taxTotal / 2,
-        taxTotal / 2,
-        taxRate > 0 && Number(billing.IntegratedTaxPercentage || 0) > 0 ? taxTotal : 0,
+        cgstAmount,
+        sgstAmount,
+        igstAmount,
         totalAmount,
         "Draft",
         req.user.sub,
+        new Date(),
+        Buffer.alloc(8),
       ],
     );
 
     for (const line of calculatedLines) {
+      const lineIntegratedTax = Number(billing.IntegratedTaxPercentage || 0);
+      const lineCgstAmount = lineIntegratedTax > 0 ? 0 : line.lineTax / 2;
+      const lineSgstAmount = lineIntegratedTax > 0 ? 0 : line.lineTax / 2;
+      const lineIgstAmount = lineIntegratedTax > 0 ? line.lineTax : 0;
       await connection.execute(
         `INSERT INTO \`InvoiceDetails\`
          (Id, InvoiceId, ServiceName, Description, Quantity, Unit, SortOrder, UnitRate,
@@ -729,9 +739,9 @@ async function createInvoice(req, res, next) {
           Number(billing.IntegratedTaxPercentage || 0),
           line.lineSubtotal,
           line.lineTax,
-          line.lineTax / 2,
-          line.lineTax / 2,
-          Number(billing.IntegratedTaxPercentage || 0) > 0 ? line.lineTax : 0,
+          lineCgstAmount,
+          lineSgstAmount,
+          lineIgstAmount,
           line.lineTotal,
         ],
       );
@@ -754,6 +764,7 @@ async function createInvoice(req, res, next) {
     });
   } catch (error) {
     await connection.rollback().catch(() => {});
+    console.error("Create billing failed:", error.code || error.name, error.message);
     next(error);
   } finally {
     connection.release();
@@ -1001,8 +1012,8 @@ async function createBilling(req, res, next) {
         BillingDate, CurrencyCode, ServiceDetails, ServiceDescription, DiscountType,
         DiscountValue, Subtotal, DiscountAmount, TaxAmount, GrandTotal, TaxRuleId,
         TaxRuleNameSnapshot, TaxRuleCodeSnapshot, CentralTaxPercentage, StateTaxPercentage,
-        IntegratedTaxPercentage, Status, CreatedByUserId, IsActive)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        IntegratedTaxPercentage, Status, CreatedByUserId, CreatedAt, Version, IsActive)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         billingId,
         billingNumber,
@@ -1029,6 +1040,8 @@ async function createBilling(req, res, next) {
         taxRule ? Number(taxRule.IntegratedTaxPercentage || 0) : 0,
         "Draft",
         req.user.sub,
+        new Date(),
+        Buffer.alloc(8),
         1,
       ],
     );
@@ -1042,8 +1055,8 @@ async function createBilling(req, res, next) {
       await connection.execute(
         `INSERT INTO \`BillingDetails\`
          (Id, BillingRecordId, LineType, JobRole, EmployeeCount, WorkingDays, Description,
-          Quantity, Unit, UnitRate, DiscountAmount, LineAmount, TaxRate, IsActive, IsDeleted)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 1, 0)`,
+          Quantity, Unit, UnitRate, DiscountAmount, LineAmount, TaxRate, SortOrder, IsActive, IsDeleted)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1, 0)`,
         [
           crypto.randomUUID(),
           billingId,
@@ -1057,6 +1070,7 @@ async function createBilling(req, res, next) {
           unitRate,
           lineAmount,
           taxRate,
+          index,
         ],
       );
     }

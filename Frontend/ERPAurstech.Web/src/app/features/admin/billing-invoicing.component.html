@@ -164,7 +164,7 @@
             <button type="button" class="icon-button" aria-label="Close generate invoice" (click)="closeBillingForms()"><mat-icon>close</mat-icon></button>
           </div>
           @if (!approvedBillings().length) {
-            <p class="helper-text">Invoices can be created from approved billing records. No approved billings are currently available.</p>
+            <p class="helper-text">Invoices can be created from existing billing records. No billing records are currently available.</p>
           }
           <div class="form-grid">
             <label>Client <span class="required">*</span>

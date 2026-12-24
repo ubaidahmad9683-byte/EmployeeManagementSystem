@@ -113,8 +113,10 @@ export class BillingInvoicingComponent implements OnInit {
     this.api.getBillings(1, 100, '', '', '', 'newest')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: result => this.approvedBillings.set(result.items.filter(billing => billing.status === 'Approved')),
-        error: error => this.setError(error, 'Approved billing records could not be loaded.'),
+        next: result => this.approvedBillings.set(
+          result.items.filter(billing => billing.status !== 'Cancelled'),
+        ),
+        error: error => this.setError(error, 'Billing records could not be loaded.'),
       });
   }
 
