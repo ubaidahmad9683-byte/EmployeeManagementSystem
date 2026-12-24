@@ -3,7 +3,20 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const frontendDirectory = path.resolve(__dirname, "../../Frontend/ERPAurstech.Web");
+const installResult = spawnSync("npm", ["ci"], {
+  cwd: frontendDirectory,
+  shell: process.platform === "win32",
+  stdio: "inherit",
+});
+
+if (installResult.error) throw installResult.error;
+if (installResult.status !== 0) process.exit(installResult.status || 1);
+
 const angularCli = path.join(frontendDirectory, "node_modules", "@angular", "cli", "bin", "ng.js");
+if (!fs.existsSync(angularCli)) {
+  throw new Error(`Angular CLI was not found at ${angularCli}`);
+}
+
 const buildResult = spawnSync(process.execPath, [angularCli, "build"], {
   cwd: frontendDirectory,
   stdio: "inherit",
