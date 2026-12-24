@@ -3,6 +3,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const path = require("node:path");
+const fs = require("node:fs");
 const apiRouter = require("./routes");
 const errorHandler = require("./middleware/errorHandler");
 const notFound = require("./middleware/notFound");
@@ -44,6 +45,14 @@ app.use("/api/v1/auth", authenticationRateLimiter);
 app.use("/api/v1/client-auth", authenticationRateLimiter);
 app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 app.use("/api", apiRouter);
+app.get("/", (req, res) => {
+  const indexFile = path.join(frontendDirectory, "index.html");
+  if (fs.existsSync(indexFile)) {
+    res.sendFile(indexFile);
+    return;
+  }
+  res.status(200).json({ status: "ok", service: "ERP backend" });
+});
 app.use((req, res, next) => {
   if (req.path === "/api" || req.path.startsWith("/api/")) return next();
   frontendAssets(req, res, next);
