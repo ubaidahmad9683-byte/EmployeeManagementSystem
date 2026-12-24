@@ -840,7 +840,11 @@ async function updatePermission(req, res, next) {
 async function currentPermissions(req, res, next) {
   try {
     const [rows] = await pool.execute("SELECT p.`Key`, rp.`Grant` FROM AspNetUserRoles ur JOIN RolePermissions rp ON rp.RoleId = ur.RoleId JOIN Permissions p ON p.Id = rp.PermissionId WHERE ur.UserId = ?", [req.user.sub]);
-    res.json(rows);
+    res.json({
+      permissions: [...new Set(rows
+        .filter(row => row.Grant !== "No")
+        .map(row => row.Key))],
+    });
   } catch (error) { next(error); }
 }
 

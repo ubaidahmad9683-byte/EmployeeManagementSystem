@@ -52,6 +52,33 @@ test("safety slip list maps joined MySQL rows to the UI contract", async () => {
   }
 });
 
+test("current permissions returns the granted key list expected by the frontend", async () => {
+  const original = pool.execute;
+  pool.execute = async (sql, params) => {
+    assert.match(sql, /SELECT p\.`Key`, rp\.`Grant`/);
+    assert.deepEqual(params, ["admin-user"]);
+    return [[
+      { Key: "SafetySlip.Create", Grant: "Yes" },
+      { Key: "SafetySlip.Read", Grant: "Yes" },
+      { Key: "SafetySlip.Read", Grant: "Yes" },
+      { Key: "SafetySlip.Delete", Grant: "No" },
+    ]];
+  };
+  try {
+    let body;
+    await c.currentPermissions(
+      { user: { sub: "admin-user" } },
+      { json(value) { body = value; } },
+      error => { throw error; },
+    );
+    assert.deepEqual(body, {
+      permissions: ["SafetySlip.Create", "SafetySlip.Read"],
+    });
+  } finally {
+    pool.execute = original;
+  }
+});
+
 test("performance sheet list includes camel-case employee and detail data", async () => {
   const original = pool.execute;
   let callCount = 0;

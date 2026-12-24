@@ -190,6 +190,91 @@ async function billingPdf(req, res, next) {
   } catch (error) { next(error); }
 }
 
+async function safetySlipPdf(req, res, next) {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT s.SlipNumber, s.DocumentDate, s.ApprovalStatus, s.SafetyType,
+              s.Priority, s.WorkLocation, s.WorkDescription, s.WorkCategory,
+              s.WorkStartDate, s.WorkEndDate, s.WorkStartTime, s.WorkEndTime,
+              s.WorkerCount,
+              s.PotentialHazards, s.RiskLevel, s.SafetyPrecautions,
+              s.PpeChecklist, s.PpeInspectionRemarks, s.SafetyChecklist,
+              s.ValidUntil, s.ApprovalDate, s.ApprovalRemarks, s.RejectionReason,
+              p.Title AS ProjectSite, c.CompanyName AS ClientName,
+              d.Name AS DepartmentName,
+              e.EmployeeCode, e.FullName AS EmployeeName,
+              supervisor.FullName AS SupervisorName,
+              safetyOfficer.FullName AS SafetyOfficerName,
+              manager.FullName AS ManagerName,
+              creator.Email AS SubmittedBy,
+              COALESCE(approvedEmployee.FullName, approver.Email) AS ApprovedBy
+       FROM SafetySlips AS s
+       LEFT JOIN PostRecords AS p ON p.Id = s.PostRecordId
+       LEFT JOIN Clients AS c ON c.Id = p.ClientId
+       LEFT JOIN Departments AS d ON d.Id = s.DepartmentId
+       LEFT JOIN Employees AS e ON e.Id = s.EmployeeId
+       LEFT JOIN Employees AS supervisor ON supervisor.Id = s.SupervisorEmployeeId
+       LEFT JOIN Employees AS safetyOfficer ON safetyOfficer.Id = s.SafetyOfficerEmployeeId
+       LEFT JOIN Employees AS manager ON manager.Id = s.ManagerEmployeeId
+       LEFT JOIN Employees AS approvedEmployee ON approvedEmployee.UserId = s.ApprovedByUserId
+       LEFT JOIN AspNetUsers AS creator ON creator.Id = s.CreatedByUserId
+       LEFT JOIN AspNetUsers AS approver ON approver.Id = s.ApprovedByUserId
+       WHERE s.Id = ?
+       LIMIT 1`,
+      [req.params.safetySlipId],
+    );
+    if (!rows.length) return res.status(404).json({ error: "Safety slip not found." });
+    const slip = rows[0];
+    const hazards = Array.isArray(slip.PotentialHazards)
+      ? slip.PotentialHazards.join(", ")
+      : String(slip.PotentialHazards || "");
+    const ppe = typeof slip.PpeChecklist === "string"
+      ? JSON.parse(slip.PpeChecklist || "{}")
+      : slip.PpeChecklist || {};
+    const checkedPpe = Object.entries(ppe)
+      .filter(([, selected]) => selected)
+      .map(([name]) => name)
+      .join(", ");
+    const checklist = typeof slip.SafetyChecklist === "string"
+      ? JSON.parse(slip.SafetyChecklist || "{}")
+      : slip.SafetyChecklist || {};
+    const filename = `${String(slip.SlipNumber || "safety-slip").replace(/[^A-Za-z0-9_-]/g, "-")}.pdf`;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.send(pdfBuffer("Safety Slip / Work Permit", [
+      `Slip No: ${slip.SlipNumber || ""}`,
+      `Status: ${slip.ApprovalStatus || ""}`,
+      `Slip Date: ${slip.DocumentDate || ""}`,
+      `Valid Until: ${slip.ValidUntil || ""}`,
+      `Client: ${slip.ClientName || ""}`,
+      `Project / Site: ${slip.ProjectSite || ""}`,
+      `Department: ${slip.DepartmentName || ""}`,
+      `Employee: ${slip.EmployeeName || ""} (${slip.EmployeeCode || ""})`,
+      `Supervisor: ${slip.SupervisorName || ""}`,
+      `Safety Type: ${slip.SafetyType || ""}`,
+      `Priority: ${slip.Priority || ""}`,
+      `Work Location: ${slip.WorkLocation || ""}`,
+      `Work Category: ${slip.WorkCategory || ""}`,
+      `Work Window: ${slip.WorkStartDate || ""} ${slip.WorkStartTime || ""} - ${slip.WorkEndDate || ""} ${slip.WorkEndTime || ""}`,
+      `Workers: ${slip.WorkerCount || ""}`,
+      `Risk Level: ${slip.RiskLevel || ""}`,
+      `Potential Hazards: ${hazards}`,
+      `Work Description: ${slip.WorkDescription || ""}`,
+      `Safety Precautions: ${slip.SafetyPrecautions || ""}`,
+      `PPE Checklist: ${checkedPpe || "None recorded"}`,
+      `PPE Inspection Remarks: ${slip.PpeInspectionRemarks || ""}`,
+      `Safety Checklist: ${Object.entries(checklist).map(([item, value]) => `${item}: ${value}`).join(", ")}`,
+      `Safety Officer: ${slip.SafetyOfficerName || ""}`,
+      `Manager: ${slip.ManagerName || ""}`,
+      `Submitted By: ${slip.SubmittedBy || ""}`,
+      `Approved By: ${slip.ApprovedBy || ""}`,
+      `Approval Date: ${slip.ApprovalDate || ""}`,
+      `Approval Remarks: ${slip.ApprovalRemarks || ""}`,
+      `Rejection Reason: ${slip.RejectionReason || ""}`,
+    ]));
+  } catch (error) { next(error); }
+}
+
 function statusUpdate(table, idColumn, statusColumn = "Status") {
   if (![table, idColumn, statusColumn].every((value) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(value))) {
     throw new Error("Invalid status update configuration");
@@ -281,4 +366,4 @@ async function uploadDocument(req, res, next) {
   } catch (error) { next(error); }
 }
 
-module.exports = { report, billingDashboard, revenueTrend, exportReport, outstanding, invoicePdf, billingPdf, statusUpdate, sendAttachment, sendLinkedAttachment, sendDirectAttachment, publicResume, uploadDocument };
+module.exports = { report, billingDashboard, revenueTrend, exportReport, outstanding, invoicePdf, billingPdf, safetySlipPdf, statusUpdate, sendAttachment, sendLinkedAttachment, sendDirectAttachment, publicResume, uploadDocument };

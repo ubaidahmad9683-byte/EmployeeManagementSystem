@@ -32,7 +32,7 @@
       <section class="workflow-card editor-card">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">New record</p>
+            <p class="eyebrow">{{ editingSafetyId() ? 'Update record' : 'New record' }}</p>
             <h2>{{ editorTitle() }}</h2>
           </div>
           <button mat-icon-button type="button" aria-label="Close safety slip form" (click)="cancelEditor()">
@@ -40,60 +40,296 @@
           </button>
         </div>
 
-        <form [formGroup]="safetyForm" (ngSubmit)="saveSafetySlip()">
-          <div class="form-grid safety-form-grid">
-            <mat-form-field appearance="outline">
-              <mat-label>Client</mat-label>
-              <select matNativeControl formControlName="clientId" required>
-                <option value="">{{ clientsLoading() ? 'Loading clients…' : 'Select a client' }}</option>
-                @for (client of clients(); track client.id) {
-                  <option [value]="client.id">{{ client.companyName }}</option>
-                }
-              </select>
-              <mat-error>Select a client.</mat-error>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Employee ID (optional)</mat-label>
-              <select matNativeControl formControlName="employeeId">
-                <option value="">{{ employeesLoading() ? 'Loading employees…' : 'Not linked to an employee' }}</option>
-                @for (employee of employees(); track employee.id) {
-                  <option [value]="employee.id">{{ employee.employeeCode }} · {{ employee.fullName }}</option>
-                }
-              </select>
-            </mat-form-field>
-
-            <app-date-input label="Document date" [required]="true" formControlName="documentDate" />
-
-            <mat-form-field appearance="outline" class="wide-field">
-              <mat-label>Post details / title</mat-label>
-              <input matInput formControlName="title" maxlength="180" required>
-              <mat-error>Enter a post title.</mat-error>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" class="wide-field">
-              <mat-label>Post description</mat-label>
-              <textarea matInput rows="3" formControlName="details" maxlength="2000"></textarea>
-              <mat-hint align="end">{{ safetyForm.controls.details.value.length }} / 2000</mat-hint>
-            </mat-form-field>
-
-            <div class="upload-field wide-field">
-              <label for="safety-document">Document attachment <span>(PDF, PNG or JPEG; up to 10 MB)</span></label>
-              <input id="safety-document" type="file" accept=".pdf,.png,.jpg,.jpeg" (change)="selectSafetyFile($event)">
-              @if (safetyFile(); as file) {
-                <p class="file-selection"><mat-icon>attach_file</mat-icon>{{ file.name }}</p>
-              }
-              <p class="field-help">Document ID, safety slip number, creator and approval status are generated or recorded automatically.</p>
+        <form [formGroup]="safetyForm" (ngSubmit)="saveSafetySlip('Pending')">
+          <section class="safety-section">
+            <div class="safety-section-heading">
+              <h3>A. Basic Information</h3>
+              <p>Slip number is generated automatically when this permit is saved.</p>
             </div>
-          </div>
+            <div class="form-grid safety-form-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Safety Slip Number</mat-label>
+                <input matInput [value]="editingSafetySlipNumber() || 'Generated on save'" readonly>
+              </mat-form-field>
+              <app-date-input label="Slip Date" [required]="true" formControlName="slipDate" />
+              <mat-form-field appearance="outline">
+                <mat-label>Safety Slip Type</mat-label>
+                <mat-select formControlName="safetyType" required>
+                  @for (type of safetyTypes; track type) { <mat-option [value]="type">{{ type }}</mat-option> }
+                </mat-select>
+                <mat-error>Select a safety slip type.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Priority</mat-label>
+                <mat-select formControlName="priority" required>
+                  <mat-option value="Low">Low</mat-option>
+                  <mat-option value="Medium">Medium</mat-option>
+                  <mat-option value="High">High</mat-option>
+                  <mat-option value="Urgent">Urgent</mat-option>
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Department</mat-label>
+                <mat-select formControlName="departmentId" required>
+                  @for (department of departments(); track department.id) {
+                    <mat-option [value]="department.id">{{ department.name }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error>Select a department.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Client Name</mat-label>
+                <mat-select formControlName="clientId" required (selectionChange)="onSafetyClientChange()">
+                  <mat-option value="">{{ clientsLoading() ? 'Loading clients…' : 'Select a client' }}</mat-option>
+                  @for (client of clients(); track client.id) {
+                    <mat-option [value]="client.id">{{ client.companyName }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error>Select a client.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Project / Site Name</mat-label>
+                <mat-select formControlName="projectSiteId" required (selectionChange)="onSafetyProjectChange()">
+                  <mat-option value="__new__">Add a new project / site</mat-option>
+                  @for (site of projectSites(); track site.id) {
+                    <mat-option [value]="site.id">{{ site.name }}</mat-option>
+                  }
+                </mat-select>
+                <mat-hint>{{ projectsLoading() ? 'Loading sites…' : 'Choose an existing site or add one.' }}</mat-hint>
+              </mat-form-field>
+              @if (safetyForm.controls.projectSiteId.value === '__new__') {
+                <mat-form-field appearance="outline">
+                  <mat-label>New Project / Site Name</mat-label>
+                  <input matInput formControlName="projectSiteName" maxlength="180" required>
+                  <mat-error>Enter the project or site name.</mat-error>
+                </mat-form-field>
+              }
+              <mat-form-field appearance="outline" class="wide-field">
+                <mat-label>Work Location</mat-label>
+                <input matInput formControlName="workLocation" maxlength="300" required>
+                <mat-error>Enter the work location.</mat-error>
+              </mat-form-field>
+            </div>
+          </section>
+
+          <section class="safety-section">
+            <div class="safety-section-heading"><h3>B. Employee Information</h3></div>
+            <div class="form-grid safety-form-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Employee Name</mat-label>
+                <mat-select formControlName="employeeId" required (selectionChange)="onSafetyEmployeeChange()">
+                  @for (employee of employees(); track employee.id) {
+                    <mat-option [value]="employee.id">{{ employee.employeeCode }} · {{ employee.fullName }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error>Select an employee.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Employee ID</mat-label>
+                <input matInput [value]="selectedSafetyEmployee()?.employeeCode || ''" readonly>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Designation</mat-label>
+                <input matInput [value]="selectedSafetyEmployee()?.designationName || ''" readonly>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Employee Department</mat-label>
+                <input matInput [value]="selectedSafetyEmployee()?.departmentName || ''" readonly>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Mobile Number</mat-label>
+                <input matInput [value]="selectedSafetyEmployee()?.mobileNumber || ''" readonly>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Supervisor Name</mat-label>
+                <mat-select formControlName="supervisorEmployeeId" required>
+                  @for (employee of employees(); track employee.id) {
+                    <mat-option [value]="employee.id">{{ employee.employeeCode }} · {{ employee.fullName }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error>Select a supervisor.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Number of Workers</mat-label>
+                <input matInput type="number" min="1" step="1" formControlName="workerCount" required>
+                <mat-error>Enter at least one worker.</mat-error>
+              </mat-form-field>
+            </div>
+          </section>
+
+          <section class="safety-section">
+            <div class="safety-section-heading"><h3>C. Work Details</h3></div>
+            <div class="form-grid safety-form-grid">
+              <mat-form-field appearance="outline" class="wide-field">
+                <mat-label>Work Description</mat-label>
+                <textarea matInput rows="3" formControlName="workDescription" maxlength="2000" required></textarea>
+                <mat-error>Enter the work description.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Work Category</mat-label>
+                <mat-select formControlName="workCategory" required>
+                  @for (category of ['General', 'Electrical', 'Work at Height', 'Hot Work', 'Confined Space', 'Excavation', 'Heavy Equipment', 'Lifting Operations', 'Maintenance', 'Chemical Handling']; track category) {
+                    <mat-option [value]="category">{{ category }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error>Select a work category.</mat-error>
+              </mat-form-field>
+              <app-date-input label="Work Start Date" [required]="true" formControlName="workStartDate" />
+              <app-date-input label="Work End Date" [required]="true" formControlName="workEndDate" />
+              <mat-form-field appearance="outline">
+                <mat-label>Work Start Time</mat-label>
+                <input matInput type="time" formControlName="workStartTime" required>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Work End Time</mat-label>
+                <input matInput type="time" formControlName="workEndTime" required>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Potential Hazards</mat-label>
+                <mat-select formControlName="potentialHazards" multiple required>
+                  @for (hazard of safetyHazards; track hazard) {
+                    <mat-option [value]="hazard">{{ hazard }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error>Select one or more potential hazards.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Risk Level</mat-label>
+                <mat-select formControlName="riskLevel" required>
+                  <mat-option value="Low">Low</mat-option>
+                  <mat-option value="Medium">Medium</mat-option>
+                  <mat-option value="High">High</mat-option>
+                  <mat-option value="Critical">Critical</mat-option>
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="wide-field">
+                <mat-label>Safety Precautions</mat-label>
+                <textarea matInput rows="3" formControlName="safetyPrecautions" maxlength="4000" required></textarea>
+                <mat-error>Enter the safety precautions.</mat-error>
+              </mat-form-field>
+            </div>
+            @if (safetyForm.hasError('invalidWorkWindow')) {
+              <p class="inline-error" role="alert">The work end date and time must be after the start date and time.</p>
+            }
+          </section>
+
+          <section class="safety-section">
+            <div class="safety-section-heading">
+              <h3>D. Safety Equipment / PPE Checklist</h3>
+              <p>Select the equipment that is required and inspected for this work.</p>
+            </div>
+            <div class="ppe-grid">
+              @for (item of safetyPpe; track item.key) {
+                <mat-checkbox [formControlName]="item.key">{{ item.label }}</mat-checkbox>
+              }
+            </div>
+            <mat-form-field appearance="outline" class="wide-field">
+              <mat-label>PPE Inspection Remarks</mat-label>
+              <textarea matInput rows="2" formControlName="ppeInspectionRemarks" maxlength="2000"></textarea>
+            </mat-form-field>
+          </section>
+
+          <section class="safety-section">
+            <div class="safety-section-heading"><h3>E. Safety Checklist</h3></div>
+            <div class="checklist-grid">
+              @for (item of safetyChecklist; track item.key) {
+                <mat-form-field appearance="outline">
+                  <mat-label>{{ item.label }}</mat-label>
+                  <mat-select [formControlName]="item.key" required>
+                    <mat-option value="Yes">Yes</mat-option>
+                    <mat-option value="No">No</mat-option>
+                    <mat-option value="N/A">N/A</mat-option>
+                  </mat-select>
+                  <mat-error>Select Yes, No or N/A.</mat-error>
+                </mat-form-field>
+              }
+            </div>
+          </section>
+
+          <section class="safety-section">
+            <div class="safety-section-heading">
+              <h3>F. Documents &amp; Attachments</h3>
+              <p>PDF, PNG or JPEG files; 10 MB per file and 30 MB total.</p>
+            </div>
+            <div class="document-grid">
+              @for (documentType of safetyDocumentTypes; track documentType.type) {
+                <div class="upload-field">
+                  <label [for]="'safety-file-' + $index">
+                    {{ documentType.type }}
+                    @if (documentType.multiple) { <span>(multiple files)</span> }
+                  </label>
+                  <input
+                    [id]="'safety-file-' + $index"
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    [multiple]="documentType.multiple"
+                    (change)="selectSafetyDocuments($event, documentType.type)">
+                  @for (file of safetyFiles()[documentType.type]; track $index; let fileIndex = $index) {
+                    <p class="file-selection">
+                      <mat-icon>attach_file</mat-icon>{{ file.name }}
+                      <button mat-icon-button type="button" aria-label="Remove selected file" (click)="removeSafetyFile(documentType.type, fileIndex)">
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </p>
+                  }
+                </div>
+              }
+            </div>
+            <mat-form-field appearance="outline" class="wide-field">
+              <mat-label>Remarks</mat-label>
+              <textarea matInput rows="2" formControlName="remarks" maxlength="2000"></textarea>
+            </mat-form-field>
+          </section>
+
+          <section class="safety-section">
+            <div class="safety-section-heading">
+              <h3>G. Approval Information</h3>
+              <p>Approval date, decision remarks and rejection reason are recorded during review.</p>
+            </div>
+            <div class="form-grid safety-form-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Submitted By</mat-label>
+                <input matInput [value]="submittedByValue()" readonly>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Safety Officer</mat-label>
+                <mat-select formControlName="safetyOfficerEmployeeId" required>
+                  @for (employee of employees(); track employee.id) {
+                    <mat-option [value]="employee.id">{{ employee.employeeCode }} · {{ employee.fullName }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error>Select a safety officer.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Manager Approval</mat-label>
+                <mat-select formControlName="managerEmployeeId" required>
+                  @for (employee of employees(); track employee.id) {
+                    <mat-option [value]="employee.id">{{ employee.employeeCode }} · {{ employee.fullName }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error>Select a manager.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Approval Status</mat-label>
+                <input matInput [value]="editingSafetyStatus() || 'Pending on submission'" readonly>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Approval Date</mat-label>
+                <input matInput [value]="editingSafetyApprovalDate() | appDate" readonly>
+              </mat-form-field>
+            </div>
+          </section>
 
           @if (lookupError()) {
             <p class="inline-error" role="alert">{{ lookupError() }}</p>
           }
           <div class="form-actions">
             <button mat-button type="button" class="secondary-button" (click)="cancelEditor()">Cancel</button>
+            <button mat-stroked-button type="button" [disabled]="safetyForm.invalid || saving()" (click)="saveSafetySlip('Draft')">
+              Save Draft
+            </button>
             <button mat-flat-button color="primary" type="submit" [disabled]="safetyForm.invalid || saving()">
-              {{ saving() ? 'Saving…' : 'Create safety slip' }}
+              {{ saving() ? 'Saving…' : editingSafetyId() ? 'Save Changes' : 'Submit for Approval' }}
             </button>
           </div>
         </form>
@@ -125,62 +361,71 @@
         </div>
 
         <div class="table-scroll">
-          <table class="records-table">
+          <table class="records-table safety-records">
             <thead>
               <tr>
                 <th>#</th>
-                <th>Safety Slip No.</th>
-                <th>Client / Post</th>
+                <th>Slip Number</th>
+                <th>Employee Name</th>
                 <th>Employee ID</th>
-                <th>Document Date</th>
-                <th>Document</th>
-                <th>Created By</th>
-                <th>Approval Status</th>
+                <th>Client Name</th>
+                <th>Project / Site</th>
+                <th>Safety Type</th>
+                <th>Issue Date</th>
+                <th>Valid Until</th>
+                <th>Approved By</th>
+                <th>Status</th>
                 @if (activeTab() !== 'posts') { <th>Actions</th> }
               </tr>
             </thead>
             <tbody>
               @for (row of safetySlips(); track row.id; let index = $index) {
                 @if (
-                  matchesSearch(row.slipNumber, row.clientName, row.title, row.employeeId, row.createdByEmail, row.status)
+                  matchesSearch(row.slipNumber, row.clientName, row.projectSiteName, row.employeeName, row.employeeCode, row.safetyType, row.status)
                   && (activeTab() !== 'documents' || row.documentAvailable)
                 ) {
                   <tr>
                     <td>{{ index + 1 }}</td>
                     <td><strong>{{ row.slipNumber }}</strong><small class="sub-cell">ID {{ row.id }}</small></td>
-                    <td><strong>{{ row.clientName }}</strong><small class="sub-cell">{{ row.title }}</small></td>
-                    <td>{{ row.employeeId || '—' }}</td>
-                    <td>{{ row.documentDate | appDate }}</td>
-                    <td>
-                      <span class="document-state" [class.document-ready]="row.documentAvailable">
-                        <mat-icon>{{ row.documentAvailable ? 'attach_file' : 'remove' }}</mat-icon>
-                        {{ row.documentAvailable ? 'Available' : 'No document' }}
-                      </span>
-                    </td>
-                    <td>{{ row.createdByEmail || '—' }}</td>
-                    <td><span class="status-pill {{ row.status.toLowerCase() }}">{{ row.status }}</span></td>
+                    <td>{{ row.employeeName || '—' }}</td>
+                    <td>{{ row.employeeCode || '—' }}</td>
+                    <td>{{ row.clientName || '—' }}</td>
+                    <td>{{ row.projectSiteName || '—' }}</td>
+                    <td>{{ row.safetyType || '—' }}</td>
+                    <td>{{ row.slipDate | appDate }}</td>
+                    <td>{{ row.validUntil | appDate }}</td>
+                    <td>{{ row.approvedByName || '—' }}</td>
+                    <td><span class="status-pill {{ row.status.toLowerCase().replace(' ', '-') }}">{{ row.status }}</span></td>
                     @if (activeTab() !== 'posts') {
                       <td>
                         <div class="row-actions">
+                          <button mat-button type="button" class="text-action" (click)="toggleSafetyDetails(row)">
+                            {{ expandedSafetyId() === row.id ? 'Hide' : 'View' }}
+                          </button>
                           <button mat-button type="button" class="text-action" (click)="toggleSafetyHistory(row)">View history</button>
-                          @if (row.status === 'Pending' && allows('SafetySlip.Approve')) {
-                            <button mat-button type="button" class="text-action approve-action" (click)="reviewSafety(row, 'Approved')">Approve</button>
+                          @if (['Draft', 'Pending', 'Rejected'].includes(row.approvalStatus) && allows('SafetySlip.Update')) {
+                            <button mat-button type="button" class="text-action" (click)="editSafetySlip(row)">Edit</button>
                           }
-                          @if (row.status === 'Pending' && allows('SafetySlip.Reject')) {
-                            <button mat-button type="button" class="text-action reject-action" (click)="reviewSafety(row, 'Rejected')">Reject</button>
+                          @if (row.approvalStatus === 'Draft' && allows('SafetySlip.Update')) {
+                            <button mat-button type="button" class="text-action approve-action" (click)="beginSafetyReview(row, 'Pending')">Submit</button>
                           }
-                          @if (row.status === 'Pending' && !row.attachmentId && allows('SafetySlip.Update')) {
-                            <label class="upload-row-action" [class.uploading]="uploadingSafetyId() === row.id">
-                              {{ uploadingSafetyId() === row.id ? 'Uploading…' : 'Upload' }}
-                              <input
-                                type="file"
-                                accept=".pdf,.png,.jpg,.jpeg"
-                                [disabled]="uploadingSafetyId() === row.id"
-                                (change)="uploadSafetyDocument($event, row)">
-                            </label>
+                          @if (row.approvalStatus === 'Pending' && allows('SafetySlip.Approve')) {
+                            <button mat-button type="button" class="text-action" (click)="beginSafetyReview(row, 'Under Inspection')">Inspect</button>
                           }
-                          @if (row.documentAvailable && allows('SafetySlip.Download')) {
-                            <button mat-icon-button type="button" aria-label="Download safety slip document" (click)="downloadSafetyDocument(row)">
+                          @if (row.approvalStatus === 'Under Inspection' && allows('SafetySlip.Approve')) {
+                            <button mat-button type="button" class="text-action approve-action" (click)="beginSafetyReview(row, 'Approved')">Approve</button>
+                          }
+                          @if (['Pending', 'Under Inspection'].includes(row.approvalStatus) && allows('SafetySlip.Reject')) {
+                            <button mat-button type="button" class="text-action reject-action" (click)="beginSafetyReview(row, 'Rejected')">Reject</button>
+                          }
+                          @if (row.approvalStatus === 'Approved' && allows('SafetySlip.Update')) {
+                            <button mat-button type="button" class="text-action" (click)="beginSafetyReview(row, 'Closed')">Close</button>
+                          }
+                          @if (row.approvalStatus === 'Rejected' && allows('SafetySlip.Update')) {
+                            <button mat-button type="button" class="text-action approve-action" (click)="beginSafetyReview(row, 'Pending')">Resubmit</button>
+                          }
+                          @if (allows('SafetySlip.Download')) {
+                            <button mat-icon-button type="button" aria-label="Download safety slip PDF" (click)="downloadSafetyPdf(row)">
                               <mat-icon>download</mat-icon>
                             </button>
                           }
@@ -188,14 +433,88 @@
                       </td>
                     }
                   </tr>
+                  @if (expandedSafetyId() === row.id && activeTab() !== 'posts') {
+                    <tr class="detail-row">
+                      <td colspan="12">
+                        <section class="safety-detail">
+                          <div class="detail-grid">
+                            <div><span>Priority</span><strong>{{ row.priority || '—' }}</strong></div>
+                            <div><span>Department</span><strong>{{ row.departmentName || '—' }}</strong></div>
+                            <div><span>Work Location</span><strong>{{ row.workLocation || '—' }}</strong></div>
+                            <div><span>Supervisor</span><strong>{{ row.supervisorName || '—' }}</strong></div>
+                            <div><span>Workers</span><strong>{{ row.workerCount || '—' }}</strong></div>
+                            <div><span>Work Window</span><strong>{{ row.workStartDate | appDate }} {{ row.workStartTime?.slice(0, 5) }} – {{ row.workEndDate | appDate }} {{ row.workEndTime?.slice(0, 5) }}</strong></div>
+                            <div><span>Risk Level</span><strong>{{ row.riskLevel || '—' }}</strong></div>
+                            <div><span>Safety Officer</span><strong>{{ row.safetyOfficerName || '—' }}</strong></div>
+                            <div><span>Manager</span><strong>{{ row.managerName || '—' }}</strong></div>
+                            <div><span>Submitted By</span><strong>{{ row.submittedBy || '—' }}</strong></div>
+                            <div><span>Approval Date</span><strong>{{ row.approvalDate | appDate }}</strong></div>
+                            <div><span>Hazards</span><strong>{{ row.potentialHazards.join(', ') || '—' }}</strong></div>
+                          </div>
+                          <p><strong>Work Description:</strong> {{ row.workDescription || '—' }}</p>
+                          <p><strong>Safety Precautions:</strong> {{ row.safetyPrecautions || '—' }}</p>
+                          @if (row.rejectionReason) { <p class="inline-error"><strong>Rejection reason:</strong> {{ row.rejectionReason }}</p> }
+                          @if (row.approvalRemarks) { <p><strong>Approval remarks:</strong> {{ row.approvalRemarks }}</p> }
+                          <div class="safety-detail-documents">
+                            <strong>Documents</strong>
+                            @if (row.documents.length) {
+                              @for (file of row.documents; track file.id) {
+                                <button mat-button type="button" class="text-action" (click)="downloadSafetyDocument(row, file)">
+                                  <mat-icon>download</mat-icon>{{ file.documentType }} · {{ file.originalFileName }} · {{ file.scanStatus }}
+                                </button>
+                              }
+                            } @else if (row.attachmentId) {
+                              <button mat-button type="button" class="text-action" (click)="downloadSafetyDocument(row)">Download legacy attachment</button>
+                            } @else { <span>No documents attached.</span> }
+                          </div>
+                        </section>
+                      </td>
+                    </tr>
+                  }
+                  @if (reviewingSafetyId() === row.id && activeTab() !== 'posts') {
+                    <tr class="detail-row">
+                      <td colspan="12">
+                        <form class="safety-review-form" [formGroup]="safetyReviewForm" (ngSubmit)="saveSafetyReview(row)">
+                          <h3>Review · {{ row.slipNumber }}</h3>
+                          <div class="form-grid safety-form-grid">
+                            <mat-form-field appearance="outline">
+                              <mat-label>Approval Status</mat-label>
+                              <mat-select formControlName="status" (selectionChange)="updateSafetyReviewStatus($event.value)">
+                                @for (status of safetyReviewOptions(row); track status) {
+                                  <mat-option [value]="status">{{ status }}</mat-option>
+                                }
+                              </mat-select>
+                            </mat-form-field>
+                            @if (safetyReviewForm.controls.status.value === 'Rejected') {
+                              <mat-form-field appearance="outline" class="wide-field">
+                                <mat-label>Rejection Reason</mat-label>
+                                <textarea matInput rows="2" formControlName="rejectionReason" maxlength="2000" required></textarea>
+                                <mat-error>Enter a reason for rejection.</mat-error>
+                              </mat-form-field>
+                            }
+                            <mat-form-field appearance="outline" class="wide-field">
+                              <mat-label>Approval Remarks</mat-label>
+                              <textarea matInput rows="2" formControlName="approvalRemarks" maxlength="2000"></textarea>
+                            </mat-form-field>
+                          </div>
+                          <div class="form-actions">
+                            <button mat-button type="button" class="secondary-button" (click)="cancelSafetyReview()">Cancel</button>
+                            <button mat-flat-button color="primary" type="submit" [disabled]="safetyReviewForm.invalid || saving()">
+                              {{ saving() ? 'Saving…' : 'Save review' }}
+                            </button>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
+                  }
                   @if (historySlipId() === row.id) {
                     <tr class="history-row">
-                      <td [attr.colspan]="activeTab() === 'posts' ? 8 : 9">
+                      <td [attr.colspan]="activeTab() === 'posts' ? 11 : 12">
                         <section class="history-panel" aria-label="Safety slip history">
                           <div>
                             <h3>History · {{ row.slipNumber }}</h3>
                             <p>Document ID: {{ row.id }}</p>
-                            <p>Created {{ row.createdAt | appDate }} by {{ row.createdByEmail || '—' }}</p>
+                            <p>Created {{ row.createdAt | appDate }} by {{ row.submittedBy || '—' }}</p>
                             <p>Current status: <strong>{{ row.status }}</strong></p>
                           </div>
                           @if (historyLoading()) {
@@ -208,7 +527,9 @@
                                 <li>
                                   <time>{{ entry.occurredAt | appDate }}</time>
                                   <strong>{{ historyAction(entry.action) }}</strong>
+                                  <span>{{ entry.status }}</span>
                                   <span>{{ entry.actorEmail || 'System' }}</span>
+                                  @if (entry.rejectionReason) { <small>{{ entry.rejectionReason }}</small> }
                                   @if (entry.changes) { <small>{{ entry.changes }}</small> }
                                 </li>
                               }

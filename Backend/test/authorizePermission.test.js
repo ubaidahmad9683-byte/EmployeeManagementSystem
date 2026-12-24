@@ -52,6 +52,27 @@ test("permission middleware requires an unscoped grant for All policies", async 
   assert.equal(nextCalled, false);
 });
 
+test("permission middleware accepts any of several granted permissions", async () => {
+  let nextCalled = false;
+  const db = {
+    async query(statement, parameters) {
+      assert.match(statement, /`p`\.`Key` IN \(\?, \?\)/);
+      assert.deepEqual(parameters, ["Admin", "SafetySlip.Create", "SafetySlip.Update"]);
+      return [[{ allowed: 1 }]];
+    },
+  };
+  await authorizePermission(
+    ["SafetySlip.Create", "SafetySlip.Update"],
+    "All",
+    db,
+  )(
+    { user: { role: "Admin" } },
+    createResponse(),
+    () => { nextCalled = true; },
+  );
+  assert.equal(nextCalled, true);
+});
+
 test("permission middleware denies tokens without roles", async () => {
   let queryCalled = false;
   const response = createResponse();

@@ -40,7 +40,7 @@ describe('AdminBrsManagementComponent', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
-  it('opens the safety slip form inline with the requested document fields', () => {
+  it('opens the safety slip form with the permit and approval sections', () => {
     const fixture = TestBed.createComponent(AdminBrsManagementComponent);
     fixture.detectChanges();
 
@@ -51,8 +51,11 @@ describe('AdminBrsManagementComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Document attachment');
-    expect(fixture.nativeElement.textContent).toContain('Document ID');
+    expect(fixture.nativeElement.textContent).toContain('A. Basic Information');
+    expect(fixture.nativeElement.textContent).toContain('B. Employee Information');
+    expect(fixture.nativeElement.textContent).toContain('D. Safety Equipment / PPE Checklist');
+    expect(fixture.nativeElement.textContent).toContain('G. Approval Information');
+    expect(fixture.nativeElement.textContent).toContain('Safety Training Certificate');
   });
 
   it('loads Performance Management through its configured route key', () => {

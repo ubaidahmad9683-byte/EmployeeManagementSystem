@@ -4,13 +4,16 @@ import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSelectModule } from '@angular/material/select';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
 import { AppDatePipe } from '../../core/app-date.pipe';
 import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 
 const PERFORMANCE_CRITERIA = [
   { key: 'Attendance', label: 'Attendance' },
@@ -23,24 +26,81 @@ const PERFORMANCE_CRITERIA = [
 
 interface SafetySlipRecord {
   id: string;
-  clientId: string;
+  projectSiteId: string | null;
+  projectSiteName: string;
+  clientId: string | null;
+  clientName: string;
   employeeId: string | null;
+  employeeCode: string | null;
+  employeeName: string | null;
+  designationName: string | null;
+  employeeDepartmentName: string | null;
+  supervisorEmployeeId: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  safetyType: string | null;
+  priority: string | null;
+  workLocation: string | null;
+  supervisorName: string | null;
+  workerCount: number | null;
+  workDescription: string | null;
+  workCategory: string | null;
+  workStartDate: string | null;
+  workEndDate: string | null;
+  workStartTime: string | null;
+  workEndTime: string | null;
+  potentialHazards: string[];
+  riskLevel: string | null;
+  safetyPrecautions: string | null;
+  ppeChecklist: Record<string, boolean>;
+  ppeInspectionRemarks: string | null;
+  safetyChecklist: Record<string, string>;
+  safetyOfficerName: string | null;
+  safetyOfficerEmployeeId: string | null;
+  managerName: string | null;
+  managerEmployeeId: string | null;
+  approvalDate: string | null;
+  approvedByName: string | null;
+  approvalRemarks: string | null;
+  rejectionReason: string | null;
+  validUntil: string;
+  remarks: string | null;
   attachmentId: string | null;
   documentAvailable: boolean;
-  clientName: string;
-  title: string;
-  details: string | null;
+  documents: SafetySlipDocument[];
   slipNumber: string;
+  slipDate: string;
   documentDate: string;
+  approvalStatus: string;
   status: string;
   createdAt: string;
-  createdByEmail: string;
+  submittedBy: string;
+}
+
+interface SafetySlipDocument {
+  id: string;
+  documentType: string;
+  originalFileName: string;
+  mediaType: string;
+  scanStatus: string;
+}
+
+interface ProjectSiteOption {
+  id: string;
+  name: string;
+}
+
+interface DepartmentOption {
+  id: string;
+  name: string;
 }
 
 interface SafetySlipHistoryEntry {
   action: string;
+  status: string;
   occurredAt: string;
   actorEmail: string | null;
+  rejectionReason: string | null;
   changes: string | null;
 }
 
@@ -87,6 +147,10 @@ interface EmployeeOption {
   id: string;
   employeeCode: string;
   fullName: string;
+  mobileNumber: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  designationName: string | null;
   employmentStatus: string;
 }
 
@@ -99,16 +163,84 @@ interface ClientOption {
   companyName: string;
 }
 
+interface SafetySlipLookupsResponse {
+  clients: ClientOption[];
+  departments: DepartmentOption[];
+  employees: EmployeeOption[];
+  submittedBy: string;
+}
+
+type SafetySlipDocumentType =
+  | 'Employee ID Proof'
+  | 'Safety Training Certificate'
+  | 'Risk Assessment Document'
+  | 'Site Inspection Photos'
+  | 'Other Supporting Documents';
+
+const SAFETY_TYPES = [
+  'General Safety Permit',
+  'Work at Height Permit',
+  'Electrical Work Permit',
+  'Hot Work Permit',
+  'Confined Space Entry Permit',
+  'Excavation Work Permit',
+  'Heavy Equipment Operation',
+  'Lifting Operations Permit',
+  'Maintenance Work Permit',
+  'Chemical Handling Permit',
+];
+
+const SAFETY_HAZARDS = [
+  'Working at height',
+  'Electrical exposure',
+  'Hot work / fire',
+  'Confined space',
+  'Excavation or trench',
+  'Heavy equipment',
+  'Lifting operations',
+  'Falling objects',
+  'Chemical exposure',
+  'Noise exposure',
+  'Manual handling',
+  'Slips, trips or falls',
+];
+
+const SAFETY_PPE = [
+  { key: 'helmet', label: 'Safety Helmet' },
+  { key: 'safetyShoes', label: 'Safety Shoes' },
+  { key: 'safetyGloves', label: 'Safety Gloves' },
+  { key: 'safetyGoggles', label: 'Safety Goggles' },
+  { key: 'reflectiveJacket', label: 'Reflective Jacket' },
+  { key: 'safetyHarness', label: 'Safety Harness' },
+  { key: 'respirator', label: 'Face Mask / Respirator' },
+  { key: 'earProtection', label: 'Ear Protection' },
+  { key: 'fireExtinguisher', label: 'Fire Extinguisher' },
+  { key: 'firstAidKit', label: 'First Aid Kit' },
+] as const;
+
+const SAFETY_CHECKLIST = [
+  { key: 'workplaceInspected', label: 'Workplace inspected' },
+  { key: 'emergencyExitAvailable', label: 'Emergency exit available' },
+  { key: 'firstAidAvailable', label: 'First aid available' },
+  { key: 'fireSafetyChecked', label: 'Fire safety checked' },
+  { key: 'electricalSafetyChecked', label: 'Electrical safety checked' },
+  { key: 'warningSignsDisplayed', label: 'Proper warning signs displayed' },
+  { key: 'workersBriefed', label: 'Workers briefed on safety' },
+] as const;
+
 @Component({
   selector: 'app-admin-brs-management',
   imports: [
     AppDateInputComponent,
     AppDatePipe,
     MatButtonModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatSelectModule,
     ReactiveFormsModule,
+    SearchableDropdownModule,
   ],
   templateUrl: './admin-brs-management.component.html',
   styleUrl: './admin-brs-management.component.scss',
@@ -130,6 +262,7 @@ export class AdminBrsManagementComponent {
   protected readonly lookupError = signal('');
   protected readonly employeesLoading = signal(true);
   protected readonly clientsLoading = signal(true);
+  protected readonly projectsLoading = signal(false);
   protected readonly editorOpen = signal(false);
   protected readonly editorTitle = signal('Create record');
   protected readonly activeTab = signal('slips');
@@ -139,16 +272,41 @@ export class AdminBrsManagementComponent {
   protected readonly referrals = signal<ReferralRecord[]>([]);
   protected readonly employees = signal<EmployeeOption[]>([]);
   protected readonly clients = signal<ClientOption[]>([]);
+  protected readonly departments = signal<DepartmentOption[]>([]);
+  protected readonly projectSites = signal<ProjectSiteOption[]>([]);
+  protected readonly submittedBy = signal('');
+  protected readonly editingSafetyId = signal<string | null>(null);
+  protected readonly expandedSafetyId = signal<string | null>(null);
+  protected readonly reviewingSafetyId = signal<string | null>(null);
+  protected readonly safetyFiles = signal<Record<SafetySlipDocumentType, File[]>>({
+    'Employee ID Proof': [],
+    'Safety Training Certificate': [],
+    'Risk Assessment Document': [],
+    'Site Inspection Photos': [],
+    'Other Supporting Documents': [],
+  });
   protected readonly editingPerformanceId = signal<string | null>(null);
   protected readonly reviewingPerformanceId = signal<string | null>(null);
   protected readonly rewardReferralId = signal<string | null>(null);
-  protected readonly safetyFile = signal<File | null>(null);
-  protected readonly uploadingSafetyId = signal<string | null>(null);
   protected readonly historySlipId = signal<string | null>(null);
   protected readonly historyEntries = signal<SafetySlipHistoryEntry[]>([]);
   protected readonly historyLoading = signal(false);
   protected readonly historyError = signal(false);
   protected readonly performanceCriteria = PERFORMANCE_CRITERIA;
+  protected readonly safetyTypes = SAFETY_TYPES;
+  protected readonly safetyHazards = SAFETY_HAZARDS;
+  protected readonly safetyPpe = SAFETY_PPE;
+  protected readonly safetyChecklist = SAFETY_CHECKLIST;
+  protected readonly safetyDocumentTypes: ReadonlyArray<{
+    type: SafetySlipDocumentType;
+    multiple: boolean;
+  }> = [
+    { type: 'Employee ID Proof', multiple: false },
+    { type: 'Safety Training Certificate', multiple: false },
+    { type: 'Risk Assessment Document', multiple: false },
+    { type: 'Site Inspection Photos', multiple: true },
+    { type: 'Other Supporting Documents', multiple: true },
+  ];
   protected readonly referralCategories = [
     { label: 'Water Bottle', value: 'Water Bottle' },
     { label: 'Attendance', value: 'Attendance' },
@@ -161,10 +319,64 @@ export class AdminBrsManagementComponent {
 
   protected readonly safetyForm = this.fb.group({
     clientId: ['', Validators.required],
-    employeeId: [''],
-    title: ['', [Validators.required, Validators.maxLength(180)]],
-    details: ['', Validators.maxLength(2000)],
-    documentDate: ['', Validators.required],
+    projectSiteId: ['__new__', Validators.required],
+    projectSiteName: ['', Validators.maxLength(180)],
+    slipDate: ['', Validators.required],
+    safetyType: ['', Validators.required],
+    priority: ['Medium', Validators.required],
+    departmentId: ['', Validators.required],
+    workLocation: ['', [Validators.required, Validators.maxLength(300)]],
+    employeeId: ['', Validators.required],
+    supervisorEmployeeId: ['', Validators.required],
+    workerCount: [1, [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]],
+    workDescription: ['', [Validators.required, Validators.maxLength(2000)]],
+    workCategory: ['', Validators.required],
+    workStartDate: ['', Validators.required],
+    workEndDate: ['', Validators.required],
+    workStartTime: ['', Validators.required],
+    workEndTime: ['', Validators.required],
+    potentialHazards: this.fb.control<string[]>([], Validators.required),
+    riskLevel: ['', Validators.required],
+    safetyPrecautions: ['', [Validators.required, Validators.maxLength(4000)]],
+    helmet: [false],
+    safetyShoes: [false],
+    safetyGloves: [false],
+    safetyGoggles: [false],
+    reflectiveJacket: [false],
+    safetyHarness: [false],
+    respirator: [false],
+    earProtection: [false],
+    fireExtinguisher: [false],
+    firstAidKit: [false],
+    ppeInspectionRemarks: ['', Validators.maxLength(2000)],
+    workplaceInspected: ['', Validators.required],
+    emergencyExitAvailable: ['', Validators.required],
+    firstAidAvailable: ['', Validators.required],
+    fireSafetyChecked: ['', Validators.required],
+    electricalSafetyChecked: ['', Validators.required],
+    warningSignsDisplayed: ['', Validators.required],
+    workersBriefed: ['', Validators.required],
+    remarks: ['', Validators.maxLength(2000)],
+    safetyOfficerEmployeeId: ['', Validators.required],
+    managerEmployeeId: ['', Validators.required],
+  }, {
+    validators: control => {
+      const startDate = String(control.get('workStartDate')?.value ?? '');
+      const endDate = String(control.get('workEndDate')?.value ?? '');
+      const startTime = String(control.get('workStartTime')?.value ?? '');
+      const endTime = String(control.get('workEndTime')?.value ?? '');
+      if (startDate && endDate && endDate < startDate) return { invalidWorkWindow: true };
+      if (startDate && startDate === endDate && startTime && endTime && endTime <= startTime) {
+        return { invalidWorkWindow: true };
+      }
+      return null;
+    },
+  });
+
+  protected readonly safetyReviewForm = this.fb.group({
+    status: ['Under Inspection', Validators.required],
+    rejectionReason: ['', Validators.maxLength(2000)],
+    approvalRemarks: ['', Validators.maxLength(2000)],
   });
 
   protected readonly performanceForm = this.fb.group({
@@ -236,14 +448,12 @@ export class AdminBrsManagementComponent {
     this.rewardReferralId.set(null);
     this.editorTitle.set(this.createLabel());
     if (this.moduleKey() === 'safety-slip-management') {
-      this.safetyForm.reset({
-        clientId: '',
-        employeeId: '',
-        title: '',
-        details: '',
-        documentDate: this.today(),
-      });
-      this.safetyFile.set(null);
+      this.editingSafetyId.set(null);
+      this.safetyForm.reset();
+      this.safetyForm.controls.slipDate.setValue(this.today());
+      this.onSafetyProjectChange();
+      this.projectSites.set([]);
+      this.resetSafetyFiles();
     } else if (this.moduleKey() === 'performance-management') {
       this.resetPerformanceForm();
     } else {
@@ -260,104 +470,240 @@ export class AdminBrsManagementComponent {
 
   protected cancelEditor(): void {
     this.editorOpen.set(false);
+    this.editingSafetyId.set(null);
     this.editingPerformanceId.set(null);
     this.rewardReferralId.set(null);
-    this.safetyFile.set(null);
+    this.resetSafetyFiles();
     this.performanceForm.controls.employeeId.enable();
     this.performanceForm.controls.clientId.enable();
   }
 
-  protected selectSafetyFile(event: Event): void {
-    const input = event.currentTarget;
-    if (!(input instanceof HTMLInputElement)) return;
-    const file = input.files?.[0] ?? null;
-    if (file && !this.isValidSafetyFile(file)) {
-      this.safetyFile.set(null);
-      input.value = '';
-      this.notifications.error('Choose a PDF, PNG or JPEG file smaller than 10 MB.');
-      return;
-    }
-    this.safetyFile.set(file);
-  }
+  protected onSafetyClientChange(): void {
+    const clientId = this.safetyForm.controls.clientId.value;
+    this.projectSites.set([]);
+    this.safetyForm.controls.projectSiteId.setValue('__new__');
+    this.safetyForm.controls.projectSiteName.setValue('');
+    this.onSafetyProjectChange();
+    if (!clientId) return;
 
-  protected uploadSafetyDocument(event: Event, record: SafetySlipRecord): void {
-    const input = event.currentTarget;
-    if (!(input instanceof HTMLInputElement)) return;
-    const file = input.files?.[0];
-    if (!file) return;
-    if (!this.isValidSafetyFile(file)) {
-      input.value = '';
-      this.notifications.error('Choose a PDF, PNG or JPEG file smaller than 10 MB.');
-      return;
-    }
-
-    const payload = new FormData();
-    payload.append('file', file, file.name);
-    this.uploadingSafetyId.set(record.id);
-    this.http.post(
-      `/api/v1/admin/safety-slips/${encodeURIComponent(record.id)}/document`,
-      payload,
-    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.uploadingSafetyId.set(null);
-        this.notifications.success('Safety slip document uploaded and queued for scanning.');
-        this.load();
+    this.projectsLoading.set(true);
+    this.http.get<ProjectSiteOption[]>('/api/v1/admin/safety-slips/projects', {
+      params: { clientId },
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: sites => {
+        this.projectSites.set(sites);
+        this.projectsLoading.set(false);
       },
       error: () => {
-        this.uploadingSafetyId.set(null);
-        this.notifications.error('The safety slip document could not be uploaded.');
-        input.value = '';
+        this.projectsLoading.set(false);
+        this.lookupError.set('Project / site options could not be loaded.');
       },
     });
   }
 
-  protected saveSafetySlip(): void {
+  protected onSafetyProjectChange(): void {
+    const projectSiteName = this.safetyForm.controls.projectSiteName;
+    if (this.safetyForm.controls.projectSiteId.value === '__new__') {
+      projectSiteName.setValidators([Validators.required, Validators.maxLength(180)]);
+    } else {
+      projectSiteName.setValidators([Validators.maxLength(180)]);
+      projectSiteName.setValue('');
+    }
+    projectSiteName.updateValueAndValidity();
+  }
+
+  protected onSafetyEmployeeChange(): void {
+    const employee = this.selectedSafetyEmployee();
+    if (employee?.departmentId) {
+      this.safetyForm.controls.departmentId.setValue(employee.departmentId);
+    }
+  }
+
+  protected selectedSafetyEmployee(): EmployeeOption | undefined {
+    const employeeId = this.safetyForm.controls.employeeId.value;
+    return this.employees().find(employee => employee.id === employeeId);
+  }
+
+  protected submittedByValue(): string {
+    const edited = this.safetySlips().find(slip => slip.id === this.editingSafetyId());
+    return edited?.submittedBy || this.submittedBy();
+  }
+
+  protected editingSafetyStatus(): string {
+    return this.safetySlips().find(slip => slip.id === this.editingSafetyId())?.approvalStatus || '';
+  }
+
+  protected editingSafetySlipNumber(): string {
+    return this.safetySlips().find(slip => slip.id === this.editingSafetyId())?.slipNumber || '';
+  }
+
+  protected editingSafetyApprovalDate(): string {
+    return this.safetySlips().find(slip => slip.id === this.editingSafetyId())?.approvalDate || '';
+  }
+
+  protected selectSafetyDocuments(event: Event, type: SafetySlipDocumentType): void {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) return;
+    const files = Array.from(input.files ?? []);
+    if (files.some(file => !this.isValidSafetyFile(file))) {
+      input.value = '';
+      this.notifications.error('Choose PDF, PNG or JPEG files smaller than 10 MB each.');
+      return;
+    }
+    const next = { ...this.safetyFiles() };
+    next[type] = files;
+    const totalFiles = Object.values(next).reduce((count, selected) => count + selected.length, 0);
+    const totalBytes = Object.values(next).reduce(
+      (size, selected) => size + selected.reduce((fileSize, file) => fileSize + file.size, 0),
+      0,
+    );
+    if (totalFiles > 10 || totalBytes > 30 * 1024 * 1024) {
+      input.value = '';
+      this.notifications.error('Upload no more than 10 files or 30 MB in total.');
+      return;
+    }
+    if (!this.safetyDocumentTypes.find(option => option.type === type)?.multiple && files.length > 1) {
+      input.value = '';
+      this.notifications.error('Choose one file for this document category.');
+      return;
+    }
+    this.safetyFiles.set(next);
+  }
+
+  protected removeSafetyFile(type: SafetySlipDocumentType, index: number): void {
+    const next = { ...this.safetyFiles() };
+    next[type] = next[type].filter((_, fileIndex) => fileIndex !== index);
+    this.safetyFiles.set(next);
+  }
+
+  protected saveSafetySlip(status: 'Draft' | 'Pending' = 'Pending'): void {
     if (this.safetyForm.invalid || this.saving()) {
       this.safetyForm.markAllAsTouched();
       return;
     }
     const form = this.safetyForm.getRawValue();
+    const payload = {
+      ...form,
+      workerCount: Number(form.workerCount),
+      projectSiteName: form.projectSiteName.trim(),
+      workLocation: form.workLocation.trim(),
+      workDescription: form.workDescription.trim(),
+      safetyPrecautions: form.safetyPrecautions.trim(),
+      potentialHazards: form.potentialHazards,
+      ppeChecklist: Object.fromEntries(
+        this.safetyPpe.map(item => [item.key, form[item.key]]),
+      ),
+      safetyChecklist: Object.fromEntries(
+        this.safetyChecklist.map(item => [item.key, form[item.key]]),
+      ),
+      approvalStatus: status,
+    };
+    const editingId = this.editingSafetyId();
+    const request = editingId
+      ? this.http.put<SafetySlipRecord>(
+          `/api/v1/admin/safety-slips/${encodeURIComponent(editingId)}`,
+          payload,
+        )
+      : this.http.post<SafetySlipRecord>('/api/v1/admin/safety-slips', payload);
     this.saving.set(true);
-    this.http.post<SafetySlipRecord>('/api/v1/admin/safety-slips', {
-      clientId: form.clientId,
-      employeeId: form.employeeId || null,
-      title: form.title,
-      details: form.details || null,
-      documentDate: form.documentDate,
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: slip => {
-        const file = this.safetyFile();
-        if (!file) {
-          this.saving.set(false);
-          this.cancelEditor();
-          this.notifications.success('Safety slip created.', 3500);
-          this.load();
+        const selectedFiles = Object.entries(this.safetyFiles())
+          .flatMap(([type, files]) => files.map(file => ({ type, file })));
+        if (!selectedFiles.length) {
+          this.finishSafetySave(editingId ? 'Safety slip updated.' : status === 'Draft'
+            ? 'Safety slip saved as draft.'
+            : 'Safety slip submitted for approval.');
           return;
         }
-
-        const payload = new FormData();
-        payload.append('file', file, file.name);
+        const documents = new FormData();
+        selectedFiles.forEach(({ type, file }) => {
+          documents.append('files', file, file.name);
+        });
+        documents.append('documentTypes', JSON.stringify(selectedFiles.map(item => item.type)));
         this.http.post(
-          `/api/v1/admin/safety-slips/${encodeURIComponent(slip.id)}/document`,
-          payload,
+          `/api/v1/admin/safety-slips/${encodeURIComponent(slip.id)}/documents`,
+          documents,
         ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: () => {
-            this.saving.set(false);
-            this.cancelEditor();
-            this.notifications.warning('Safety slip created. Its document is awaiting malware scanning.');
-            this.load();
-          },
+          next: () => this.finishSafetySave(editingId ? 'Safety slip updated.' : status === 'Draft'
+            ? 'Safety slip saved as draft.'
+            : 'Safety slip submitted for approval. Documents are queued for malware scanning.'),
           error: () => {
             this.saving.set(false);
             this.cancelEditor();
-            this.notifications.warning('Safety slip was created, but its document upload failed.');
+            this.notifications.warning('Safety slip was saved, but its documents could not be uploaded.');
             this.load();
           },
         });
       },
       error: () => {
         this.saving.set(false);
-        this.notifications.error('Safety slip could not be created.');
+        this.notifications.error('Safety slip could not be saved. Check the required fields and permissions.');
+      },
+    });
+  }
+
+  protected editSafetySlip(record: SafetySlipRecord): void {
+    if (!record.clientId) return;
+    this.editingSafetyId.set(record.id);
+    this.editorTitle.set(`Edit safety slip · ${record.slipNumber}`);
+    this.resetSafetyFiles();
+    this.safetyForm.reset({
+      clientId: record.clientId,
+      projectSiteId: record.projectSiteId || '__new__',
+      projectSiteName: '',
+      slipDate: record.slipDate,
+      safetyType: record.safetyType || '',
+      priority: record.priority || 'Medium',
+      departmentId: record.departmentId || '',
+      workLocation: record.workLocation || '',
+      employeeId: record.employeeId || '',
+      supervisorEmployeeId: record.supervisorEmployeeId || '',
+      workerCount: record.workerCount || 1,
+      workDescription: record.workDescription || '',
+      workCategory: record.workCategory || '',
+      workStartDate: record.workStartDate || '',
+      workEndDate: record.workEndDate || '',
+      workStartTime: record.workStartTime?.slice(0, 5) || '',
+      workEndTime: record.workEndTime?.slice(0, 5) || '',
+      potentialHazards: record.potentialHazards || [],
+      riskLevel: record.riskLevel || '',
+      safetyPrecautions: record.safetyPrecautions || '',
+      helmet: record.ppeChecklist?.['helmet'] ?? false,
+      safetyShoes: record.ppeChecklist?.['safetyShoes'] ?? false,
+      safetyGloves: record.ppeChecklist?.['safetyGloves'] ?? false,
+      safetyGoggles: record.ppeChecklist?.['safetyGoggles'] ?? false,
+      reflectiveJacket: record.ppeChecklist?.['reflectiveJacket'] ?? false,
+      safetyHarness: record.ppeChecklist?.['safetyHarness'] ?? false,
+      respirator: record.ppeChecklist?.['respirator'] ?? false,
+      earProtection: record.ppeChecklist?.['earProtection'] ?? false,
+      fireExtinguisher: record.ppeChecklist?.['fireExtinguisher'] ?? false,
+      firstAidKit: record.ppeChecklist?.['firstAidKit'] ?? false,
+      ppeInspectionRemarks: record.ppeInspectionRemarks || '',
+      workplaceInspected: record.safetyChecklist?.['workplaceInspected'] || '',
+      emergencyExitAvailable: record.safetyChecklist?.['emergencyExitAvailable'] || '',
+      firstAidAvailable: record.safetyChecklist?.['firstAidAvailable'] || '',
+      fireSafetyChecked: record.safetyChecklist?.['fireSafetyChecked'] || '',
+      electricalSafetyChecked: record.safetyChecklist?.['electricalSafetyChecked'] || '',
+      warningSignsDisplayed: record.safetyChecklist?.['warningSignsDisplayed'] || '',
+      workersBriefed: record.safetyChecklist?.['workersBriefed'] || '',
+      remarks: record.remarks || '',
+      safetyOfficerEmployeeId: record.safetyOfficerEmployeeId || '',
+      managerEmployeeId: record.managerEmployeeId || '',
+    });
+    this.onSafetyProjectChange();
+    this.editorOpen.set(true);
+    this.projectsLoading.set(true);
+    this.http.get<ProjectSiteOption[]>('/api/v1/admin/safety-slips/projects', {
+      params: { clientId: record.clientId },
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: sites => {
+        this.projectSites.set(sites);
+        this.projectsLoading.set(false);
+      },
+      error: () => {
+        this.projectsLoading.set(false);
+        this.lookupError.set('Project / site options could not be loaded.');
       },
     });
   }
@@ -613,19 +959,74 @@ export class AdminBrsManagementComponent {
     return action.replace(/([a-z])([A-Z])/g, '$1 $2');
   }
 
-  protected reviewSafety(record: SafetySlipRecord, status: 'Approved' | 'Rejected'): void {
-    this.send(
-      this.http.post(
-        `/api/v1/admin/safety-slips/${encodeURIComponent(record.id)}/review`,
-        { status },
-      ),
-      `Safety slip ${status.toLowerCase()}.`,
-    );
+  protected toggleSafetyDetails(record: SafetySlipRecord): void {
+    this.expandedSafetyId.update(current => current === record.id ? null : record.id);
   }
 
-  protected downloadSafetyDocument(record: SafetySlipRecord): void {
+  protected beginSafetyReview(record: SafetySlipRecord, status: string): void {
+    this.reviewingSafetyId.set(record.id);
+    this.safetyReviewForm.reset({
+      status,
+      rejectionReason: '',
+      approvalRemarks: '',
+    });
+    this.updateSafetyReviewValidators(status);
+  }
+
+  protected cancelSafetyReview(): void {
+    this.reviewingSafetyId.set(null);
+  }
+
+  protected safetyReviewOptions(record: SafetySlipRecord): string[] {
+    const statuses: Record<string, string[]> = {
+      Draft: ['Pending', 'Cancelled'],
+      Pending: ['Under Inspection', 'Rejected', 'Cancelled'],
+      'Under Inspection': ['Approved', 'Rejected', 'Cancelled'],
+      Approved: ['Closed'],
+      Rejected: ['Pending', 'Cancelled'],
+    };
+    return statuses[record.approvalStatus] || [];
+  }
+
+  protected updateSafetyReviewStatus(status: string): void {
+    this.safetyReviewForm.controls.status.setValue(status);
+    this.updateSafetyReviewValidators(status);
+  }
+
+  protected saveSafetyReview(record: SafetySlipRecord): void {
+    if (this.safetyReviewForm.invalid || this.saving()) {
+      this.safetyReviewForm.markAllAsTouched();
+      return;
+    }
+    const form = this.safetyReviewForm.getRawValue();
+    this.saving.set(true);
+    this.http.post(
+      `/api/v1/admin/safety-slips/${encodeURIComponent(record.id)}/review`,
+      {
+        status: form.status,
+        rejectionReason: form.rejectionReason.trim() || null,
+        approvalRemarks: form.approvalRemarks.trim() || null,
+      },
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.reviewingSafetyId.set(null);
+        this.notifications.success(`Safety slip ${form.status.toLowerCase()}.`, 3500);
+        this.load();
+      },
+      error: () => {
+        this.saving.set(false);
+        this.notifications.error('Safety slip status could not be updated.');
+      },
+    });
+  }
+
+  protected downloadSafetyDocument(record: SafetySlipRecord, file?: SafetySlipDocument): void {
+    const url = file
+      ? `/api/v1/admin/safety-slips/${encodeURIComponent(record.id)}/documents/${encodeURIComponent(file.id)}`
+      : `/api/v1/admin/safety-slips/${encodeURIComponent(record.id)}/document`;
     this.http.get(
-      `/api/v1/admin/safety-slips/${encodeURIComponent(record.id)}/document`,
+      url,
       { responseType: 'blob' },
     ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => {
@@ -635,12 +1036,24 @@ export class AdminBrsManagementComponent {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `${record.slipNumber}${extension}`;
+        link.download = file?.originalFileName || `${record.slipNumber}${extension}`;
         link.click();
         URL.revokeObjectURL(url);
       },
       error: () => this.notifications.error('The document is unavailable.'),
     });
+  }
+
+  protected downloadSafetyPdf(record: SafetySlipRecord): void {
+    const url = `/api/v1/admin/safety-slips/${encodeURIComponent(record.id)}/pdf`;
+    this.http.get(url, { responseType: 'blob' }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: blob => this.downloadBlob(blob, `${record.slipNumber}.pdf`),
+      error: () => this.notifications.error('The safety slip PDF could not be generated.'),
+    });
+  }
+
+  protected employeeSummary(employee: EmployeeOption | undefined): string {
+    return employee ? `${employee.employeeCode} · ${employee.fullName}` : '';
   }
 
   protected matchesSearch(...values: Array<string | null | undefined>): boolean {
@@ -658,6 +1071,27 @@ export class AdminBrsManagementComponent {
   }
 
   private loadLookups(): void {
+    if (this.moduleKey() === 'safety-slip-management') {
+      this.http.get<SafetySlipLookupsResponse>('/api/v1/admin/safety-slips/options')
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: result => {
+            this.clients.set(result.clients);
+            this.departments.set(result.departments);
+            this.employees.set(result.employees);
+            this.submittedBy.set(result.submittedBy);
+            this.clientsLoading.set(false);
+            this.employeesLoading.set(false);
+          },
+          error: () => {
+            this.clientsLoading.set(false);
+            this.employeesLoading.set(false);
+            this.lookupError.set('Safety slip client, employee and department options could not be loaded.');
+          },
+        });
+      return;
+    }
+
     this.http.get<EmployeeDirectoryResponse>('/api/v1/crm/employees', {
       params: { page: '1', pageSize: '100' },
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -750,6 +1184,42 @@ export class AdminBrsManagementComponent {
         this.notifications.error('The operation failed. Check your permissions and input, then try again.');
       },
     });
+  }
+
+  private updateSafetyReviewValidators(status: string): void {
+    const rejectionReason = this.safetyReviewForm.controls.rejectionReason;
+    rejectionReason.setValidators(
+      status === 'Rejected'
+        ? [Validators.required, Validators.maxLength(2000)]
+        : [Validators.maxLength(2000)],
+    );
+    rejectionReason.updateValueAndValidity();
+  }
+
+  private finishSafetySave(message: string): void {
+    this.saving.set(false);
+    this.cancelEditor();
+    this.notifications.success(message, 3500);
+    this.load();
+  }
+
+  private resetSafetyFiles(): void {
+    this.safetyFiles.set({
+      'Employee ID Proof': [],
+      'Safety Training Certificate': [],
+      'Risk Assessment Document': [],
+      'Site Inspection Photos': [],
+      'Other Supporting Documents': [],
+    });
+  }
+
+  private downloadBlob(blob: Blob, fileName: string): void {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   private reviewPerformanceStatus(record: PerformanceRecord, status: 'Approved' | 'Rejected'): void {

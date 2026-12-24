@@ -1,0 +1,38 @@
+<div class="searchable-dropdown-panel">
+  <div class="searchable-dropdown-search">
+    <input
+      #searchInput
+      type="search"
+      autocomplete="off"
+      [attr.aria-label]="'Search ' + ariaLabel.toLowerCase()"
+      placeholder="Search options"
+      [value]="searchText()"
+      (input)="onSearchInput($event)"
+    />
+  </div>
+  <div
+    class="searchable-dropdown-options"
+    role="listbox"
+    [attr.aria-label]="ariaLabel"
+    [attr.aria-multiselectable]="multiple ? 'true' : null"
+  >
+    @for (option of filteredOptions(); track $index) {
+      <button
+        type="button"
+        class="searchable-dropdown-option"
+        role="option"
+        [class.selected]="option.selected"
+        [attr.aria-selected]="option.selected ? 'true' : 'false'"
+        [disabled]="option.disabled"
+        (click)="selectOption(option)"
+      >
+        <span>{{ option.label }}</span>
+        @if (option.selected) {
+          <span class="selected-indicator" aria-hidden="true">✓</span>
+        }
+      </button>
+    } @empty {
+      <p class="searchable-dropdown-empty" role="status">No results found</p>
+    }
+  </div>
+</div>

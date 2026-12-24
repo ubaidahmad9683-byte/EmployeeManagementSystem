@@ -1,0 +1,99 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font-family: var(--app-control-font, Inter, "Segoe UI", Arial, sans-serif);
+  color: var(--app-control-text, var(--info));
+}
+
+.searchable-dropdown-panel {
+  display: flex;
+  width: 100%;
+  max-height: min(320px, 60vh);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--app-dropdown-menu-border, var(--info-border));
+  border-radius: var(--app-dropdown-menu-radius, 8px);
+  background: var(--surface, #fff);
+  box-shadow: var(--app-dropdown-menu-shadow, 0 6px 18px rgb(31 45 66 / 16%));
+}
+
+.searchable-dropdown-search {
+  flex: 0 0 auto;
+  padding: 0.4rem;
+  border-bottom: 1px solid var(--app-border, var(--info-border));
+  background: var(--surface, #fff);
+}
+
+.searchable-dropdown-search input {
+  width: 100%;
+  height: var(--app-control-height, 42px);
+  box-sizing: border-box;
+  border: 1px solid var(--app-control-border, var(--info-border));
+  border-radius: var(--app-control-radius, 7px);
+  padding: 0 var(--app-control-inline-padding, 1rem);
+  background: var(--surface-soft, #fafaff);
+  color: var(--app-control-text, var(--info));
+  font: inherit;
+  font-size: var(--app-control-font-size, 0.86rem);
+}
+
+.searchable-dropdown-search input:focus {
+  border-color: var(--app-control-focus-border, var(--brand-border));
+  outline: 2px solid var(--app-focus-ring, rgb(75 79 163 / 14%));
+  outline-offset: 1px;
+}
+
+.searchable-dropdown-options {
+  max-height: 260px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem;
+}
+
+.searchable-dropdown-option {
+  display: flex;
+  width: 100%;
+  min-height: var(--app-control-height, 42px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 0;
+  border-radius: var(--app-radius-sm, 4px);
+  padding: 0.5rem var(--app-control-inline-padding, 1rem);
+  background: transparent;
+  color: var(--app-control-text, var(--info));
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--app-control-font-size, 0.86rem);
+  text-align: left;
+}
+
+.searchable-dropdown-option:hover:not(:disabled),
+.searchable-dropdown-option:focus-visible,
+.searchable-dropdown-option.selected {
+  background: var(--app-primary, var(--brand-primary));
+  color: var(--text-on-brand, #fff);
+}
+
+.searchable-dropdown-option:focus-visible {
+  outline: 2px solid var(--app-control-focus-border, var(--brand-border));
+  outline-offset: -2px;
+}
+
+.searchable-dropdown-option:disabled {
+  color: var(--app-muted, var(--text-muted));
+  cursor: not-allowed;
+}
+
+.selected-indicator {
+  flex: 0 0 auto;
+}
+
+.searchable-dropdown-empty {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  color: var(--app-muted, var(--text-muted));
+  font-size: var(--app-control-font-size, 0.86rem);
+}

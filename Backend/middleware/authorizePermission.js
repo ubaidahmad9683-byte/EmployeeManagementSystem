@@ -1,11 +1,19 @@
 const database = require("../config/database");
 
 function authorizePermission(permission, scope = "Any", db = database) {
-  if (!permission || !["Any", "All"].includes(scope)) {
+  const permissions = Array.isArray(permission)
+    ? [...new Set(permission)]
+    : [permission];
+  if (!permissions.length ||
+      permissions.some(item => typeof item !== "string" || !item.trim()) ||
+      !["Any", "All"].includes(scope)) {
     throw new Error("A permission and valid authorization scope are required");
   }
 
   const requiresUnscopedGrant = scope === "All";
+  const permissionCondition = permissions.length === 1
+    ? "`p`.`Key` = ?"
+    : `\`p\`.\`Key\` IN (${permissions.map(() => "?").join(", ")})`;
   return async function permissionAuthorization(req, res, next) {
     if (!req.user) return res.status(401).send();
 
@@ -23,10 +31,10 @@ function authorizePermission(permission, scope = "Any", db = database) {
          INNER JOIN \`RolePermissions\` AS rp ON rp.\`RoleId\` = r.\`Id\`
          INNER JOIN \`Permissions\` AS p ON p.\`Id\` = rp.\`PermissionId\`
          WHERE r.\`Name\` IN (${roleParameters.join(", ")})
-           AND p.\`Key\` = ?
+           AND ${permissionCondition}
            AND rp.\`Grant\` ${requiresUnscopedGrant ? "= 'Yes'" : "<> 'No'"}
          LIMIT 1`,
-        [...roles, permission],
+        [...roles, ...permissions],
       );
       if (!rows.length) return res.status(403).send();
       next();
