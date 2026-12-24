@@ -15,12 +15,13 @@ import {
   CountryOption,
   DistrictOption,
   StateOption,
+  SubDistrictOption,
 } from '../../core/employee-crm.models';
 import { EmployeeCrmService } from '../../core/employee-crm.service';
 import { NotificationService } from '../../core/notification.service';
 
-type GeographyKind = 'country' | 'state' | 'district';
-type GeographyOption = CountryOption | StateOption | DistrictOption;
+type GeographyKind = 'country' | 'state' | 'district' | 'sub-district';
+type GeographyOption = CountryOption | StateOption | DistrictOption | SubDistrictOption;
 
 @Component({
   selector: 'app-geography-management',
@@ -47,16 +48,20 @@ export class GeographyManagementComponent implements OnInit {
   private countriesRequest = 0;
   private statesRequest = 0;
   private districtsRequest = 0;
+  private subDistrictsRequest = 0;
 
   readonly selectedTab = signal(0);
   readonly countries = signal<CountryOption[]>([]);
   readonly states = signal<StateOption[]>([]);
   readonly districts = signal<DistrictOption[]>([]);
+  readonly subDistricts = signal<SubDistrictOption[]>([]);
   readonly selectedCountryId = signal('');
   readonly selectedStateId = signal('');
+  readonly selectedDistrictId = signal('');
   readonly loadingCountries = signal(false);
   readonly loadingStates = signal(false);
   readonly loadingDistricts = signal(false);
+  readonly loadingSubDistricts = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
   readonly editorOpen = signal(false);
@@ -71,6 +76,8 @@ export class GeographyManagementComponent implements OnInit {
         return 'state';
       case 2:
         return 'district';
+      case 3:
+        return 'sub-district';
       default:
         return 'country';
     }
@@ -81,6 +88,8 @@ export class GeographyManagementComponent implements OnInit {
         return 'States';
       case 'district':
         return 'Districts';
+      case 'sub-district':
+        return 'Sub-Districts';
       default:
         return 'Countries';
     }
@@ -91,6 +100,8 @@ export class GeographyManagementComponent implements OnInit {
         return 'State';
       case 'district':
         return 'District';
+      case 'sub-district':
+        return 'Sub-District';
       default:
         return 'Country';
     }
@@ -101,6 +112,8 @@ export class GeographyManagementComponent implements OnInit {
         return this.states();
       case 'district':
         return this.districts();
+      case 'sub-district':
+        return this.subDistricts();
       default:
         return this.countries();
     }
@@ -111,6 +124,8 @@ export class GeographyManagementComponent implements OnInit {
         return this.loadingStates();
       case 'district':
         return this.loadingDistricts();
+      case 'sub-district':
+        return this.loadingSubDistricts();
       default:
         return this.loadingCountries();
     }
@@ -121,13 +136,16 @@ export class GeographyManagementComponent implements OnInit {
   readonly selectedStateName = computed(
     () => this.states().find((state) => state.id === this.selectedStateId())?.name ?? '',
   );
+  readonly selectedDistrictName = computed(
+    () => this.districts().find((district) => district.id === this.selectedDistrictId())?.name ?? '',
+  );
 
   ngOnInit(): void {
     this.loadCountries();
   }
 
   selectTab(index: number): void {
-    if (index < 0 || index > 2 || index === this.selectedTab()) {
+    if (index < 0 || index > 3 || index === this.selectedTab()) {
       return;
     }
     this.selectedTab.set(index);
@@ -138,6 +156,8 @@ export class GeographyManagementComponent implements OnInit {
       this.loadStates(this.selectedCountryId());
     } else if (index === 2 && this.selectedStateId()) {
       this.loadDistricts(this.selectedStateId());
+    } else if (index === 3 && this.selectedDistrictId()) {
+      this.loadSubDistricts(this.selectedDistrictId());
     }
   }
 
@@ -146,8 +166,10 @@ export class GeographyManagementComponent implements OnInit {
     this.cancelDelete();
     this.selectedCountryId.set(countryId);
     this.selectedStateId.set('');
+    this.selectedDistrictId.set('');
     this.states.set([]);
     this.districts.set([]);
+    this.subDistricts.set([]);
     this.error.set('');
     if (countryId) {
       this.loadStates(countryId);
@@ -158,17 +180,31 @@ export class GeographyManagementComponent implements OnInit {
     this.cancelEditor();
     this.cancelDelete();
     this.selectedStateId.set(stateId);
+    this.selectedDistrictId.set('');
     this.districts.set([]);
+    this.subDistricts.set([]);
     this.error.set('');
     if (stateId) {
       this.loadDistricts(stateId);
     }
   }
 
+  selectDistrict(districtId: string): void {
+    this.cancelEditor();
+    this.cancelDelete();
+    this.selectedDistrictId.set(districtId);
+    this.subDistricts.set([]);
+    this.error.set('');
+    if (districtId) {
+      this.loadSubDistricts(districtId);
+    }
+  }
+
   canCreate(): boolean {
     return this.activeKind() === 'country' ||
       (this.activeKind() === 'state' && !!this.selectedCountryId()) ||
-      (this.activeKind() === 'district' && !!this.selectedStateId());
+      (this.activeKind() === 'district' && !!this.selectedStateId()) ||
+      (this.activeKind() === 'sub-district' && !!this.selectedDistrictId());
   }
 
   startCreate(): void {
@@ -211,7 +247,13 @@ export class GeographyManagementComponent implements OnInit {
     const editingId = this.editingId();
     const request = this.mutationRequest(kind, editingId, name);
     if (!request) {
-      this.error.set(`Select a ${kind === 'state' ? 'country' : 'state'} first.`);
+      this.error.set(
+        kind === 'state'
+          ? 'Select a country first.'
+          : kind === 'district'
+            ? 'Select a state first.'
+            : 'Select a district first.',
+      );
       return;
     }
 
@@ -263,6 +305,12 @@ export class GeographyManagementComponent implements OnInit {
 
   private mutationRequest(kind: GeographyKind, id: string | null, name: string) {
     switch (kind) {
+      case 'sub-district':
+        return id
+          ? this.crm.updateSubDistrict(id, name)
+          : this.selectedDistrictId()
+            ? this.crm.createSubDistrict(this.selectedDistrictId(), name)
+            : null;
       case 'state':
         return id
           ? this.crm.updateState(id, name)
@@ -282,6 +330,8 @@ export class GeographyManagementComponent implements OnInit {
 
   private deleteRequest(kind: GeographyKind, id: string) {
     switch (kind) {
+      case 'sub-district':
+        return this.crm.deleteSubDistrict(id);
       case 'state':
         return this.crm.deleteState(id);
       case 'district':
@@ -293,6 +343,11 @@ export class GeographyManagementComponent implements OnInit {
 
   private reloadActiveList(): void {
     switch (this.activeKind()) {
+      case 'sub-district':
+        if (this.selectedDistrictId()) {
+          this.loadSubDistricts(this.selectedDistrictId());
+        }
+        break;
       case 'state':
         if (this.selectedCountryId()) {
           this.loadStates(this.selectedCountryId());
@@ -391,11 +446,44 @@ export class GeographyManagementComponent implements OnInit {
         next: (districts) => {
           if (request === this.districtsRequest && stateId === this.selectedStateId()) {
             this.districts.set(districts);
+            const currentDistrict = districts.some(
+              (district) => district.id === this.selectedDistrictId(),
+            )
+              ? this.selectedDistrictId()
+              : (districts[0]?.id ?? '');
+            this.selectDistrict(currentDistrict);
           }
         },
         error: () => {
           if (request === this.districtsRequest) {
             this.error.set('Districts could not be loaded. Try again.');
+          }
+        },
+      });
+  }
+
+  private loadSubDistricts(districtId: string): void {
+    const request = ++this.subDistrictsRequest;
+    this.loadingSubDistricts.set(true);
+    this.crm
+      .getSubDistricts(districtId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          if (request === this.subDistrictsRequest) {
+            this.loadingSubDistricts.set(false);
+          }
+        }),
+      )
+      .subscribe({
+        next: (subDistricts) => {
+          if (request === this.subDistrictsRequest && districtId === this.selectedDistrictId()) {
+            this.subDistricts.set(subDistricts);
+          }
+        },
+        error: () => {
+          if (request === this.subDistrictsRequest) {
+            this.error.set('Sub-Districts could not be loaded. Try again.');
           }
         },
       });

@@ -83,6 +83,12 @@ export interface DistrictOption {
   name: string;
 }
 
+export interface SubDistrictOption {
+  id: string;
+  districtId: string;
+  name: string;
+}
+
 export interface EmployeeAddressDetails {
   addressLine1: string;
   addressLine2: string | null;

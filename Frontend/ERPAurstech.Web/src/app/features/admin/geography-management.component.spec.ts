@@ -31,6 +31,16 @@ describe('GeographyManagementComponent', () => {
         of({ id: 'district-id', stateId: 'state-id', name }),
       ),
       deleteDistrict: vi.fn(() => of(void 0)),
+      getSubDistricts: vi.fn(() =>
+        of([{ id: 'sub-district-id', districtId: 'district-id', name: 'Haveli' }]),
+      ),
+      createSubDistrict: vi.fn((_districtId: string, name: string) =>
+        of({ id: 'new-sub-district-id', districtId: 'district-id', name }),
+      ),
+      updateSubDistrict: vi.fn((_id: string, name: string) =>
+        of({ id: 'sub-district-id', districtId: 'district-id', name }),
+      ),
+      deleteSubDistrict: vi.fn(() => of(void 0)),
     };
 
     await TestBed.configureTestingModule({
@@ -97,5 +107,18 @@ describe('GeographyManagementComponent', () => {
       name: 'Mumbai District',
     });
     expect(crm.deleteDistrict).toHaveBeenCalledWith('district-id');
+
+    component.selectTab(3);
+    component.startCreate();
+    component.form.controls.name.setValue('Haveli');
+    component.save();
+    expect(crm.createSubDistrict).toHaveBeenCalledWith('district-id', 'Haveli');
+    component.startEdit({ id: 'sub-district-id', districtId: 'district-id', name: 'Haveli' });
+    component.form.controls.name.setValue('Shirur');
+    component.save();
+    expect(crm.updateSubDistrict).toHaveBeenCalledWith('sub-district-id', 'Shirur');
+    component.confirmDelete({ id: 'sub-district-id', districtId: 'district-id', name: 'Shirur' });
+    component.deleteOption({ id: 'sub-district-id', districtId: 'district-id', name: 'Shirur' });
+    expect(crm.deleteSubDistrict).toHaveBeenCalledWith('sub-district-id');
   });
 });

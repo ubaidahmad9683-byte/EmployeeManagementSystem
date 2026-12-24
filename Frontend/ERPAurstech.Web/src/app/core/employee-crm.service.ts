@@ -17,6 +17,7 @@ import {
   SaveEmployeeWorkExperience,
   EmployeePassport,
   StateOption,
+  SubDistrictOption,
   UpdateEmployeeProfileRequest,
 } from './employee-crm.models';
 
@@ -113,6 +114,12 @@ export class EmployeeCrmService {
     );
   }
 
+  getSubDistricts(districtId: string): Observable<SubDistrictOption[]> {
+    return this.http.get<SubDistrictOption[]>(
+      `${this.geographyUrl}/districts/${districtId}/sub-districts`,
+    );
+  }
+
   createCountry(name: string): Observable<CountryOption> {
     return this.http.post<CountryOption>(`${this.geographyUrl}/countries`, { name });
   }
@@ -167,6 +174,26 @@ export class EmployeeCrmService {
   deleteDistrict(districtId: string): Observable<void> {
     return this.http.delete<void>(
       `${this.geographyUrl}/districts/${encodeURIComponent(districtId)}`,
+    );
+  }
+
+  createSubDistrict(districtId: string, name: string): Observable<SubDistrictOption> {
+    return this.http.post<SubDistrictOption>(
+      `${this.geographyUrl}/districts/${encodeURIComponent(districtId)}/sub-districts`,
+      { name },
+    );
+  }
+
+  updateSubDistrict(subDistrictId: string, name: string): Observable<SubDistrictOption> {
+    return this.http.put<SubDistrictOption>(
+      `${this.geographyUrl}/sub-districts/${encodeURIComponent(subDistrictId)}`,
+      { name },
+    );
+  }
+
+  deleteSubDistrict(subDistrictId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.geographyUrl}/sub-districts/${encodeURIComponent(subDistrictId)}`,
     );
   }
 

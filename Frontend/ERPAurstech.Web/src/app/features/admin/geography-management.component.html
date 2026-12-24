@@ -9,6 +9,7 @@
       <mat-tab label="Countries"></mat-tab>
       <mat-tab label="States"></mat-tab>
       <mat-tab label="Districts"></mat-tab>
+      <mat-tab label="Sub-Districts"></mat-tab>
     </mat-tab-group>
 
     <section class="catalog-content" [attr.aria-label]="activeLabel()">
@@ -20,25 +21,49 @@
             >
             <div>
               <p class="geography-section-eyebrow">Location hierarchy</p>
-              <h2>{{ selectedTab() === 1 ? 'Choose a country' : 'Choose a state' }}</h2>
+              <h2>
+                {{
+                  selectedTab() === 1
+                    ? 'Choose a country'
+                    : selectedTab() === 2
+                      ? 'Choose a state'
+                      : 'Choose a district'
+                }}
+              </h2>
               <p>Select a parent location to manage its {{ activeLabel().toLowerCase() }}.</p>
             </div>
           </div>
           <mat-form-field appearance="outline" class="parent-selector">
-            <mat-label>{{ selectedTab() === 1 ? 'Country' : 'State' }}</mat-label>
+            <mat-label>
+              {{ selectedTab() === 1 ? 'Country' : selectedTab() === 2 ? 'State' : 'District' }}
+            </mat-label>
             <mat-select
-              [value]="selectedTab() === 1 ? selectedCountryId() : selectedStateId()"
+              [value]="
+                selectedTab() === 1
+                  ? selectedCountryId()
+                  : selectedTab() === 2
+                    ? selectedStateId()
+                    : selectedDistrictId()
+              "
               (selectionChange)="
-                selectedTab() === 1 ? selectCountry($event.value) : selectState($event.value)
+                selectedTab() === 1
+                  ? selectCountry($event.value)
+                  : selectedTab() === 2
+                    ? selectState($event.value)
+                    : selectDistrict($event.value)
               "
             >
               @if (selectedTab() === 1) {
                 @for (country of countries(); track country.id) {
                   <mat-option [value]="country.id">{{ country.name }}</mat-option>
                 }
-              } @else {
+              } @else if (selectedTab() === 2) {
                 @for (state of states(); track state.id) {
                   <mat-option [value]="state.id">{{ state.name }}</mat-option>
+                }
+              } @else {
+                @for (district of districts(); track district.id) {
+                  <mat-option [value]="district.id">{{ district.name }}</mat-option>
                 }
               }
             </mat-select>
@@ -49,6 +74,9 @@
         }
         @if (selectedTab() === 2 && !states().length && !loadingStates()) {
           <p class="empty-state">Add a state before managing districts.</p>
+        }
+        @if (selectedTab() === 3 && !districts().length && !loadingDistricts()) {
+          <p class="empty-state">Add a district before managing sub-districts.</p>
         }
       }
 
@@ -141,6 +169,9 @@
           }
           @if (selectedTab() === 2 && editingId()) {
             <p>State: {{ selectedStateName() }}</p>
+          }
+          @if (selectedTab() === 3 && editingId()) {
+            <p>District: {{ selectedDistrictName() }}</p>
           }
           <mat-form-field appearance="outline">
             <mat-label>{{ activeSingular() }} name</mat-label>

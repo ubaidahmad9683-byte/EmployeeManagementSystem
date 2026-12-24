@@ -156,6 +156,24 @@ module.exports.geographyDistricts = async (req, res, next) => {
 module.exports.geographyDistrict = async (req, res, next) => {
   try { const [rows] = await pool.execute("SELECT Id AS id, Name AS name FROM `Districts` WHERE Id = ? LIMIT 2", [req.params.districtId]); if (!rows.length) return problem(res, 404, "District not found."); res.json(rows[0]); } catch (error) { next(error); }
 };
+module.exports.geographySubDistricts = async (req, res, next) => {
+  try {
+    const [district] = await pool.execute("SELECT Id FROM `Districts` WHERE Id = ? LIMIT 2", [req.params.districtId]);
+    if (!district.length) return problem(res, 404, "District not found.");
+    const [rows] = await pool.execute("SELECT Id AS id, Name AS name FROM `SubDistricts` WHERE DistrictId = ? ORDER BY Name", [req.params.districtId]);
+    res.json(rows.map((row) => ({ id: row.id, districtId: req.params.districtId, name: row.name })));
+  } catch (error) {
+    if (error.code === "ER_NO_SUCH_TABLE") return res.json([]);
+    next(error);
+  }
+};
+module.exports.geographySubDistrict = async (req, res, next) => {
+  try {
+    const [rows] = await pool.execute("SELECT Id AS id, DistrictId AS districtId, Name AS name FROM `SubDistricts` WHERE Id = ? LIMIT 2", [req.params.subDistrictId]);
+    if (!rows.length) return problem(res, 404, "Sub-District not found.");
+    res.json(rows[0]);
+  } catch (error) { next(error); }
+};
 
 async function geographyMutation(req, res, next, table, parentColumn, parentId, idParam, singular) {
   const name = String(req.body?.name ?? "").trim();
@@ -163,15 +181,18 @@ async function geographyMutation(req, res, next, table, parentColumn, parentId, 
   try {
     if (req.method === "POST") {
       if (parentColumn) {
-        const [parent] = await pool.execute(`SELECT Id FROM \`${parentColumn === "CountryId" ? "Countries" : "States"}\` WHERE Id = ? LIMIT 2`, [parentId]);
-        if (!parent.length) return problem(res, 404, `${parentColumn === "CountryId" ? "Country" : "State"} not found.`);
+        const parentTable = parentColumn === "CountryId" ? "Countries" : parentColumn === "StateId" ? "States" : "Districts";
+        const parentName = parentColumn === "CountryId" ? "Country" : parentColumn === "StateId" ? "State" : "District";
+        const [parent] = await pool.execute(`SELECT Id FROM \`${parentTable}\` WHERE Id = ? LIMIT 2`, [parentId]);
+        if (!parent.length) return problem(res, 404, `${parentName} not found.`);
       }
       const id = crypto.randomUUID();
       const sql = parentColumn
         ? `INSERT INTO \`${table}\` (Id, Name, ${parentColumn}) VALUES (?, ?, ?)`
         : `INSERT INTO \`${table}\` (Id, Name) VALUES (?, ?)`;
       await pool.execute(sql, [id, name, ...(parentColumn ? [parentId] : [])]);
-      return res.status(201).location(`/api/v1/geography/${table === "Countries" ? "countries" : table === "States" ? "states" : "districts"}/${id}`).json({ id, name });
+      const routeName = table === "Countries" ? "countries" : table === "States" ? "states" : table === "Districts" ? "districts" : "sub-districts";
+      return res.status(201).location(`/api/v1/geography/${routeName}/${id}`).json({ id, name, ...(table === "SubDistricts" ? { districtId: parentId } : {}) });
     }
     const [result] = await pool.execute(`UPDATE \`${table}\` SET Name = ? WHERE Id = ?`, [name, req.params[idParam]]);
     if (!result.affectedRows) return problem(res, 404, `${singular} not found.`);
@@ -187,6 +208,8 @@ module.exports.geographyCreateState = (req, res, next) => geographyMutation(req,
 module.exports.geographyUpdateState = (req, res, next) => geographyMutation(req, res, next, "States", null, null, "stateId", "State");
 module.exports.geographyCreateDistrict = (req, res, next) => geographyMutation(req, res, next, "Districts", "StateId", req.params.stateId, null, "District");
 module.exports.geographyUpdateDistrict = (req, res, next) => geographyMutation(req, res, next, "Districts", null, null, "districtId", "District");
+module.exports.geographyCreateSubDistrict = (req, res, next) => geographyMutation(req, res, next, "SubDistricts", "DistrictId", req.params.districtId, null, "Sub-District");
+module.exports.geographyUpdateSubDistrict = (req, res, next) => geographyMutation(req, res, next, "SubDistricts", null, null, "subDistrictId", "Sub-District");
 
 async function geographyDelete(req, res, next, table, param, singular) {
   try {
@@ -201,5 +224,6 @@ async function geographyDelete(req, res, next, table, param, singular) {
 module.exports.geographyDeleteCountry = (req, res, next) => geographyDelete(req, res, next, "Countries", "countryId", "Country");
 module.exports.geographyDeleteState = (req, res, next) => geographyDelete(req, res, next, "States", "stateId", "State");
 module.exports.geographyDeleteDistrict = (req, res, next) => geographyDelete(req, res, next, "Districts", "districtId", "District");
+module.exports.geographyDeleteSubDistrict = (req, res, next) => geographyDelete(req, res, next, "SubDistricts", "subDistrictId", "Sub-District");
 
 module.exports.asOption = asOption;
