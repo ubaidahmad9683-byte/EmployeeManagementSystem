@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { ClientApprovalDashboard } from '../../core/client-approvals.models';
+import { ClientApprovalApplication, ClientApprovalDashboard, ClientApprovalPage } from '../../core/client-approvals.models';
 import { ClientApprovalsService } from '../../core/client-approvals.service';
 import { ClientOverviewComponent } from './client-overview.component';
 
@@ -17,15 +18,41 @@ describe('ClientOverviewComponent', () => {
     inactiveClients: 1,
     recentActivities: [],
   };
+  const application: ClientApprovalApplication = {
+    clientId: 'client-1',
+    clientCode: 'C1001',
+    companyName: 'Example Company',
+    contactPersonName: 'Alex Example',
+    mobileNumber: '1234567890',
+    email: 'alex@example.com',
+    companyAddress: 'Mumbai',
+    gstNumber: null,
+    businessCategory: 'Healthcare',
+    registrationStatus: 'Submitted',
+    registeredAt: '2026-12-20T10:00:00Z',
+    updatedAt: null,
+    assignedReviewerUserId: null,
+    assignedReviewerName: null,
+    assignedReviewerEmail: null,
+    documents: [],
+  };
   const getDashboard = vi.fn(() => of(dashboard));
+  const getApplications = vi.fn((_filters: { page: number; pageSize: number; sortBy: string; sortDescending: boolean }) =>
+    of<ClientApprovalPage>({ items: [application], page: 1, pageSize: 10, totalCount: 1 }));
+  const openDialog = vi.fn(() => ({ close: vi.fn() }));
 
   beforeEach(async () => {
     getDashboard.mockReset();
     getDashboard.mockReturnValue(of(dashboard));
+    getApplications.mockReset();
+    getApplications.mockImplementation(() =>
+      of<ClientApprovalPage>({ items: [application], page: 1, pageSize: 10, totalCount: 1 }));
+    openDialog.mockClear();
     await TestBed.configureTestingModule({
       imports: [ClientOverviewComponent],
       providers: [
-        { provide: ClientApprovalsService, useValue: { getDashboard } },
+        { provide: ClientApprovalsService, useValue: { getDashboard, getApplications } },
+        { provide: MatDialog, useValue: { open: openDialog } },
         provideRouter([]),
       ],
     }).compileComponents();
@@ -46,19 +73,53 @@ describe('ClientOverviewComponent', () => {
     expect(cards[5].textContent).toContain('4');
   });
 
-  it('links each overview card to client applications and filters exact statuses', () => {
+  it('uses the application list total when the dashboard omits its total count', () => {
+    getDashboard.mockReturnValue(of({ ...dashboard, totalApplications: undefined }));
     const fixture = TestBed.createComponent(ClientOverviewComponent);
     fixture.detectChanges();
 
-    const cards = fixture.nativeElement.querySelectorAll('.summary-card') as NodeListOf<HTMLAnchorElement>;
-    expect(cards).toHaveLength(8);
-    for (const card of cards) {
-      expect(card.getAttribute('href')).toContain('/registrations');
-    }
+    const totalCount = fixture.nativeElement.querySelector('.summary-card strong') as HTMLElement;
+    expect(totalCount.textContent?.trim()).toBe('1');
+  });
 
-    expect(new URL(cards[4].href).searchParams.get('status')).toBe('Clarification Required');
-    expect(new URL(cards[5].href).searchParams.get('status')).toBe('Approved');
-    expect(new URL(cards[6].href).searchParams.get('status')).toBe('Rejected');
+  it('opens application details from each requested card and keeps inactive clients linked', () => {
+    const fixture = TestBed.createComponent(ClientOverviewComponent);
+    fixture.detectChanges();
+
+    const cards = fixture.nativeElement.querySelectorAll('.summary-card') as NodeListOf<HTMLElement>;
+    expect(cards).toHaveLength(8);
+    expect(Array.from(cards).slice(0, 7).every(card => card.tagName === 'BUTTON')).toBe(true);
+    expect(cards[7].tagName).toBe('A');
+    expect((cards[7] as HTMLAnchorElement).getAttribute('href')).toContain('/registrations');
+    getApplications.mockClear();
+    cards[0].click();
+    expect(openDialog).toHaveBeenCalled();
+    expect(getApplications).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 10,
+      sortBy: 'registeredAt',
+      sortDescending: true,
+    });
+
+    const expectedStatuses = [
+      'Submitted,Pending Assignment,Approval Pending,Resubmitted',
+      'Under Review',
+      'Documents Pending',
+      'Clarification Required',
+      'Approved',
+      'Rejected',
+    ];
+    for (let index = 1; index < 7; index += 1) {
+      getApplications.mockClear();
+      cards[index].click();
+      expect(getApplications).toHaveBeenCalledWith({
+        page: 1,
+        pageSize: 10,
+        sortBy: 'registeredAt',
+        sortDescending: true,
+        status: expectedStatuses[index - 1],
+      });
+    }
   });
 
   it('shows a retryable error when the dashboard request fails', () => {

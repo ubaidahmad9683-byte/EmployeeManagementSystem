@@ -11,6 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -123,6 +124,7 @@ export class ClarificationRequestDialogComponent {
     MatInputModule,
     MatPaginatorModule,
     MatSelectModule,
+    SearchableDropdownModule,
     MatSortModule,
     MatTableModule,
     MatTabsModule,
@@ -303,9 +305,9 @@ export class RegistrationsComponent implements OnInit {
           const dialogRef = this.dialog.open(this.applicationDetailsDialog, {
             ariaLabelledBy: 'application-details-title',
             maxHeight: '90vh',
-            maxWidth: '1000px',
+            maxWidth: '640px',
             panelClass: 'application-details-dialog',
-            width: 'min(1000px, calc(100vw - 32px))',
+            width: 'min(640px, calc(100vw - 32px))',
           });
           this.applicationDetailsDialogRef = dialogRef;
           dialogRef.afterClosed().subscribe(() => {

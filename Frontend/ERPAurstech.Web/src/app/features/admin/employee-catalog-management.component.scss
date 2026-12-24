@@ -11,17 +11,17 @@
 }
 
 .catalog-page .page-heading .eyebrow {
-  color: #dcfff0;
+  color: var(--success-text);
 }
 
 .page-heading p:not(.eyebrow) {
-  color: #dcfff0;
+  color: var(--success-text);
   margin: 0;
 }
 
 .eyebrow {
-  color: #2563eb;
-  font-size: 0.78rem;
+  color: var(--info);
+  font-size: var(--font-size-sm);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -51,7 +51,7 @@
 .catalog-toolbar p,
 .loading-message,
 .empty-state {
-  color: #64748b;
+  color: var(--info);
   margin: 0;
 }
 
@@ -62,7 +62,7 @@
 }
 
 .catalog-row {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--info-border);
   justify-content: space-between;
   min-height: 3.5rem;
   padding: 0.5rem 0.75rem;
@@ -77,13 +77,13 @@
 }
 
 .delete-confirmation {
-  color: #991b1b;
+  color: var(--danger-text);
   justify-content: flex-end;
 }
 
 .catalog-editor {
-  border: 1px solid #e2e8f0;
-  border-radius: 0.75rem;
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-card);
   display: grid;
   gap: 0.5rem;
   max-width: 520px;
@@ -91,7 +91,7 @@
 }
 
 .catalog-editor h2 {
-  font-size: 1rem;
+  font-size: var(--font-size-tab);
   margin: 0;
 }
 
@@ -100,7 +100,7 @@
 }
 
 .error-message {
-  color: #b91c1c;
+  color: var(--danger-text);
   margin: 0;
 }
 

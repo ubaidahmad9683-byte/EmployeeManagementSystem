@@ -35,9 +35,9 @@
 .list-card {
   min-width: 0;
   border: 1px solid var(--app-border);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   padding: 1.15rem;
-  background: #fff;
+  background: var(--surface);
   box-shadow: var(--app-shadow);
 }
 
@@ -60,7 +60,7 @@ td {
 
 th {
   color: var(--app-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-sm);
   font-weight: 700;
 }
 
@@ -82,7 +82,7 @@ td {
   max-width: 14rem;
   margin-right: 0.4rem;
   color: var(--app-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-sm);
   white-space: normal;
 }
 
@@ -90,30 +90,30 @@ td {
   max-width: 24rem;
   overflow-wrap: anywhere;
   font-family: var(--app-mono, monospace);
-  font-size: 0.8rem;
+  font-size: var(--font-size-regular);
 }
 
 .access-status {
   display: inline-flex;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0.25rem 0.65rem;
-  background: #e8f5ed;
-  color: #17653a;
-  font-size: 0.75rem;
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-size: var(--font-size-sm);
   font-weight: 700;
   white-space: nowrap;
 }
 
 .access-status.registration-pending,
 .access-status.pending {
-  background: #fff3dc;
-  color: #8a5700;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .access-status.not-registered {
-  border: 1px solid #efc1c3;
-  background: #fff0f0;
-  color: #9c2a22;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 .mat-mdc-paginator {
@@ -134,15 +134,15 @@ td {
 
 .empty-hint {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--font-size-body);
 }
 
 .notice {
-  border: 1px solid #f2c6c2;
-  border-radius: 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-card);
   padding: 0.75rem 1rem;
-  background: #fff4f3;
-  color: #9c2a22;
+  background: var(--danger-bg);
+  color: var(--danger-text);
   white-space: pre-line;
 }
 

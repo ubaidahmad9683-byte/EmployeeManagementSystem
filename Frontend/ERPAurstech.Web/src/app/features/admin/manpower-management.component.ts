@@ -11,6 +11,7 @@ import { AdminClientsService } from '../../core/admin-clients.service';
 import { PermissionsService } from '../../core/permissions.service';
 import { NotificationService } from '../../core/notification.service';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 
 type ManpowerView = 'roster' | 'allocations' | 'availability';
 
@@ -120,6 +121,7 @@ interface PublishRosterResponse {
     MatDialogModule,
     MatIconModule,
     ReactiveFormsModule,
+    SearchableDropdownModule,
   ],
   templateUrl: './manpower-management.component.html',
   styleUrl: './manpower-management.component.scss',

@@ -8,7 +8,7 @@ router.get("/dashboard", u.report);
 router.get("/applications", c.listApplications);
 router.get("/reviewers", c.listReviewerDirectory);
 router.get("/pending", c.list("Clients"));
-router.get("/:clientId", c.getById("Clients", "Id"));
+router.get("/:clientId", c.getClientApplication);
 router.get("/:clientId/history", c.listBy("ClientApprovalHistory", "ClientId"));
 router.post("/:clientId/start-review", u.statusUpdate("Clients", "Id"));
 router.post("/:clientId/assign", u.statusUpdate("Clients", "Id"));

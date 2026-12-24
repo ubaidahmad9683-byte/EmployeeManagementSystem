@@ -18,6 +18,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { CustomSearchDropdownComponent } from '../../core/custom-search-dropdown.component';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
@@ -106,6 +107,7 @@ const EMPTY_DUPLICATE_REQUEST: EmployeeDuplicateCheckRequest = {
     MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    SearchableDropdownModule,
     CustomSearchDropdownComponent,
     MatSnackBarModule,
     ReactiveFormsModule,

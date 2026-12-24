@@ -17,21 +17,21 @@
   height: 72px;
   place-items: center;
   margin-bottom: 24px;
-  border-radius: 50%;
-  background: #fff3d6;
-  color: #ff6a00;
+  border-radius: var(--radius-pill);
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .session-expired-icon mat-icon {
   width: 34px;
   height: 34px;
-  font-size: 34px;
+  font-size: var(--font-size-kpi);
 }
 
 h2 {
   margin: 0 0 18px;
-  color: #172554;
-  font-size: 22px;
+  color: var(--info);
+  font-size: var(--font-size-kpi);
   font-weight: 750;
   line-height: 1.25;
 }
@@ -39,17 +39,17 @@ h2 {
 p {
   max-width: 620px;
   margin: 0 0 28px;
-  color: #3d5577;
-  font-size: 15px;
+  color: var(--info);
+  font-size: var(--font-size-medium);
   line-height: 1.55;
 }
 
 .login-again-button {
   width: 100%;
   min-height: 46px;
-  border-radius: 999px;
-  background: #120806 !important;
-  color: #fff !important;
+  border-radius: var(--radius-pill);
+  background: var(--danger-solid) !important;
+  color: var(--text-on-brand) !important;
   font-weight: 700;
 }
 
@@ -60,6 +60,6 @@ p {
   }
 
   h2 {
-    font-size: 20px;
+    font-size: var(--font-size-title);
   }
 }

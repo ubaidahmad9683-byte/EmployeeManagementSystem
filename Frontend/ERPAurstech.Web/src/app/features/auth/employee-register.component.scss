@@ -43,20 +43,20 @@
 .work-history-heading h4,
 .experience-card-heading h5 {
   margin: 0;
-  color: #2a3952;
-  font-size: 0.82rem;
+  color: var(--info);
+  font-size: var(--font-size-regular);
 }
 
 .work-history-heading p,
 .experience-card-heading p {
   margin: 0.12rem 0 0;
-  color: #7a8799;
-  font-size: 0.68rem;
+  color: var(--info);
+  font-size: var(--font-size-xs);
 }
 
 .add-experience-button {
   flex: 0 0 auto;
-  border-radius: 10px;
+  border-radius: var(--radius-button);
 }
 
 .work-experience-empty {
@@ -64,16 +64,16 @@
   align-items: center;
   gap: 0.55rem;
   margin-bottom: 0.65rem;
-  border: 1px dashed #d8e1ee;
-  border-radius: 11px;
+  border: 1px dashed var(--info-border);
+  border-radius: var(--radius-card);
   padding: 0.65rem;
-  color: #718097;
-  font-size: 0.7rem;
+  color: var(--info);
+  font-size: var(--font-size-sm);
 }
 
 .work-experience-empty mat-icon {
   flex: 0 0 auto;
-  color: #6682b8;
+  color: var(--info);
 }
 
 .work-experience-list {
@@ -82,9 +82,9 @@
 }
 
 .employee-experience-card {
-  border: 1px solid #e3eaf4;
-  border-radius: 14px !important;
-  box-shadow: 0 4px 14px rgb(34 51 84 / 4%) !important;
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-card) !important;
+  box-shadow: var(--shadow-card);
 }
 
 .employee-experience-card mat-card-content {
@@ -103,14 +103,33 @@
   height: 34px;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 10px;
-  background: #edf3ff;
-  color: #315ed0;
+  
+}
+
+.employee-experience-card mat-card-content {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.85rem;
+}
+
+.experience-card-heading > div {
+  justify-content: flex-start;
+}
+
+.experience-card-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-card);
+  background: var(--info-soft);
+  color: var(--info);
 }
 
 .remove-experience-button {
   flex: 0 0 auto;
-  color: #b4232a;
+  color: var(--danger-text);
 }
 
 .experience-entry-grid {

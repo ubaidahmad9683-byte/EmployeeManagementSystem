@@ -14,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { forkJoin } from 'rxjs';
@@ -36,6 +37,7 @@ type ApproverSortColumn = 'employeeCode' | 'approverName';
     MatInputModule,
     MatPaginatorModule,
     MatSelectModule,
+    SearchableDropdownModule,
     MatSortModule,
     MatTableModule,
   ],
@@ -381,6 +383,7 @@ interface ApproverDialogData {
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    SearchableDropdownModule,
     ReactiveFormsModule,
   ],
   templateUrl: './approver-dialog.component.html',

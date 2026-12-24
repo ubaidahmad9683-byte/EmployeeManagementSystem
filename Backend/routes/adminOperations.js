@@ -4,7 +4,7 @@ const u = require("../controllers/utilityController");
 const authenticateJwt = require("../middleware/authenticateJwt");
 const router = express.Router();
 router.use(authenticateJwt);
-router.get("/public-submissions/client-enquiries/locations", c.list("States"));
+router.get("/public-submissions/client-enquiries/locations", c.listClientEnquiryLocations);
 router.get("/public-submissions/client-enquiries", c.listClientEnquiries);
 router.put("/public-submissions/client-enquiries/:enquiryId", c.update("ClientEnquiries", "Id"));
 router.delete("/public-submissions/client-enquiries/:enquiryId", c.remove("ClientEnquiries", "Id"));

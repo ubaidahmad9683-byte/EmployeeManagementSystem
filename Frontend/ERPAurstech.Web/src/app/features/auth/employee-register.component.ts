@@ -18,6 +18,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { finalize } from 'rxjs';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
@@ -71,6 +72,7 @@ function workExperienceDateRange(control: AbstractControl): ValidationErrors | n
     MatInputModule,
     MatSnackBarModule,
     MatSelectModule,
+    SearchableDropdownModule,
     ReactiveFormsModule,
     RouterLink,
   ],

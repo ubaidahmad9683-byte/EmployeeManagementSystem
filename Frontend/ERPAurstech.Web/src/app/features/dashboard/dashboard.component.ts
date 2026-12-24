@@ -1,19 +1,29 @@
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { finalize } from 'rxjs';
-import { BillingDashboard, BillingInvoicingService, InvoiceSummary } from '../../core/billing-invoicing.service';
-import { ClientApprovalDashboard } from '../../core/client-approvals.models';
+import { finalize, Subscription } from 'rxjs';
+import {
+  BillingDashboard,
+  BillingInvoicingService,
+  InvoiceSummary,
+  OutstandingItem,
+} from '../../core/billing-invoicing.service';
+import { ClientApprovalApplication, ClientApprovalDashboard } from '../../core/client-approvals.models';
 import { ClientApprovalsService } from '../../core/client-approvals.service';
+import { EmployeeCrmService } from '../../core/employee-crm.service';
+import { EmployeeSummary } from '../../core/employee-crm.models';
 import {
   ClientDashboardResponse,
   UserNotificationResponse,
 } from '../../core/auth.models';
 import { AuthService } from '../../core/auth.service';
 import { AppDatePipe } from '../../core/app-date.pipe';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 
 interface AdminOperationsReportResponse {
   clients: number;
@@ -70,15 +80,34 @@ interface BillingStatusSegment {
 @Component({
   selector: 'app-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppDatePipe, MatButtonModule, MatCardModule, MatIconModule, RouterLink],
+  imports: [AppDatePipe, MatButtonModule, MatCardModule, MatDialogModule, MatIconModule, RouterLink, SearchableDropdownModule],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
 export class DashboardComponent implements OnInit {
+  @ViewChild('totalClientsDialog') private totalClientsDialog?: TemplateRef<unknown>;
+  @ViewChild('totalEmployeesDialog') private totalEmployeesDialog?: TemplateRef<unknown>;
+  @ViewChild('totalInvoicesDialog') private totalInvoicesDialog?: TemplateRef<unknown>;
+  @ViewChild('totalRevenueDialog') private totalRevenueDialog?: TemplateRef<unknown>;
+  @ViewChild('pendingPaymentsDialog') private pendingPaymentsDialog?: TemplateRef<unknown>;
+
   protected readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly http = inject(HttpClient);
   private readonly billingApi = inject(BillingInvoicingService);
   private readonly clientApprovalsApi = inject(ClientApprovalsService);
+  private readonly employeeCrmApi = inject(EmployeeCrmService);
+  private readonly dialog = inject(MatDialog);
+  private totalClientsDialogRef: MatDialogRef<unknown> | null = null;
+  private totalEmployeesDialogRef: MatDialogRef<unknown> | null = null;
+  private totalInvoicesDialogRef: MatDialogRef<unknown> | null = null;
+  private totalRevenueDialogRef: MatDialogRef<unknown> | null = null;
+  private pendingPaymentsDialogRef: MatDialogRef<unknown> | null = null;
+  private totalClientsRequest: Subscription | null = null;
+  private totalEmployeesRequest: Subscription | null = null;
+  private totalInvoicesRequest: Subscription | null = null;
+  private totalRevenueRequest: Subscription | null = null;
+  private pendingPaymentsRequest: Subscription | null = null;
 
   readonly clientLoading = signal(false);
   readonly notificationsLoading = signal(false);
@@ -97,6 +126,36 @@ export class DashboardComponent implements OnInit {
   readonly activityLoading = signal(false);
   readonly invoiceLoading = signal(false);
   readonly reportError = signal(false);
+  readonly totalClients = signal<ClientApprovalApplication[]>([]);
+  readonly totalClientsCount = signal(0);
+  readonly totalClientsPage = signal(1);
+  readonly totalClientsPageSize = 10;
+  readonly totalClientsLoading = signal(false);
+  readonly totalClientsError = signal('');
+  readonly totalEmployees = signal<EmployeeSummary[]>([]);
+  readonly totalEmployeesCount = signal(0);
+  readonly totalEmployeesPage = signal(1);
+  readonly totalEmployeesPageSize = 10;
+  readonly totalEmployeesLoading = signal(false);
+  readonly totalEmployeesError = signal('');
+  readonly totalInvoices = signal<InvoiceSummary[]>([]);
+  readonly totalInvoicesCount = signal(0);
+  readonly totalInvoicesPage = signal(1);
+  readonly totalInvoicesPageSize = 10;
+  readonly totalInvoicesLoading = signal(false);
+  readonly totalInvoicesError = signal('');
+  readonly totalRevenueInvoices = signal<InvoiceSummary[]>([]);
+  readonly totalRevenueInvoiceCount = signal(0);
+  readonly totalRevenuePage = signal(1);
+  readonly totalRevenuePageSize = 10;
+  readonly totalRevenueLoading = signal(false);
+  readonly totalRevenueError = signal('');
+  readonly pendingPayments = signal<OutstandingItem[]>([]);
+  readonly pendingPaymentsCount = signal(0);
+  readonly pendingPaymentsPage = signal(1);
+  readonly pendingPaymentsPageSize = 10;
+  readonly pendingPaymentsLoading = signal(false);
+  readonly pendingPaymentsError = signal('');
   readonly billingError = signal(false);
   readonly revenueError = signal(false);
   readonly activityError = signal(false);
@@ -346,6 +405,257 @@ export class DashboardComponent implements OnInit {
         next: result => this.recentInvoices.set(Array.isArray(result?.items) ? result.items : []),
         error: () => this.invoiceError.set(true),
       });
+  }
+
+  openTotalClientsDialog(): void {
+    this.totalClientsRequest?.unsubscribe();
+    this.totalClientsRequest = null;
+    this.totalClientsDialogRef?.close();
+    this.totalClients.set([]);
+    this.totalClientsCount.set(0);
+    this.totalClientsPage.set(1);
+    this.totalClientsError.set('');
+
+    if (this.totalClientsDialog) {
+      this.totalClientsDialogRef = this.dialog.open(this.totalClientsDialog, {
+        ariaLabel: 'Total clients',
+        maxHeight: '90vh',
+        maxWidth: '95vw',
+        width: '760px',
+      });
+    }
+
+    this.loadTotalClients();
+  }
+
+  totalClientsPageCount(): number {
+    return Math.max(1, Math.ceil(this.totalClientsCount() / this.totalClientsPageSize));
+  }
+
+  changeTotalClientsPage(page: number): void {
+    if (page < 1 || page > this.totalClientsPageCount()) return;
+    this.totalClientsPage.set(page);
+    this.loadTotalClients();
+  }
+
+  loadTotalClients(): void {
+    this.totalClientsRequest?.unsubscribe();
+    this.totalClientsLoading.set(true);
+    this.totalClientsError.set('');
+    this.totalClientsRequest = this.clientApprovalsApi.getApplications({
+      page: this.totalClientsPage(),
+      pageSize: this.totalClientsPageSize,
+      sortBy: 'registeredAt',
+      sortDescending: true,
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.totalClientsLoading.set(false)),
+    ).subscribe({
+      next: result => {
+        this.totalClients.set(result.items);
+        this.totalClientsCount.set(result.totalCount);
+      },
+      error: () => this.totalClientsError.set('Could not load client details. Please try again.'),
+    });
+  }
+
+  openTotalEmployeesDialog(): void {
+    this.totalEmployeesRequest?.unsubscribe();
+    this.totalEmployeesDialogRef?.close();
+    this.totalEmployees.set([]);
+    this.totalEmployeesCount.set(0);
+    this.totalEmployeesPage.set(1);
+    this.totalEmployeesError.set('');
+    if (this.totalEmployeesDialog) {
+      this.totalEmployeesDialogRef = this.dialog.open(this.totalEmployeesDialog, {
+        ariaLabel: 'Total employee details',
+        maxHeight: '90vh',
+        maxWidth: '95vw',
+        width: '760px',
+      });
+    }
+    this.loadTotalEmployees();
+  }
+
+  loadTotalEmployees(): void {
+    this.totalEmployeesRequest?.unsubscribe();
+    this.totalEmployeesLoading.set(true);
+    this.totalEmployeesError.set('');
+    this.totalEmployeesRequest = this.employeeCrmApi.searchEmployees(
+      '',
+      '',
+      this.totalEmployeesPage(),
+      this.totalEmployeesPageSize,
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.totalEmployeesLoading.set(false)),
+    ).subscribe({
+      next: result => {
+        this.totalEmployees.set(result.items);
+        this.totalEmployeesCount.set(result.totalCount);
+      },
+      error: () => this.totalEmployeesError.set('Could not load employee details. Please try again.'),
+    });
+  }
+
+  totalEmployeesPageCount(): number {
+    return Math.max(1, Math.ceil(this.totalEmployeesCount() / this.totalEmployeesPageSize));
+  }
+
+  changeTotalEmployeesPage(page: number): void {
+    if (page < 1 || page > this.totalEmployeesPageCount()) return;
+    this.totalEmployeesPage.set(page);
+    this.loadTotalEmployees();
+  }
+
+  openTotalInvoicesDialog(): void {
+    this.totalInvoicesRequest?.unsubscribe();
+    this.totalInvoicesDialogRef?.close();
+    this.totalInvoices.set([]);
+    this.totalInvoicesCount.set(0);
+    this.totalInvoicesPage.set(1);
+    this.totalInvoicesError.set('');
+    if (this.totalInvoicesDialog) {
+      this.totalInvoicesDialogRef = this.dialog.open(this.totalInvoicesDialog, {
+        ariaLabel: 'Total invoice details',
+        maxHeight: '90vh',
+        maxWidth: '95vw',
+        width: '760px',
+      });
+    }
+    this.loadTotalInvoices();
+  }
+
+  loadTotalInvoices(): void {
+    this.totalInvoicesRequest?.unsubscribe();
+    this.totalInvoicesLoading.set(true);
+    this.totalInvoicesError.set('');
+    this.totalInvoicesRequest = this.billingApi.getInvoices(
+      this.totalInvoicesPage(),
+      this.totalInvoicesPageSize,
+      '',
+      '',
+      '',
+      'invoiceDate',
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.totalInvoicesLoading.set(false)),
+    ).subscribe({
+      next: result => {
+        this.totalInvoices.set(result.items);
+        this.totalInvoicesCount.set(result.totalCount);
+      },
+      error: () => this.totalInvoicesError.set('Could not load invoice details. Please try again.'),
+    });
+  }
+
+  totalInvoicesPageCount(): number {
+    return Math.max(1, Math.ceil(this.totalInvoicesCount() / this.totalInvoicesPageSize));
+  }
+
+  changeTotalInvoicesPage(page: number): void {
+    if (page < 1 || page > this.totalInvoicesPageCount()) return;
+    this.totalInvoicesPage.set(page);
+    this.loadTotalInvoices();
+  }
+
+  openTotalRevenueDialog(): void {
+    this.totalRevenueRequest?.unsubscribe();
+    this.totalRevenueDialogRef?.close();
+    this.totalRevenueInvoices.set([]);
+    this.totalRevenueInvoiceCount.set(0);
+    this.totalRevenuePage.set(1);
+    this.totalRevenueError.set('');
+    if (this.totalRevenueDialog) {
+      this.totalRevenueDialogRef = this.dialog.open(this.totalRevenueDialog, {
+        ariaLabel: 'Total revenue details',
+        maxHeight: '90vh',
+        maxWidth: '95vw',
+        width: '760px',
+      });
+    }
+    this.loadTotalRevenueInvoices();
+  }
+
+  loadTotalRevenueInvoices(): void {
+    this.totalRevenueRequest?.unsubscribe();
+    this.totalRevenueLoading.set(true);
+    this.totalRevenueError.set('');
+    this.totalRevenueRequest = this.billingApi.getInvoices(
+      this.totalRevenuePage(),
+      this.totalRevenuePageSize,
+      '',
+      '',
+      '',
+      'invoiceDate',
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.totalRevenueLoading.set(false)),
+    ).subscribe({
+      next: result => {
+        this.totalRevenueInvoices.set(result.items);
+        this.totalRevenueInvoiceCount.set(result.totalCount);
+      },
+      error: () => this.totalRevenueError.set('Could not load revenue details. Please try again.'),
+    });
+  }
+
+  totalRevenuePageCount(): number {
+    return Math.max(1, Math.ceil(this.totalRevenueInvoiceCount() / this.totalRevenuePageSize));
+  }
+
+  changeTotalRevenuePage(page: number): void {
+    if (page < 1 || page > this.totalRevenuePageCount()) return;
+    this.totalRevenuePage.set(page);
+    this.loadTotalRevenueInvoices();
+  }
+
+  openPendingPaymentsDialog(): void {
+    this.pendingPaymentsRequest?.unsubscribe();
+    this.pendingPaymentsDialogRef?.close();
+    this.pendingPayments.set([]);
+    this.pendingPaymentsCount.set(0);
+    this.pendingPaymentsPage.set(1);
+    this.pendingPaymentsError.set('');
+    if (this.pendingPaymentsDialog) {
+      this.pendingPaymentsDialogRef = this.dialog.open(this.pendingPaymentsDialog, {
+        ariaLabel: 'Pending payments details',
+        maxHeight: '90vh',
+        maxWidth: '95vw',
+        width: '760px',
+      });
+    }
+    this.loadPendingPayments();
+  }
+
+  loadPendingPayments(): void {
+    this.pendingPaymentsRequest?.unsubscribe();
+    this.pendingPaymentsLoading.set(true);
+    this.pendingPaymentsError.set('');
+    this.pendingPaymentsRequest = this.billingApi.getOutstanding(
+      this.pendingPaymentsPage(),
+      this.pendingPaymentsPageSize,
+      '',
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.pendingPaymentsLoading.set(false)),
+    ).subscribe({
+      next: result => {
+        this.pendingPayments.set(result.items);
+        this.pendingPaymentsCount.set(result.totalCount);
+      },
+      error: () => this.pendingPaymentsError.set('Could not load pending payment details. Please try again.'),
+    });
+  }
+
+  pendingPaymentsPageCount(): number {
+    return Math.max(1, Math.ceil(this.pendingPaymentsCount() / this.pendingPaymentsPageSize));
+  }
+
+  changePendingPaymentsPage(page: number): void {
+    if (page < 1 || page > this.pendingPaymentsPageCount()) return;
+    this.pendingPaymentsPage.set(page);
+    this.loadPendingPayments();
   }
 
   loadNotifications(): void {

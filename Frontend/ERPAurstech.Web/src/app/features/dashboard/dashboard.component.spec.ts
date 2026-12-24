@@ -1,11 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { BillingInvoicingService } from '../../core/billing-invoicing.service';
 import { ClientApprovalsService } from '../../core/client-approvals.service';
+import { EmployeeCrmService } from '../../core/employee-crm.service';
 import { DashboardComponent } from './dashboard.component';
 
 describe('DashboardComponent', () => {
@@ -43,6 +45,43 @@ describe('DashboardComponent', () => {
       pageSize: 5,
       totalCount: 1,
     })),
+    getOutstanding: vi.fn(() => of({
+      items: [{
+        invoiceId: 'invoice-1',
+        invoiceNumber: 'INV-2026-001',
+        clientId: 'client-1',
+        clientName: 'Northstar Services',
+        dueDate: '2027-01-15',
+        currencyCode: 'INR',
+        invoiceAmount: 4500,
+        paidAmount: 1000,
+        balanceAmount: 3500,
+        status: 'Partially Paid',
+      }],
+      page: 1,
+      pageSize: 10,
+      totalCount: 1,
+    })),
+  };
+  const employeeCrmApi = {
+    searchEmployees: vi.fn(() => of({
+      items: [{
+        id: 'employee-1',
+        employeeCode: 'E1001',
+        fullName: 'Sam Taylor',
+        email: 'sam@example.com',
+        mobileNumber: '1234567890',
+        employmentStatus: 'Active',
+        registrationStatus: 'Approved',
+        joiningDate: '2026-12-01',
+        createdAt: '2026-11-20T10:00:00Z',
+        createdByUserId: null,
+        version: 'v1',
+      }],
+      page: 1,
+      pageSize: 10,
+      totalCount: 1,
+    })),
   };
   const approvalsApi = {
     getDashboard: vi.fn(() => of({
@@ -56,7 +95,32 @@ describe('DashboardComponent', () => {
       inactiveClients: 0,
       recentActivities: [],
     })),
+    getApplications: vi.fn(() => of({
+      items: [{
+        clientId: 'client-1',
+        clientCode: 'C1001',
+        companyName: 'Northstar Services',
+        contactPersonName: 'Alex Morgan',
+        mobileNumber: '1234567890',
+        email: 'alex@example.com',
+        companyAddress: '100 Market Street',
+        gstNumber: null,
+        businessCategory: 'Business services',
+        registrationStatus: 'Approved',
+        registeredAt: '2026-12-20T10:00:00Z',
+        createdAt: '2026-12-20T10:00:00Z',
+        updatedAt: null,
+        assignedReviewerUserId: null,
+        assignedReviewerName: null,
+        assignedReviewerEmail: null,
+        documents: [],
+      }],
+      page: 1,
+      pageSize: 10,
+      totalCount: 1,
+    })),
   };
+  const openDialog = vi.fn(() => ({ close: vi.fn() }));
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -75,6 +139,8 @@ describe('DashboardComponent', () => {
         },
         { provide: BillingInvoicingService, useValue: billingApi },
         { provide: ClientApprovalsService, useValue: approvalsApi },
+        { provide: EmployeeCrmService, useValue: employeeCrmApi },
+        { provide: MatDialog, useValue: { open: openDialog } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -118,13 +184,30 @@ describe('DashboardComponent', () => {
     expect(text).toContain('Partially Paid');
     expect(text).toContain('100%');
     expect(fixture.nativeElement.querySelectorAll('.billing-status-legend > span')).toHaveLength(4);
+    const metricButtons = fixture.nativeElement.querySelectorAll('button.admin-metric-card-button') as NodeListOf<HTMLButtonElement>;
+    expect(metricButtons).toHaveLength(5);
+    expect(metricButtons[0].textContent).toContain('Total Clients');
+    expect(metricButtons[0].hasAttribute('routerLink')).toBe(false);
     const metricLinks = fixture.nativeElement.querySelectorAll('a.admin-metric-card') as NodeListOf<HTMLAnchorElement>;
-    expect(metricLinks).toHaveLength(5);
-    expect(metricLinks[0].getAttribute('href')).toBe('/client-management/overview');
-    expect(metricLinks[1].getAttribute('href')).toBe('/crm/employees');
-    expect(metricLinks[2].getAttribute('href')).toBe('/billing-invoicing?tab=invoices');
-    expect(metricLinks[3].getAttribute('href')).toBe('/billing-invoicing');
-    expect(metricLinks[4].getAttribute('href')).toBe('/billing-invoicing?tab=outstanding');
+    expect(metricLinks).toHaveLength(0);
+    metricButtons[0].click();
+    expect(openDialog).toHaveBeenCalled();
+    expect(approvalsApi.getApplications).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 10,
+      sortBy: 'registeredAt',
+      sortDescending: true,
+    });
+    metricButtons[1].click();
+    expect(employeeCrmApi.searchEmployees).toHaveBeenCalledWith('', '', 1, 10);
+    metricButtons[2].click();
+    expect(billingApi.getInvoices).toHaveBeenCalledWith(1, 10, '', '', '', 'invoiceDate');
+    expect(billingApi.getInvoices).toHaveBeenCalledTimes(2);
+    metricButtons[3].click();
+    expect(billingApi.getInvoices).toHaveBeenCalledTimes(3);
+    metricButtons[4].click();
+    expect(billingApi.getOutstanding).toHaveBeenCalledWith(1, 10, '');
+    expect(openDialog).toHaveBeenCalledTimes(5);
     expect(fixture.nativeElement.querySelectorAll('.quick-access-item')).toHaveLength(8);
     expect(text).toContain('Revenue');
     expect(text).toContain('Invoices');

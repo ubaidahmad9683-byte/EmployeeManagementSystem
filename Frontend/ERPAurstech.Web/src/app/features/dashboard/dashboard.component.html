@@ -159,30 +159,35 @@
         </header>
 
         <section class="admin-metric-grid" aria-label="Business overview">
-          <a class="admin-metric-card tone-blue" routerLink="/client-management/overview" aria-label="Open registered clients">
+          <button class="admin-metric-card admin-metric-card-button tone-blue" type="button"
+            aria-label="View total client details" (click)="openTotalClientsDialog()">
             <span class="admin-metric-icon"><mat-icon>groups</mat-icon></span>
             <div><span class="admin-metric-label">Total Clients</span><strong>{{ report()?.clients ?? '—' }}</strong><small>Registered clients</small></div>
-          </a>
-          <a class="admin-metric-card tone-green" routerLink="/crm/employees" aria-label="Open employee profiles">
+          </button>
+          <button class="admin-metric-card admin-metric-card-button tone-green" type="button"
+            aria-label="View total employee details" (click)="openTotalEmployeesDialog()">
             <span class="admin-metric-icon"><mat-icon>badge</mat-icon></span>
             <div><span class="admin-metric-label">Total Employees</span><strong>{{ report()?.employees ?? '—' }}</strong><small>Employee profiles</small></div>
-          </a>
-          <a class="admin-metric-card tone-violet" [routerLink]="['/billing-invoicing']" [queryParams]="{ tab: 'invoices' }" aria-label="Open invoice list">
+          </button>
+          <button class="admin-metric-card admin-metric-card-button tone-violet" type="button"
+            aria-label="View total invoice details" (click)="openTotalInvoicesDialog()">
             <span class="admin-metric-icon"><mat-icon>receipt_long</mat-icon></span>
             <div><span class="admin-metric-label">Total Invoices</span><strong>{{ report()?.invoices ?? '—' }}</strong><small>Invoices issued</small></div>
-          </a>
-          <a class="admin-metric-card tone-amber" routerLink="/billing-invoicing" aria-label="Open billing revenue overview">
+          </button>
+          <button class="admin-metric-card admin-metric-card-button tone-amber" type="button"
+            aria-label="View total revenue details" (click)="openTotalRevenueDialog()">
             <span class="admin-metric-icon"><mat-icon>currency_rupee</mat-icon></span>
             <div><span class="admin-metric-label">Total Revenue</span><strong>{{ report() ? formatAmount(report()!.invoicedTotal, 'INR') : '—' }}</strong><small>Invoiced amount</small></div>
-          </a>
-          <a class="admin-metric-card tone-cyan" [routerLink]="['/billing-invoicing']" [queryParams]="{ tab: 'outstanding' }" aria-label="Open outstanding payments">
+          </button>
+          <button class="admin-metric-card admin-metric-card-button tone-cyan" type="button"
+            aria-label="View pending payment details" (click)="openPendingPaymentsDialog()">
             <span class="admin-metric-icon"><mat-icon>account_balance_wallet</mat-icon></span>
             <div>
               <span class="admin-metric-label">Pending Payments</span>
               <strong>{{ outstandingSummary() }}</strong>
               <small>Outstanding balance</small>
             </div>
-          </a>
+          </button>
         </section>
 
         @if (reportError() || billingError()) {
@@ -415,6 +420,307 @@
             }
           </article>
         </div>
+
+        <ng-template #totalClientsDialog>
+          <h2 mat-dialog-title>
+            <mat-icon aria-hidden="true">groups</mat-icon>
+            <span>Total Clients</span>
+            <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+              <mat-icon>close</mat-icon>
+            </button>
+          </h2>
+          <mat-dialog-content class="total-clients-dialog-content">
+            @if (totalClientsLoading()) {
+              <p class="clients-dialog-message" role="status">Loading client details…</p>
+            } @else if (totalClientsError()) {
+              <div class="clients-dialog-message error" role="alert">
+                <span>{{ totalClientsError() }}</span>
+                <button mat-button type="button" (click)="loadTotalClients()">Try again</button>
+              </div>
+            } @else {
+              <p class="clients-dialog-count" role="status">
+                <strong>{{ totalClientsCount() }}</strong>
+                {{ totalClientsCount() === 1 ? 'client' : 'clients' }} registered
+              </p>
+              @if (totalClients().length) {
+                <div class="clients-dialog-list">
+                  @for (client of totalClients(); track client.clientCode) {
+                    <article class="clients-dialog-card">
+                      <header>
+                        <div>
+                          <h3>{{ client.companyName }}</h3>
+                          <span>{{ client.clientCode }}</span>
+                        </div>
+                        <span class="clients-dialog-status">{{ client.registrationStatus }}</span>
+                      </header>
+                      <dl>
+                        <div><dt>Contact person</dt><dd>{{ client.contactPersonName || '—' }}</dd></div>
+                        <div><dt>Phone</dt><dd>{{ client.mobileNumber || '—' }}</dd></div>
+                        <div><dt>Email</dt><dd>{{ client.email || '—' }}</dd></div>
+                        <div><dt>Business category</dt><dd>{{ client.businessCategory || '—' }}</dd></div>
+                        <div><dt>GST number</dt><dd>{{ client.gstNumber || '—' }}</dd></div>
+                        <div><dt>Registered</dt><dd>{{ (client.registeredAt || client.createdAt) | appDate }}</dd></div>
+                        <div class="clients-dialog-address"><dt>Company address</dt><dd>{{ client.companyAddress || '—' }}</dd></div>
+                      </dl>
+                    </article>
+                  }
+                </div>
+                @if (totalClientsPageCount() > 1) {
+                  <div class="clients-dialog-pagination" role="group" aria-label="Client details pagination">
+                    <button mat-stroked-button type="button" [disabled]="totalClientsPage() === 1"
+                      (click)="changeTotalClientsPage(totalClientsPage() - 1)">Previous</button>
+                    <span>Page {{ totalClientsPage() }} of {{ totalClientsPageCount() }}</span>
+                    <button mat-stroked-button type="button"
+                      [disabled]="totalClientsPage() >= totalClientsPageCount()"
+                      (click)="changeTotalClientsPage(totalClientsPage() + 1)">Next</button>
+                  </div>
+                }
+              } @else {
+                <p class="clients-dialog-message">No clients found.</p>
+              }
+            }
+          </mat-dialog-content>
+          <mat-dialog-actions align="end">
+            <button mat-stroked-button mat-dialog-close type="button">Close</button>
+          </mat-dialog-actions>
+        </ng-template>
+
+        <ng-template #totalEmployeesDialog>
+          <h2 mat-dialog-title>
+            <mat-icon aria-hidden="true">badge</mat-icon>
+            <span>Total Employees</span>
+            <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+              <mat-icon>close</mat-icon>
+            </button>
+          </h2>
+          <mat-dialog-content class="dashboard-detail-content">
+            @if (totalEmployeesLoading()) {
+              <p class="dashboard-detail-message" role="status">Loading employee details…</p>
+            } @else if (totalEmployeesError()) {
+              <div class="dashboard-detail-message error" role="alert">
+                <span>{{ totalEmployeesError() }}</span>
+                <button mat-button type="button" (click)="loadTotalEmployees()">Try again</button>
+              </div>
+            } @else {
+              <p class="dashboard-detail-count" role="status">
+                <strong>{{ totalEmployeesCount() }}</strong>
+                {{ totalEmployeesCount() === 1 ? 'employee' : 'employees' }} found
+              </p>
+              @if (totalEmployees().length) {
+                <div class="dashboard-detail-record-list">
+                  @for (employee of totalEmployees(); track employee.id) {
+                    <article class="dashboard-detail-record">
+                      <header class="dashboard-detail-record-header">
+                        <div><h3>{{ employee.fullName }}</h3><span>{{ employee.employeeCode }}</span></div>
+                        <span class="dashboard-detail-status"
+                          [attr.data-status]="employee.employmentStatus.toLowerCase()">{{ employee.employmentStatus }}</span>
+                      </header>
+                      <dl class="dashboard-detail-fields">
+                        <div><dt>Email</dt><dd>{{ employee.email || '—' }}</dd></div>
+                        <div><dt>Phone</dt><dd>{{ employee.mobileNumber || '—' }}</dd></div>
+                        <div><dt>Registration status</dt><dd>{{ employee.registrationStatus || '—' }}</dd></div>
+                        <div><dt>Joining date</dt><dd>{{ (employee.joiningDate || employee.createdAt) | appDate }}</dd></div>
+                      </dl>
+                    </article>
+                  }
+                </div>
+                @if (totalEmployeesPageCount() > 1) {
+                  <div class="dashboard-detail-pagination employee-details-pagination" role="group" aria-label="Employee details pagination">
+                    <button mat-stroked-button type="button" [disabled]="totalEmployeesPage() === 1"
+                      (click)="changeTotalEmployeesPage(totalEmployeesPage() - 1)">Previous</button>
+                    <span>Page {{ totalEmployeesPage() }} of {{ totalEmployeesPageCount() }}</span>
+                    <button mat-stroked-button type="button"
+                      [disabled]="totalEmployeesPage() >= totalEmployeesPageCount()"
+                      (click)="changeTotalEmployeesPage(totalEmployeesPage() + 1)">Next</button>
+                  </div>
+                }
+              } @else {
+                <p class="dashboard-detail-message">No employees found.</p>
+              }
+            }
+          </mat-dialog-content>
+          <mat-dialog-actions align="end">
+            <button mat-stroked-button mat-dialog-close type="button">Close</button>
+          </mat-dialog-actions>
+        </ng-template>
+
+        <ng-template #totalInvoicesDialog>
+          <h2 mat-dialog-title>
+            <mat-icon aria-hidden="true">receipt_long</mat-icon>
+            <span>Total Invoices</span>
+            <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+              <mat-icon>close</mat-icon>
+            </button>
+          </h2>
+          <mat-dialog-content class="dashboard-detail-content">
+            @if (totalInvoicesLoading()) {
+              <p class="dashboard-detail-message" role="status">Loading invoice details…</p>
+            } @else if (totalInvoicesError()) {
+              <div class="dashboard-detail-message error" role="alert">
+                <span>{{ totalInvoicesError() }}</span>
+                <button mat-button type="button" (click)="loadTotalInvoices()">Try again</button>
+              </div>
+            } @else {
+              <p class="dashboard-detail-count" role="status">
+                <strong>{{ totalInvoicesCount() }}</strong>
+                {{ totalInvoicesCount() === 1 ? 'invoice' : 'invoices' }} issued
+              </p>
+              @if (totalInvoices().length) {
+                <div class="dashboard-detail-record-list">
+                  @for (invoice of totalInvoices(); track invoice.id) {
+                    <article class="dashboard-detail-record">
+                      <header class="dashboard-detail-record-header">
+                        <div><h3>{{ invoice.invoiceNumber }}</h3><span>{{ invoice.clientName }}</span></div>
+                        <span class="dashboard-detail-status">{{ invoice.status }}</span>
+                      </header>
+                      <dl class="dashboard-detail-fields">
+                        <div><dt>Invoice date</dt><dd>{{ invoice.invoiceDate | appDate }}</dd></div>
+                        <div><dt>Due date</dt><dd>{{ invoice.dueDate | appDate }}</dd></div>
+                        <div><dt>Invoice amount</dt><dd>{{ formatAmount(invoice.totalAmount, invoice.currencyCode) }}</dd></div>
+                        <div><dt>Paid amount</dt><dd>{{ formatAmount(invoice.paidAmount, invoice.currencyCode) }}</dd></div>
+                        <div><dt>Balance due</dt><dd>{{ formatAmount(invoice.balanceAmount, invoice.currencyCode) }}</dd></div>
+                      </dl>
+                    </article>
+                  }
+                </div>
+                @if (totalInvoicesPageCount() > 1) {
+                  <div class="dashboard-detail-pagination" role="group" aria-label="Invoice details pagination">
+                    <button mat-stroked-button type="button" [disabled]="totalInvoicesPage() === 1"
+                      (click)="changeTotalInvoicesPage(totalInvoicesPage() - 1)">Previous</button>
+                    <span>Page {{ totalInvoicesPage() }} of {{ totalInvoicesPageCount() }}</span>
+                    <button mat-stroked-button type="button"
+                      [disabled]="totalInvoicesPage() >= totalInvoicesPageCount()"
+                      (click)="changeTotalInvoicesPage(totalInvoicesPage() + 1)">Next</button>
+                  </div>
+                }
+              } @else {
+                <p class="dashboard-detail-message">No invoices found.</p>
+              }
+            }
+          </mat-dialog-content>
+          <mat-dialog-actions align="end">
+            <button mat-stroked-button mat-dialog-close type="button">Close</button>
+          </mat-dialog-actions>
+        </ng-template>
+
+        <ng-template #totalRevenueDialog>
+          <h2 mat-dialog-title>
+            <mat-icon aria-hidden="true">currency_rupee</mat-icon>
+            <span>Total Revenue</span>
+            <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+              <mat-icon>close</mat-icon>
+            </button>
+          </h2>
+          <mat-dialog-content class="dashboard-detail-content">
+            @if (totalRevenueLoading()) {
+              <p class="dashboard-detail-message" role="status">Loading revenue details…</p>
+            } @else if (totalRevenueError()) {
+              <div class="dashboard-detail-message error" role="alert">
+                <span>{{ totalRevenueError() }}</span>
+                <button mat-button type="button" (click)="loadTotalRevenueInvoices()">Try again</button>
+              </div>
+            } @else {
+              <p class="dashboard-detail-count" role="status">
+                <strong>{{ totalRevenueInvoiceCount() }}</strong>
+                {{ totalRevenueInvoiceCount() === 1 ? 'invoice' : 'invoices' }} ·
+                Total invoiced
+                <strong>{{ report() ? formatAmount(report()!.invoicedTotal, 'INR') : '—' }}</strong>
+              </p>
+              @if (totalRevenueInvoices().length) {
+                <div class="dashboard-detail-record-list">
+                  @for (invoice of totalRevenueInvoices(); track invoice.id) {
+                    <article class="dashboard-detail-record">
+                      <header class="dashboard-detail-record-header">
+                        <div><h3>{{ invoice.invoiceNumber }}</h3><span>{{ invoice.clientName }}</span></div>
+                        <span class="dashboard-detail-status">{{ invoice.status }}</span>
+                      </header>
+                      <dl class="dashboard-detail-fields">
+                        <div><dt>Invoice date</dt><dd>{{ invoice.invoiceDate | appDate }}</dd></div>
+                        <div><dt>Due date</dt><dd>{{ invoice.dueDate | appDate }}</dd></div>
+                        <div><dt>Invoice amount</dt><dd>{{ formatAmount(invoice.totalAmount, invoice.currencyCode) }}</dd></div>
+                        <div><dt>Paid amount</dt><dd>{{ formatAmount(invoice.paidAmount, invoice.currencyCode) }}</dd></div>
+                      </dl>
+                    </article>
+                  }
+                </div>
+                @if (totalRevenuePageCount() > 1) {
+                  <div class="dashboard-detail-pagination" role="group" aria-label="Revenue details pagination">
+                    <button mat-stroked-button type="button" [disabled]="totalRevenuePage() === 1"
+                      (click)="changeTotalRevenuePage(totalRevenuePage() - 1)">Previous</button>
+                    <span>Page {{ totalRevenuePage() }} of {{ totalRevenuePageCount() }}</span>
+                    <button mat-stroked-button type="button"
+                      [disabled]="totalRevenuePage() >= totalRevenuePageCount()"
+                      (click)="changeTotalRevenuePage(totalRevenuePage() + 1)">Next</button>
+                  </div>
+                }
+              } @else {
+                <p class="dashboard-detail-message">No invoices found.</p>
+              }
+            }
+          </mat-dialog-content>
+          <mat-dialog-actions align="end">
+            <button mat-stroked-button mat-dialog-close type="button">Close</button>
+          </mat-dialog-actions>
+        </ng-template>
+
+        <ng-template #pendingPaymentsDialog>
+          <h2 mat-dialog-title>
+            <mat-icon aria-hidden="true">account_balance_wallet</mat-icon>
+            <span>Pending Payments</span>
+            <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+              <mat-icon>close</mat-icon>
+            </button>
+          </h2>
+          <mat-dialog-content class="dashboard-detail-content">
+            @if (pendingPaymentsLoading()) {
+              <p class="dashboard-detail-message" role="status">Loading pending payments…</p>
+            } @else if (pendingPaymentsError()) {
+              <div class="dashboard-detail-message error" role="alert">
+                <span>{{ pendingPaymentsError() }}</span>
+                <button mat-button type="button" (click)="loadPendingPayments()">Try again</button>
+              </div>
+            } @else {
+              <p class="dashboard-detail-count" role="status">
+                <strong>{{ pendingPaymentsCount() }}</strong>
+                {{ pendingPaymentsCount() === 1 ? 'invoice' : 'invoices' }} with outstanding balances
+                <span> · {{ outstandingSummary() }} outstanding</span>
+              </p>
+              @if (pendingPayments().length) {
+                <div class="dashboard-detail-record-list">
+                  @for (payment of pendingPayments(); track payment.invoiceId) {
+                    <article class="dashboard-detail-record">
+                      <header class="dashboard-detail-record-header">
+                        <div><h3>{{ payment.invoiceNumber }}</h3><span>{{ payment.clientName }}</span></div>
+                        <span class="dashboard-detail-status">{{ payment.status }}</span>
+                      </header>
+                      <dl class="dashboard-detail-fields">
+                        <div><dt>Due date</dt><dd>{{ payment.dueDate | appDate }}</dd></div>
+                        <div><dt>Invoice amount</dt><dd>{{ formatAmount(payment.invoiceAmount, payment.currencyCode) }}</dd></div>
+                        <div><dt>Paid amount</dt><dd>{{ formatAmount(payment.paidAmount, payment.currencyCode) }}</dd></div>
+                        <div><dt>Balance due</dt><dd>{{ formatAmount(payment.balanceAmount, payment.currencyCode) }}</dd></div>
+                      </dl>
+                    </article>
+                  }
+                </div>
+                @if (pendingPaymentsPageCount() > 1) {
+                  <div class="dashboard-detail-pagination" role="group" aria-label="Pending payment details pagination">
+                    <button mat-stroked-button type="button" [disabled]="pendingPaymentsPage() === 1"
+                      (click)="changePendingPaymentsPage(pendingPaymentsPage() - 1)">Previous</button>
+                    <span>Page {{ pendingPaymentsPage() }} of {{ pendingPaymentsPageCount() }}</span>
+                    <button mat-stroked-button type="button"
+                      [disabled]="pendingPaymentsPage() >= pendingPaymentsPageCount()"
+                      (click)="changePendingPaymentsPage(pendingPaymentsPage() + 1)">Next</button>
+                  </div>
+                }
+              } @else {
+                <p class="dashboard-detail-message">No pending payments found.</p>
+              }
+            }
+          </mat-dialog-content>
+          <mat-dialog-actions align="end">
+            <button mat-stroked-button mat-dialog-close type="button">Close</button>
+          </mat-dialog-actions>
+        </ng-template>
       </section>
     } @else {
       <section class="dashboard">

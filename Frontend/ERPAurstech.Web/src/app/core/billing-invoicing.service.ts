@@ -229,6 +229,25 @@ export interface PaymentResult {
   invoiceStatus: string;
 }
 
+export interface InvoiceAuditEvent {
+  id: string;
+  actorUserId: string | null;
+  action: string;
+  entityName: string;
+  entityId: string;
+  occurredAt: string;
+  correlationId: string | null;
+  changes: string | null;
+}
+
+export interface RevenueTrendEntry {
+  year: number;
+  month: number;
+  currencyCode: string;
+  invoicedTotal: number;
+  paymentsReceived: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BillingInvoicingService {
   private readonly http = inject(HttpClient);
@@ -301,9 +320,14 @@ export class BillingInvoicingService {
     status: string,
     clientId: string,
     sortBy: string,
+    fromDate = '',
+    toDate = '',
   ): Observable<PagedResult<InvoiceSummary>> {
+    let params = this.buildListParams(page, pageSize, search, status, clientId, sortBy);
+    if (fromDate) params = params.set('fromDate', fromDate);
+    if (toDate) params = params.set('toDate', toDate);
     return this.http.get<PagedResult<InvoiceSummary>>(`${this.baseUrl}/invoices`, {
-      params: this.buildListParams(page, pageSize, search, status, clientId, sortBy),
+      params,
     });
   }
 
@@ -332,6 +356,12 @@ export class BillingInvoicingService {
     );
   }
 
+  getInvoiceHistory(invoiceId: string): Observable<InvoiceAuditEvent[]> {
+    return this.http.get<InvoiceAuditEvent[]>(
+      `${this.baseUrl}/invoices/${encodeURIComponent(invoiceId)}/history`,
+    );
+  }
+
   recordPayment(invoiceId: string, input: PaymentInput): Observable<PaymentResult> {
     return this.http.post<PaymentResult>(
       `${this.baseUrl}/invoices/${encodeURIComponent(invoiceId)}/payments`,
@@ -345,10 +375,23 @@ export class BillingInvoicingService {
     return this.http.get<PagedResult<OutstandingItem>>(`${this.baseUrl}/reports/outstanding`, { params });
   }
 
+  getRevenueTrend(months = 12, year?: number): Observable<RevenueTrendEntry[]> {
+    let params = new HttpParams().set('months', months);
+    if (year) params = params.set('year', year);
+    return this.http.get<RevenueTrendEntry[]>(`${this.baseUrl}/reports/revenue-trend`, { params });
+  }
+
   downloadInvoice(invoiceId: string): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/invoices/${encodeURIComponent(invoiceId)}/pdf`, {
       responseType: 'blob',
     });
+  }
+
+  downloadPaymentReceipt(invoiceId: string, paymentId: string): Observable<Blob> {
+    return this.http.get(
+      `${this.baseUrl}/invoices/${encodeURIComponent(invoiceId)}/payments/${encodeURIComponent(paymentId)}/receipt`,
+      { responseType: 'blob' },
+    );
   }
 
   private buildListParams(

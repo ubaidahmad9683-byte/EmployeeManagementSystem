@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { finalize } from 'rxjs';
@@ -30,6 +31,7 @@ type GeographyOption = CountryOption | StateOption | DistrictOption;
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    SearchableDropdownModule,
     MatSnackBarModule,
     MatTabsModule,
     ReactiveFormsModule,

@@ -307,6 +307,51 @@ function getById(table, column) {
   };
 }
 
+async function getClientApplication(req, res, next) {
+  try {
+    const clientId = req.params.clientId;
+    const [rows] = await pool.execute(
+      `SELECT c.Id AS clientId, c.ClientCode AS clientCode,
+              c.CompanyName AS companyName, c.ContactPersonName AS contactPersonName,
+              c.MobileNumber AS mobileNumber, c.Email AS email,
+              c.CompanyAddress AS companyAddress, c.GstNumber AS gstNumber,
+              c.BusinessCategory AS businessCategory,
+              c.RegistrationStatus AS registrationStatus, c.CreatedAt AS registeredAt,
+              c.CreatedAt AS createdAt, c.UpdatedAt AS updatedAt,
+              c.AssignedReviewerUserId AS assignedReviewerUserId,
+              COALESCE(reviewerEmployee.FullName, reviewerUser.Email) AS assignedReviewerName,
+              reviewerUser.Email AS assignedReviewerEmail
+       FROM \`Clients\` AS c
+       LEFT JOIN \`AspNetUsers\` AS reviewerUser ON reviewerUser.Id = c.AssignedReviewerUserId
+       LEFT JOIN \`Employees\` AS reviewerEmployee ON reviewerEmployee.UserId = c.AssignedReviewerUserId
+       WHERE c.Id = ?
+       LIMIT 1`,
+      [clientId],
+    );
+    if (!rows.length) return res.status(404).json({ error: "Not found" });
+
+    const [documents] = await pool.execute(
+      `SELECT cd.AttachmentId AS attachmentId, cd.DocumentType AS documentType,
+              fa.OriginalFileName AS fileName, fa.MediaType AS mediaType,
+              fa.ByteLength AS byteLength, cd.VerificationStatus AS verificationStatus,
+              cd.VerifiedByUserId AS verifiedByUserId,
+              COALESCE(verifierEmployee.FullName, verifierUser.Email) AS verifiedByName,
+              cd.VerifiedAt AS verifiedAt, cd.VerificationRemarks AS remarks,
+              fa.MalwareScanStatus AS malwareScanStatus, fa.UploadedAt AS uploadedAt
+       FROM \`ClientDocuments\` AS cd
+       INNER JOIN \`FileAttachments\` AS fa ON fa.Id = cd.AttachmentId
+       LEFT JOIN \`AspNetUsers\` AS verifierUser ON verifierUser.Id = cd.VerifiedByUserId
+       LEFT JOIN \`Employees\` AS verifierEmployee ON verifierEmployee.UserId = cd.VerifiedByUserId
+       WHERE cd.ClientId = ?
+       ORDER BY fa.UploadedAt DESC`,
+      [clientId],
+    );
+    res.json({ ...rows[0], documents });
+  } catch (error) {
+    next(error);
+  }
+}
+
 function getByKey(table, column) {
   return (req, res, next) => {
     pool.execute(`SELECT * FROM ${tableName(table)} WHERE \`${column}\` = ? LIMIT 2`, [req.params.moduleKey])
@@ -464,6 +509,20 @@ async function listClientEnquiries(req, res, next) {
   } catch (error) { next(error); }
 }
 
+async function listClientEnquiryLocations(req, res, next) {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT DISTINCT Location AS location
+       FROM \`ClientEnquiries\`
+       WHERE Location IS NOT NULL AND TRIM(Location) <> ''
+       ORDER BY Location`,
+    );
+    res.json(rows.map((row) => row.location));
+  } catch (error) {
+    next(error);
+  }
+}
+
 async function listEmployeeApplications(req, res, next) {
   try {
     const page = Math.max(Number(req.query.page) || 1, 1);
@@ -539,27 +598,71 @@ async function listInvoices(req, res, next) {
     const offset = (page - 1) * pageSize;
     const search = String(req.query.search || "").trim();
     const status = String(req.query.status || "").trim();
+    const clientId = String(req.query.clientId || "").trim();
+    const fromDate = String(req.query.fromDate || "").trim();
+    const toDate = String(req.query.toDate || "").trim();
+    const isIsoDate = (value) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const date = new Date(`${value}T00:00:00.000Z`);
+      return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+    };
+    if ((fromDate && !isIsoDate(fromDate)) || (toDate && !isIsoDate(toDate))) {
+      return res.status(400).json({ error: "Invoice date filters must use YYYY-MM-DD." });
+    }
+    if (fromDate && toDate && fromDate > toDate) {
+      return res.status(400).json({ error: "From date cannot be later than to date." });
+    }
+
     const conditions = [];
     const params = [];
     if (search) {
-      conditions.push("(i.InvoiceNumber LIKE ?)");
-      params.push(`%${search}%`);
+      conditions.push("(i.InvoiceNumber LIKE ? OR c.CompanyName LIKE ?)");
+      params.push(`%${search}%`, `%${search}%`);
     }
     if (status) {
       conditions.push("i.Status = ?");
       params.push(status);
     }
+    if (clientId) {
+      conditions.push("i.ClientId = ?");
+      params.push(clientId);
+    }
+    if (fromDate) {
+      conditions.push("DATE(i.InvoiceDate) >= ?");
+      params.push(fromDate);
+    }
+    if (toDate) {
+      conditions.push("DATE(i.InvoiceDate) <= ?");
+      params.push(toDate);
+    }
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+    const sortBy = String(req.query.sortBy || "newest");
+    const orderBy = sortBy === "amount-high"
+      ? "i.TotalAmount DESC, i.InvoiceDate DESC"
+      : sortBy === "amount-low"
+        ? "i.TotalAmount ASC, i.InvoiceDate DESC"
+        : "i.InvoiceDate DESC, i.Id DESC";
     const [[countRow]] = await pool.execute(
-      `SELECT COUNT(*) AS total FROM \`Invoices\` i ${where}`,
+      `SELECT COUNT(*) AS total
+       FROM \`Invoices\` i
+       LEFT JOIN \`Clients\` c ON c.Id = i.ClientId
+       ${where}`,
       params,
     );
     const [rows] = await pool.execute(
-      `SELECT i.*, c.CompanyName AS ClientName
+      `SELECT i.*, c.CompanyName AS ClientName,
+              b.BillingNumber AS BillingNumber,
+              COALESCE(p.PaidAmount, 0) AS PaidAmount
        FROM \`Invoices\` i
        LEFT JOIN \`Clients\` c ON c.Id = i.ClientId
+       LEFT JOIN \`BillingRecords\` b ON b.Id = i.BillingRecordId
+       LEFT JOIN (
+         SELECT InvoiceId, SUM(Amount) AS PaidAmount
+         FROM \`Payments\`
+         GROUP BY InvoiceId
+       ) p ON p.InvoiceId = i.Id
        ${where}
-       ORDER BY i.InvoiceDate DESC
+       ORDER BY ${orderBy}
        LIMIT ? OFFSET ?`,
       [...params, pageSize, offset],
     );
@@ -569,11 +672,13 @@ async function listInvoices(req, res, next) {
       clientId: row.ClientId,
       clientName: row.ClientName || "",
       billingRecordId: row.BillingRecordId,
-      billingNumber: null,
+      billingNumber: row.BillingNumber || null,
       invoiceDate: row.InvoiceDate,
       dueDate: row.DueDate,
       currencyCode: row.CurrencyCode,
       totalAmount: Number(row.TotalAmount || 0),
+      paidAmount: Number(row.PaidAmount || 0),
+      balanceAmount: Math.max(0, Number(row.TotalAmount || 0) - Number(row.PaidAmount || 0)),
       status: row.Status,
     }));
     res.json({ items, page, pageSize, totalCount: Number(countRow?.total || 0) });
@@ -586,16 +691,22 @@ async function listApplications(req, res, next) {
     const pageSize = Math.min(Math.max(Number(req.query.pageSize) || 20, 1), 100);
     const offset = (page - 1) * pageSize;
     const search = String(req.query.search || "").trim();
-    const status = String(req.query.status || "").trim();
+    const statuses = String(req.query.status || "")
+      .split(",")
+      .map((status) => status.trim())
+      .filter((status) => status && status !== "All statuses");
     const conditions = [];
     const params = [];
     if (search) {
       conditions.push("(CompanyName LIKE ? OR ContactPersonName LIKE ? OR Email LIKE ?)");
       params.push(`%${search}%`, `%${search}%`, `%${search}%`);
     }
-    if (status && status !== "All statuses") {
+    if (statuses.length === 1) {
       conditions.push("RegistrationStatus = ?");
-      params.push(status);
+      params.push(statuses[0]);
+    } else if (statuses.length > 1) {
+      conditions.push(`RegistrationStatus IN (${statuses.map(() => "?").join(",")})`);
+      params.push(...statuses);
     }
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const [[countRow]] = await pool.execute(`SELECT COUNT(*) AS total FROM \`Clients\` ${where}`, params);
@@ -605,6 +716,7 @@ async function listApplications(req, res, next) {
     );
     const items = rows.map((row) => ({
       id: row.Id,
+      clientId: row.Id,
       clientCode: row.ClientCode,
       companyName: row.CompanyName,
       contactPersonName: row.ContactPersonName,
@@ -614,6 +726,7 @@ async function listApplications(req, res, next) {
       gstNumber: row.GstNumber,
       businessCategory: row.BusinessCategory,
       registrationStatus: row.RegistrationStatus,
+      registeredAt: row.CreatedAt,
       assignedReviewerUserId: row.AssignedReviewerUserId,
       reviewedByUserId: row.ReviewedByUserId,
       reviewedAt: row.ReviewedAt,
@@ -848,4 +961,4 @@ async function currentPermissions(req, res, next) {
   } catch (error) { next(error); }
 }
 
-module.exports = { list, listAdminUsers, getAdminUser, listAdminRoles, listSafetySlips, listPerformanceSheets, listReferrals, listBy, getById, getByKey, insert, insertFor, update, remove, activate, deactivate, notImplemented, permissionMatrix, updatePermission, currentPermissions, listClientEnquiries, listEmployeeApplications, listInvoices, listApplications, listApprovers, listBillings, listReviewerDirectory, manpowerOverview, manpowerAvailability };
+module.exports = { list, listAdminUsers, getAdminUser, listAdminRoles, listSafetySlips, listPerformanceSheets, listReferrals, listBy, getById, getClientApplication, getByKey, insert, insertFor, update, remove, activate, deactivate, notImplemented, permissionMatrix, updatePermission, currentPermissions, listClientEnquiries, listClientEnquiryLocations, listEmployeeApplications, listInvoices, listApplications, listApprovers, listBillings, listReviewerDirectory, manpowerOverview, manpowerAvailability };

@@ -13,34 +13,48 @@
 
       @if (dashboard(); as summary) {
         <div class="summary-grid" aria-label="Client application summary">
-          <a class="summary-card blue-card" routerLink="/registrations">
+          <button class="summary-card summary-card-button blue-card" type="button"
+            aria-label="View total application details" (click)="openApplicationDetails('total')">
             <span class="summary-icon blue"><mat-icon aria-hidden="true">domain</mat-icon></span>
-            <span>Total applications</span><strong>{{ summary.totalApplications }}</strong>
-          </a>
-          <a class="summary-card amber-card" routerLink="/registrations">
+            <span>Total applications</span>
+            <strong>{{ summary.totalApplications ?? totalApplicationsCount() ?? '—' }}</strong>
+          </button>
+          <button class="summary-card summary-card-button amber-card" type="button"
+            aria-label="View pending approval details" (click)="openApplicationDetails('pending')">
             <span class="summary-icon amber"><mat-icon aria-hidden="true">pending_actions</mat-icon></span>
-            <span>Pending approvals</span><strong>{{ summary.pendingApprovals }}</strong>
-          </a>
-          <a class="summary-card violet-card" routerLink="/registrations">
+            <span>Pending approvals</span>
+            <strong>{{ summary.pendingApprovals ?? applicationSummaryCounts().pending ?? '—' }}</strong>
+          </button>
+          <button class="summary-card summary-card-button violet-card" type="button"
+            aria-label="View applications under review" (click)="openApplicationDetails('under-review')">
             <span class="summary-icon violet"><mat-icon aria-hidden="true">rate_review</mat-icon></span>
-            <span>Under review</span><strong>{{ summary.underReview }}</strong>
-          </a>
-          <a class="summary-card orange-card" routerLink="/registrations">
+            <span>Under review</span>
+            <strong>{{ summary.underReview ?? applicationSummaryCounts().underReview ?? '—' }}</strong>
+          </button>
+          <button class="summary-card summary-card-button orange-card" type="button"
+            aria-label="View applications with documents pending" (click)="openApplicationDetails('documents-pending')">
             <span class="summary-icon orange"><mat-icon aria-hidden="true">description</mat-icon></span>
-            <span>Documents pending</span><strong>{{ summary.documentsPending }}</strong>
-          </a>
-          <a class="summary-card red-card" routerLink="/registrations" [queryParams]="{ status: 'Clarification Required' }">
+            <span>Documents pending</span>
+            <strong>{{ summary.documentsPending ?? applicationSummaryCounts().documentsPending ?? '—' }}</strong>
+          </button>
+          <button class="summary-card summary-card-button red-card" type="button"
+            aria-label="View applications requiring clarification" (click)="openApplicationDetails('clarification')">
             <span class="summary-icon red"><mat-icon aria-hidden="true">help_outline</mat-icon></span>
-            <span>Clarification required</span><strong>{{ summary.clarificationRequired }}</strong>
-          </a>
-          <a class="summary-card green-card" routerLink="/registrations" [queryParams]="{ status: 'Approved' }">
+            <span>Clarification required</span>
+            <strong>{{ summary.clarificationRequired ?? applicationSummaryCounts().clarification ?? '—' }}</strong>
+          </button>
+          <button class="summary-card summary-card-button green-card" type="button"
+            aria-label="View approved clients" (click)="openApplicationDetails('approved')">
             <span class="summary-icon green"><mat-icon aria-hidden="true">verified</mat-icon></span>
-            <span>Approved clients</span><strong>{{ summary.approvedClients }}</strong>
-          </a>
-          <a class="summary-card rose-card" routerLink="/registrations" [queryParams]="{ status: 'Rejected' }">
+            <span>Approved clients</span>
+            <strong>{{ summary.approvedClients ?? applicationSummaryCounts().approved ?? '—' }}</strong>
+          </button>
+          <button class="summary-card summary-card-button rose-card" type="button"
+            aria-label="View rejected applications" (click)="openApplicationDetails('rejected')">
             <span class="summary-icon rose"><mat-icon aria-hidden="true">cancel</mat-icon></span>
-            <span>Rejected applications</span><strong>{{ summary.rejectedApplications }}</strong>
-          </a>
+            <span>Rejected applications</span>
+            <strong>{{ summary.rejectedApplications ?? applicationSummaryCounts().rejected ?? '—' }}</strong>
+          </button>
           <a class="summary-card gray-card" routerLink="/registrations">
             <span class="summary-icon gray"><mat-icon aria-hidden="true">pause_circle</mat-icon></span>
             <span>Inactive clients</span><strong>{{ summary.inactiveClients }}</strong>
@@ -50,6 +64,14 @@
         <p class="loading-message" role="status">Loading client overview...</p>
       }
 
+      @if (totalApplicationsCountError()) {
+        <div class="error-message" role="alert">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ totalApplicationsCountError() }}</span>
+          <button mat-button type="button" (click)="loadApplicationSummaryCounts()">Try again</button>
+        </div>
+      }
+
       @if (error()) {
         <div class="error-message" role="alert">
           <mat-icon>error_outline</mat-icon>
@@ -57,4 +79,101 @@
           <button mat-button type="button" (click)="loadDashboard()">Try again</button>
         </div>
       }
+
+      <ng-template #applicationDetailsDialog>
+        <h2 mat-dialog-title>
+          <mat-icon aria-hidden="true">domain</mat-icon>
+          <span>{{ applicationDetailsTitle() }}</span>
+          <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+            <mat-icon>close</mat-icon>
+          </button>
+        </h2>
+        <mat-dialog-content class="total-applications-content">
+          @if (!applicationDetailsLoading() && !applicationDetailsError()) {
+            <p class="applications-count-summary" role="status">
+              <strong>{{ applicationDetailsCount() }}</strong>
+              {{ applicationDetailsCount() === 1 ? 'application' : 'applications' }} found
+            </p>
+          }
+          @if (applicationDetailsKind() === 'pending') {
+            <p class="applications-dialog-note">
+              Includes Submitted, Pending Assignment, Approval Pending, and Resubmitted applications.
+            </p>
+          }
+          @if (applicationDetailsLoading()) {
+            <p class="applications-dialog-message" role="status">Loading applications…</p>
+          } @else if (applicationDetailsError()) {
+            <div class="applications-dialog-message error" role="alert">
+              <span>{{ applicationDetailsError() }}</span>
+              <button mat-button type="button" (click)="loadApplicationDetails()">Try again</button>
+            </div>
+          } @else if (applicationDetailsItems().length) {
+            <div class="application-details-list">
+              @for (application of applicationDetailsItems(); track application.clientCode) {
+                <article class="application-details-card">
+                  <header class="application-details-heading">
+                    <div class="application-company-identity">
+                      <h3>{{ application.companyName }}</h3>
+                      <span>{{ application.clientCode }}</span>
+                    </div>
+                    <span class="application-status"
+                      [class.submitted]="application.registrationStatus === 'Submitted'"
+                      [class.reviewing]="application.registrationStatus === 'Under Review'"
+                      [class.approved]="application.registrationStatus === 'Approved'">
+                      {{ application.registrationStatus }}
+                    </span>
+                  </header>
+                  <table class="application-details-fields">
+                    <tbody>
+                      <tr>
+                        <th scope="row">Contact person</th>
+                        <td><span aria-hidden="true">|</span> {{ application.contactPersonName || '—' }}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Phone</th>
+                        <td><span aria-hidden="true">|</span> {{ application.mobileNumber || '—' }}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Email</th>
+                        <td><span aria-hidden="true">|</span> {{ application.email || '—' }}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Business category</th>
+                        <td><span aria-hidden="true">|</span> {{ application.businessCategory || '—' }}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">GST number</th>
+                        <td><span aria-hidden="true">|</span> {{ application.gstNumber || '—' }}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Registered</th>
+                        <td><span aria-hidden="true">|</span> {{ (application.registeredAt || application.createdAt) | date:'mediumDate' }}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Company address</th>
+                        <td><span aria-hidden="true">|</span> {{ application.companyAddress || '—' }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </article>
+              }
+            </div>
+            @if (applicationDetailsPageCount() > 1) {
+              <div class="applications-dialog-pagination" role="group" aria-label="Application details pagination">
+                <button mat-stroked-button type="button" [disabled]="applicationDetailsPage() === 1"
+                  (click)="changeApplicationDetailsPage(applicationDetailsPage() - 1)">Previous</button>
+                <span>Page {{ applicationDetailsPage() }} of {{ applicationDetailsPageCount() }}</span>
+                <button mat-stroked-button type="button"
+                  [disabled]="applicationDetailsPage() >= applicationDetailsPageCount()"
+                  (click)="changeApplicationDetailsPage(applicationDetailsPage() + 1)">Next</button>
+              </div>
+            }
+          } @else {
+            <p class="applications-dialog-message">No client applications found.</p>
+          }
+        </mat-dialog-content>
+        <mat-dialog-actions align="end">
+          <button mat-stroked-button mat-dialog-close type="button">Close</button>
+        </mat-dialog-actions>
+      </ng-template>
     </section>

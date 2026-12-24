@@ -22,6 +22,7 @@ router.post("/invoices", c.insert("Invoices"));
 router.put("/invoices/:invoiceId", c.update("Invoices", "Id"));
 router.post("/invoices/:invoiceId/actions/:invoiceAction", u.statusUpdate("Invoices", "Id"));
 router.get("/invoices/:invoiceId/payments", c.listBy("Payments", "InvoiceId"));
+router.get("/invoices/:invoiceId/payments/:paymentId/receipt", u.paymentReceipt);
 router.post("/invoices/:invoiceId/payments", c.insertFor("Payments", "InvoiceId"));
 router.get("/invoices/:invoiceId/history", c.listBy("AuditLogs", "EntityId"));
 router.get("/invoices/:invoiceId/pdf", u.invoicePdf);

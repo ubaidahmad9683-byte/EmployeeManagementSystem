@@ -1,475 +1,202 @@
-<div class="billing-page" [class.editor-open]="!!editorMode()" [class.billing-editor-open]="editorMode() === 'billing'" [class.billing-fullscreen]="editorMode() === 'billing' || tab() === 'dashboard'">
-      <header class="page-header" [class.editor-page-header]="!!editorMode()">
-        <div>
-          @if (editorMode()) { <h1>{{ editorTitle() }}</h1> }
-        </div>
-        @if (!editorMode()) {
-          <div class="header-actions">
-            @if (can('Billing.Create')) {
-              <button mat-flat-button color="primary" type="button" (click)="openNewBilling()"><mat-icon>add</mat-icon>New Billing</button>
-            }
-            @if (can('Invoice.Create')) {
-              <button mat-flat-button color="accent" class="invoice-create-button" type="button" (click)="openNewInvoice()"><mat-icon>receipt_long</mat-icon>New Invoice</button>
-            }
-          </div>
+<main class="billing-page">
+  <header class="page-header">
+    <h1><mat-icon>receipt_long</mat-icon>Billing &amp; Invoicing</h1>
+    <button mat-flat-button color="primary" type="button" (click)="showForm.set(true)">
+      <mat-icon>add</mat-icon>Create Invoice
+    </button>
+  </header>
+
+  @if (error()) {
+    <div class="notice error" role="alert">{{ error() }}</div>
+  }
+
+  <section class="filter-card" aria-label="Filter invoices">
+    <label>Client
+      <select [(ngModel)]="clientId">
+        <option value="">All Clients</option>
+        @for (client of clients(); track client.id) {
+          <option [value]="client.id">{{ client.companyName }}</option>
         }
-      </header>
-
-      @if (loading()) { <div class="loading"><span class="spinner"></span>Loading finance data…</div> }
-      @if (loadError()) { <div class="notice error">{{ loadError() }}</div> }
-
-      <nav class="tabs" aria-label="Billing sections">
-        <button type="button" [class.active]="tab() === 'dashboard'" (click)="setTab('dashboard')"><mat-icon>space_dashboard</mat-icon>Billing Dashboard</button>
-        @if (can('Billing.Create')) { <button type="button" [class.active]="tab() === 'create-billing'" (click)="setTab('create-billing')"><mat-icon>add_box</mat-icon>Create Billing</button> }
-        <button type="button" [class.active]="tab() === 'billing'" (click)="setTab('billing')"><mat-icon>receipt</mat-icon>Billing History</button>
-        @if (can('Invoice.Create')) { <button type="button" [class.active]="tab() === 'create-invoice'" (click)="setTab('create-invoice')"><mat-icon>post_add</mat-icon>Create Invoice</button> }
-        <button type="button" [class.active]="tab() === 'invoices'" (click)="setTab('invoices')"><mat-icon>description</mat-icon>Invoice List</button>
-        <button type="button" [class.active]="tab() === 'payments'" (click)="setTab('payments')"><mat-icon>payments</mat-icon>Payment Management</button>
-        <button type="button" [class.active]="tab() === 'outstanding'" (click)="setTab('outstanding')"><mat-icon>account_balance</mat-icon>Outstanding Reports</button>
-        @if (can('Billing.Update')) {
-          <button type="button" [class.active]="tab() === 'tax-rules'" (click)="setTab('tax-rules')"><mat-icon>tune</mat-icon>Tax configuration</button>
-        }
-      </nav>
-
-      @if (tab() === 'dashboard') {
-        <section class="overview-grid">
-          <article class="panel">
-            <div class="panel-heading"><div><h2>Recent billings</h2><p>Latest billing drafts and approvals</p></div><button class="text-button" type="button" (click)="setTab('billing')">View all <mat-icon>arrow_forward</mat-icon></button></div>
-            @if (recentBillings().length) {
-              <div class="compact-list">
-                @for (billing of recentBillings(); track billing.id) {
-                  <button class="compact-row" type="button" (click)="selectBilling(billing.id)">
-                    <span class="record-icon billing-icon"><mat-icon>receipt</mat-icon></span>
-                    <span class="record-main"><strong>{{ billing.billingNumber }}</strong><small>{{ billing.clientName }} · {{ billing.periodStart }} – {{ billing.periodEnd }}</small></span>
-                    <span class="record-end"><strong>{{ formatMoney(billing.grandTotal, billing.currencyCode) }}</strong><span [class]="'status ' + statusClass(billing.status)">{{ billing.status }}</span></span>
-                  </button>
-                }
-              </div>
-            } @else { <div class="empty-state">No billing records yet.</div> }
-          </article>
-          <article class="panel">
-            <div class="panel-heading"><div><h2>Recent invoices</h2><p>Issued documents and payment status</p></div><button class="text-button" type="button" (click)="setTab('invoices')">View all <mat-icon>arrow_forward</mat-icon></button></div>
-            @if (recentInvoices().length) {
-              <div class="compact-list">
-                @for (invoice of recentInvoices(); track invoice.id) {
-                  <button class="compact-row" type="button" (click)="selectInvoice(invoice.id)">
-                    <span class="record-icon invoice-icon"><mat-icon>description</mat-icon></span>
-                    <span class="record-main"><strong>{{ invoice.invoiceNumber }}</strong><small>{{ invoice.clientName }} · Due {{ invoice.dueDate }}</small></span>
-                    <span class="record-end"><strong>{{ formatMoney(invoice.totalAmount, invoice.currencyCode) }}</strong><span [class]="'status ' + statusClass(invoice.status)">{{ invoice.status }}</span></span>
-                  </button>
-                }
-              </div>
-            } @else { <div class="empty-state">No invoices yet.</div> }
-          </article>
-        </section>
-      }
-
-      @if (tab() === 'billing') {
-        <section class="panel list-panel">
-          <div class="panel-heading billing-history-heading"><div><h2>Billing History</h2><p>Create, review and submit client billing records.</p></div>
-            @if (can('Billing.Create')) { <button mat-flat-button color="primary" type="button" (click)="openNewBilling()"><mat-icon>add</mat-icon>Create billing</button> }
-          </div>
-          <div class="filters">
-            <label class="search-field"><mat-icon>search</mat-icon><input [(ngModel)]="billingSearch" placeholder="Search number or client" aria-label="Search billing"><button type="button" aria-label="Apply search" (click)="loadBillings(1)"><mat-icon>arrow_forward</mat-icon></button></label>
-            <select [(ngModel)]="billingStatus" aria-label="Filter billing status" (change)="loadBillings(1)"><option value="">All statuses</option><option>Draft</option><option>Submitted for Approval</option><option>Approved</option><option>Cancelled</option></select>
-            <select [(ngModel)]="billingClientId" aria-label="Filter billing client" (change)="loadBillings(1)"><option value="">All clients</option>@for (client of clients(); track client.id) { <option [value]="client.id">{{ client.companyName }}</option> }</select>
-            <select [(ngModel)]="billingSort" aria-label="Sort billings" (change)="loadBillings(1)"><option value="newest">Newest first</option><option value="amount-high">Amount: high to low</option><option value="amount-low">Amount: low to high</option></select>
-          </div>
-          <div class="table-wrap">
-            <table><thead><tr><th>Billing number</th><th>Client</th><th>Period</th><th>Date</th><th class="amount">Total</th><th>Status</th><th>Actions</th></tr></thead>
-              <tbody>
-                @for (billing of billings(); track billing.id) {
-                  <tr>
-                    <td><button class="link-button" type="button" (click)="selectBilling(billing.id)">{{ billing.billingNumber }}</button></td>
-                    <td>{{ billing.clientName }}</td><td>{{ billing.periodStart }} – {{ billing.periodEnd }}</td><td>{{ billing.billingDate }}</td><td class="amount">{{ formatMoney(billing.grandTotal, billing.currencyCode) }}</td>
-                    <td><span [class]="'status ' + statusClass(billing.status)">{{ billing.status }}</span></td>
-                    <td><div class="row-actions">
-                      @if (can('Billing.Read')) { <button type="button" title="View details" (click)="selectBilling(billing.id)"><mat-icon>visibility</mat-icon></button> }
-                      @if (billing.status === 'Draft' && can('Billing.Update')) { <button type="button" title="Edit draft" (click)="editBilling(billing.id)"><mat-icon>edit</mat-icon></button><button type="button" title="Submit for approval" (click)="billingAction(billing.id, 'submit')"><mat-icon>send</mat-icon></button> }
-                      @if (billing.status === 'Submitted for Approval' && can('Billing.Update')) { <button type="button" title="Approve billing" (click)="billingAction(billing.id, 'approve')"><mat-icon>check_circle</mat-icon></button> }
-                      @if (billing.status === 'Approved' && can('Invoice.Create')) { <button type="button" title="Create invoice" (click)="openNewInvoice(billing.id)"><mat-icon>request_quote</mat-icon></button> }
-                    </div></td>
-                  </tr>
-                } @empty { <tr><td class="table-empty" colspan="7">No billing records match these filters.</td></tr> }
-              </tbody>
-            </table>
-          </div>
-          <div class="pagination"><span>{{ billingPageSummary() }}</span><div><button mat-stroked-button type="button" [disabled]="billingPage <= 1" (click)="loadBillings(billingPage - 1)">Previous</button><button mat-stroked-button type="button" [disabled]="billingPage * pageSize >= billingTotal()" (click)="loadBillings(billingPage + 1)">Next</button></div></div>
-        </section>
-      }
-
-      @if (tab() === 'invoices') {
-        <section class="panel list-panel">
-          <div class="panel-heading"><div><h2>Invoices</h2><p>Generate, send, download and track client invoices.</p></div>
-            @if (can('Invoice.Create')) { <button mat-flat-button color="accent" class="invoice-create-button" type="button" (click)="openNewInvoice()"><mat-icon>add</mat-icon>Create invoice</button> }
-          </div>
-          <div class="filters">
-            <label class="search-field"><mat-icon>search</mat-icon><input [(ngModel)]="invoiceSearch" placeholder="Search invoice or client" aria-label="Search invoices"><button type="button" aria-label="Apply search" (click)="loadInvoices(1)"><mat-icon>arrow_forward</mat-icon></button></label>
-            <select [(ngModel)]="invoiceStatus" aria-label="Filter invoice status" (change)="loadInvoices(1)"><option value="">All statuses</option><option>Draft</option><option>Generated</option><option>Sent</option><option>Partially Paid</option><option>Paid</option><option>Overdue</option><option>Cancelled</option></select>
-            <select [(ngModel)]="invoiceClientId" aria-label="Filter invoice client" (change)="loadInvoices(1)"><option value="">All clients</option>@for (client of clients(); track client.id) { <option [value]="client.id">{{ client.companyName }}</option> }</select>
-            <select [(ngModel)]="invoiceSort" aria-label="Sort invoices" (change)="loadInvoices(1)"><option value="newest">Newest first</option><option value="amount-high">Amount: high to low</option><option value="amount-low">Amount: low to high</option></select>
-          </div>
-          <div class="table-wrap">
-            <table><thead><tr><th>Invoice number</th><th>Client</th><th>Invoice date</th><th>Due date</th><th class="amount">Total</th><th class="amount">Balance</th><th>Status</th><th>Actions</th></tr></thead>
-              <tbody>
-                @for (invoice of invoices(); track invoice.id) {
-                  <tr><td><button class="link-button" type="button" (click)="selectInvoice(invoice.id)">{{ invoice.invoiceNumber }}</button></td><td>{{ invoice.clientName }}</td><td>{{ invoice.invoiceDate }}</td><td>{{ invoice.dueDate }}</td><td class="amount">{{ formatMoney(invoice.totalAmount, invoice.currencyCode) }}</td><td class="amount">{{ formatMoney(invoice.balanceAmount, invoice.currencyCode) }}</td><td><span [class]="'status ' + statusClass(invoice.status)">{{ invoice.status }}</span></td>
-                    <td><div class="row-actions">
-                      @if (can('Invoice.Read')) { <button type="button" title="View invoice" (click)="selectInvoice(invoice.id)"><mat-icon color="primary">visibility</mat-icon></button> }
-                      @if (invoice.status === 'Draft' && can('Invoice.Update')) { <button type="button" title="Edit draft" (click)="editInvoice(invoice.id)"><mat-icon color="accent">edit</mat-icon></button><button type="button" title="Generate invoice" (click)="invoiceAction(invoice.id, 'generate')"><mat-icon color="primary">check_circle</mat-icon></button> }
-                      @if (invoice.status === 'Generated' && can('Invoice.Approve')) { <button type="button" title="Mark invoice sent" (click)="invoiceAction(invoice.id, 'send')"><mat-icon color="accent">send</mat-icon></button> }
-                      @if (invoice.status !== 'Draft' && invoice.status !== 'Cancelled' && can('Invoice.Download')) { <button type="button" title="Preview PDF" (click)="previewInvoice(invoice.id)"><mat-icon color="primary">picture_as_pdf</mat-icon></button> }
-                      @if (invoice.status !== 'Cancelled' && invoice.status !== 'Paid' && can('Invoice.Update')) { <button type="button" title="Record payment" (click)="openPayment(invoice.id)"><mat-icon color="accent">payments</mat-icon></button> }
-                    </div></td>
-                  </tr>
-                } @empty { <tr><td class="table-empty" colspan="8">No invoices match these filters.</td></tr> }
-              </tbody>
-            </table>
-          </div>
-          <div class="pagination"><span>{{ invoicePageSummary() }}</span><div><button mat-stroked-button type="button" [disabled]="invoicePage <= 1" (click)="loadInvoices(invoicePage - 1)">Previous</button><button mat-stroked-button type="button" [disabled]="invoicePage * pageSize >= invoiceTotal()" (click)="loadInvoices(invoicePage + 1)">Next</button></div></div>
-        </section>
-      }
-
-      @if (tab() === 'payments') {
-        <section class="panel list-panel">
-          <div class="panel-heading"><div><h2>Payment management</h2><p>Record partial or full receipts against generated invoices.</p></div></div>
-          @if (selectedInvoice(); as invoice) {
-            <div class="invoice-payment-summary"><div><span>Invoice</span><strong>{{ invoice.invoiceNumber }} · {{ invoice.clientName }}</strong></div><div><span>Invoice amount</span><strong>{{ formatMoney(invoice.totalAmount, invoice.currencyCode) }}</strong></div><div><span>Received</span><strong>{{ formatMoney(invoice.paidAmount, invoice.currencyCode) }}</strong></div><div><span>Balance</span><strong>{{ formatMoney(invoice.balanceAmount, invoice.currencyCode) }}</strong></div><span [class]="'status ' + statusClass(invoice.status)">{{ invoice.status }}</span></div>
-            @if (can('Invoice.Update') && invoice.balanceAmount > 0) {
-              <form class="payment-form" [formGroup]="paymentForm" (ngSubmit)="savePayment()">
-                <label>Amount received<input type="number" min="0.01" step="0.01" formControlName="amount"></label>
-                <app-date-input label="Payment date" [labelAbove]="true" subscriptSizing="dynamic" formControlName="paymentDate" />
-                <label>Payment mode<select formControlName="method"><option>Bank Transfer</option><option>Cash</option><option>UPI</option><option>Cheque</option><option>Other</option></select></label>
-                <label>Transaction reference<input type="text" maxlength="120" formControlName="referenceNumber"></label>
-                <label class="wide">Remarks<input type="text" maxlength="500" formControlName="remarks"></label>
-                <button mat-flat-button color="primary" type="submit" [disabled]="paymentForm.invalid || saving()"><mat-icon>add_card</mat-icon>Record payment</button>
-              </form>
-            }
-            <div class="table-wrap">
-              <table><thead><tr><th>Payment date</th><th>Mode</th><th>Reference</th><th>Remarks</th><th class="amount">Amount</th></tr></thead><tbody>
-                @for (payment of invoice.payments; track payment.id) { <tr><td>{{ payment.paymentDate.slice(0, 10) }}</td><td>{{ payment.method || '—' }}</td><td>{{ payment.referenceNumber || '—' }}</td><td>{{ payment.notes || '—' }}</td><td class="amount">{{ formatMoney(payment.amount, invoice.currencyCode) }}</td> }
-                @empty { <tr><td colspan="5" class="table-empty">No payments have been recorded for this invoice.</td></tr> }
-              </tbody></table>
-            </div>
-          } @else {
-            <div class="filters"><label class="search-field"><mat-icon>search</mat-icon><input [(ngModel)]="invoiceSearch" placeholder="Find an invoice" aria-label="Search invoices"><button type="button" (click)="loadInvoices(1)"><mat-icon>arrow_forward</mat-icon></button></label><span class="helper-text">Select an invoice with an outstanding balance to manage payments.</span></div>
-            <div class="compact-list">
-              @for (invoice of invoices(); track invoice.id) {
-                @if (invoice.balanceAmount > 0 && invoice.status !== 'Draft' && invoice.status !== 'Cancelled') {
-                  <button class="compact-row" type="button" (click)="selectInvoiceForPayments(invoice.id)"><span class="record-icon invoice-icon"><mat-icon>payments</mat-icon></span><span class="record-main"><strong>{{ invoice.invoiceNumber }} · {{ invoice.clientName }}</strong><small>Due {{ invoice.dueDate }} · {{ invoice.status }}</small></span><span class="record-end"><strong>{{ formatMoney(invoice.balanceAmount, invoice.currencyCode) }}</strong></span></button>
-                }
-              } @empty { <div class="empty-state">No open invoices found.</div> }
-            </div>
-          }
-        </section>
-      }
-
-      @if (tab() === 'outstanding') {
-        <section class="panel list-panel">
-          <div class="panel-heading"><div><h2>Outstanding payments</h2><p>Monitor unpaid invoice balances by client and due date.</p></div><label class="search-field compact-search"><mat-icon>search</mat-icon><input [(ngModel)]="outstandingSearch" placeholder="Search client or invoice"><button type="button" (click)="loadOutstanding(1)"><mat-icon>arrow_forward</mat-icon></button></label></div>
-          <div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Client</th><th>Due date</th><th class="amount">Invoice amount</th><th class="amount">Received</th><th class="amount">Outstanding</th><th>Status</th><th></th></tr></thead><tbody>
-            @for (item of outstanding(); track item.invoiceId) { <tr><td>{{ item.invoiceNumber }}</td><td>{{ item.clientName }}</td><td>{{ item.dueDate }}</td><td class="amount">{{ formatMoney(item.invoiceAmount, item.currencyCode) }}</td><td class="amount">{{ formatMoney(item.paidAmount, item.currencyCode) }}</td><td class="amount">{{ formatMoney(item.balanceAmount, item.currencyCode) }}</td><td><span [class]="'status ' + statusClass(item.status)">{{ item.status }}</span></td><td><button class="icon-button" type="button" aria-label="Manage payment" (click)="selectInvoiceForPayments(item.invoiceId)"><mat-icon>payments</mat-icon></button></td></tr> }
-            @empty { <tr><td colspan="8" class="table-empty">There are no outstanding invoices.</td></tr> }
-          </tbody></table></div>
-          <div class="pagination"><span>{{ outstandingPageSummary() }}</span><div><button mat-stroked-button type="button" [disabled]="outstandingPage <= 1" (click)="loadOutstanding(outstandingPage - 1)">Previous</button><button mat-stroked-button type="button" [disabled]="outstandingPage * pageSize >= outstandingTotal()" (click)="loadOutstanding(outstandingPage + 1)">Next</button></div></div>
-        </section>
-      }
-
-      @if (tab() === 'tax-rules') {
-        <section class="panel list-panel">
-          <div class="panel-heading"><div><h2>Tax configuration</h2><p>Effective-dated rules are applied by the API; no tax rates are preconfigured.</p></div><button mat-flat-button color="primary" type="button" (click)="openTaxRule()"><mat-icon>add</mat-icon>Add tax rule</button></div>
-          <div class="notice info">Seller state: <strong>{{ dashboard()?.sellerStateCode || 'Not configured' }}</strong>. GST registration, place-of-supply matching and tax percentages require Finance configuration and business approval.</div>
-          <div class="table-wrap"><table><thead><tr><th>Code</th><th>Name</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Effective from</th><th>Effective to</th><th>Status</th><th></th></tr></thead><tbody>
-            @for (rule of taxRules(); track rule.id) { <tr><td>{{ rule.code }}</td><td>{{ rule.name }}</td><td>{{ rule.centralTaxPercentage }}%</td><td>{{ rule.stateTaxPercentage }}%</td><td>{{ rule.integratedTaxPercentage }}%</td><td>{{ rule.effectiveFrom }}</td><td>{{ rule.effectiveTo || '—' }}</td><td><span [class]="'status ' + (rule.isActive ? 'status-approved' : 'status-neutral')">{{ rule.isActive ? 'Active' : 'Inactive' }}</span></td><td><button class="icon-button" type="button" title="Edit tax rule" (click)="openTaxRule(rule)"><mat-icon>edit</mat-icon></button></td></tr> }
-            @empty { <tr><td colspan="9" class="table-empty">No tax rules configured. Add only Finance-approved rules.</td></tr> }
-          </tbody></table></div>
-        </section>
-      }
-
-      @if (editorMode()) {
-        <section class="workspace-editor panel" [attr.aria-label]="editorTitle()">
-            <div class="dialog-header editor-breadcrumb"><div class="breadcrumb"><span>Billing &amp; Invoicing</span><mat-icon>chevron_right</mat-icon><strong>{{ editorTitle() }}</strong></div><button class="icon-button" type="button" aria-label="Close editor" (click)="closeEditor()"><mat-icon>close</mat-icon></button></div>
-            @if (editorMode() === 'billing') {
-              <form class="billing-editor-form" [formGroup]="billingForm" (ngSubmit)="saveBilling()">
-                <section class="billing-information section-card">
-                  <div class="section-title section-heading"><mat-icon>receipt_long</mat-icon><h3>Billing Information</h3></div>
-                  <div class="form-grid billing-info-grid">
-                    <label><span>Billing Number<span class="required-marker">*</span></span><input [value]="editingBillingId() ? 'Assigned to this billing record' : 'Generated when saved'" readonly></label>
-                    <label>
-                      <span>Client Name<span class="required-marker">*</span></span>
-                      <select formControlName="clientId" required>
-                        <option value="">Select an approved client</option>
-                        @for (client of clients(); track client.id) {
-                          <option [value]="client.id">{{ client.companyName }}</option>
-                        }
-                      </select>
-                    </label>
-                    <label><span>Client Location<span class="required-marker">*</span></span><input [value]="selectedClient()?.companyAddress || ''" readonly></label>
-                    <app-date-input label="Billing Period From" [required]="true" [labelAbove]="true" subscriptSizing="dynamic" formControlName="periodStart" />
-                    <app-date-input label="Billing Period To" [required]="true" [labelAbove]="true" [min]="billingForm.controls.periodStart.value" subscriptSizing="dynamic" formControlName="periodEnd" />
-                    <app-date-input label="Billing Date" [required]="true" [labelAbove]="true" subscriptSizing="dynamic" formControlName="billingDate" />
-                    <label><span>Service Type<span class="required-marker">*</span></span><input maxlength="500" formControlName="serviceDetails"></label>
-                    <label>Service Description<textarea rows="2" maxlength="2000" formControlName="serviceDescription"></textarea></label>
-                    <label><span>Currency Code<span class="required-marker">*</span></span><input maxlength="3" formControlName="currencyCode"></label>
-                    <label><span>Place Of Supply<span class="required-marker">*</span></span><input maxlength="100" formControlName="placeOfSupply" placeholder="State/region per approved tax setup"></label>
-                  </div>
-                  @if (billingForm.hasError('dateRange')) {
-                    <p class="notice error" role="alert">Billing Period To must be on or after Billing Period From.</p>
-                  }
-                </section>
-                <div class="billing-layout">
-                  <div class="billing-main billing-left">
-                <div class="line-section billing-charge-section section-card"><div class="line-heading section-subheading"><div><h3>Manpower charges</h3><p>Employee count × working days × rate per employee-day</p></div><button class="small-outline" type="button" (click)="addManpowerLine()">Add row</button></div>
-                  <div formArrayName="manpowerLines" class="dynamic-lines line-table-lines">
-                    @if (manpowerLines.length) { <div class="line-table-head manpower-table-head" aria-hidden="true"><span>Employee / job role</span><span>No. of employees</span><span>Working days</span><span>Rate / employee-day</span><span>Total amount</span><span>Action</span></div> }
-                    @if (!manpowerLines.length) { <div class="empty-lines">No manpower charges added yet.</div> }
-                    @for (line of manpowerLines.controls; track line; let index = $index) {
-                      <div class="line-row" [formGroupName]="index"><label><span class="line-label-text">Job role</span><input formControlName="jobRole" maxlength="120"></label><label><span class="line-label-text">Employees</span><input type="number" min="1" formControlName="employeeCount"></label><label><span class="line-label-text">Working days</span><input type="number" min="1" step="0.5" formControlName="workingDays"></label><label><span class="line-label-text">Rate / employee-day</span><input type="number" min="0" step="0.01" formControlName="unitRate"></label><strong class="line-total">{{ formatMoney(manpowerLineAmount(line), billingCurrency()) }}</strong><button class="icon-button danger-icon" type="button" aria-label="Remove manpower row" (click)="removeLine(manpowerLines, index)"><mat-icon>delete</mat-icon></button></div>
-                    }
-                  </div>
-                </div>
-                <div class="line-section billing-charge-section section-card"><div class="line-heading section-subheading"><div><h3>Additional charges</h3><p>Enter a quantity and rate for each additional service or item.</p></div><button class="small-outline" type="button" (click)="addAdditionalLine()">Add row</button></div>
-                  <div formArrayName="additionalLines" class="dynamic-lines line-table-lines">
-                    @if (additionalLines.length) { <div class="line-table-head additional-table-head" aria-hidden="true"><span>Charge description</span><span>Quantity</span><span>Unit</span><span>Rate</span><span>Total amount</span><span>Action</span></div> }
-                    @if (!additionalLines.length) { <div class="empty-lines">No additional charges added yet.</div> }
-                    @for (line of additionalLines.controls; track line; let index = $index) {
-                      <div class="line-row additional-row" [formGroupName]="index"><label><span class="line-label-text">Description</span><input formControlName="description" maxlength="500"></label><label><span class="line-label-text">Quantity</span><input type="number" min="0.01" step="0.01" formControlName="quantity"></label><label><span class="line-label-text">Unit</span><input formControlName="unit" maxlength="32"></label><label><span class="line-label-text">Rate</span><input type="number" min="0" step="0.01" formControlName="unitRate"></label><strong class="line-total">{{ formatMoney(additionalLineAmount(line), billingCurrency()) }}</strong><button class="icon-button danger-icon" type="button" aria-label="Remove additional charge row" (click)="removeLine(additionalLines, index)"><mat-icon>delete</mat-icon></button></div>
-                    }
-                  </div>
-                </div>
-                  </div>
-                  <aside class="billing-summary summary-card section-card">
-                    <div class="section-title summary-heading"><mat-icon>calculate</mat-icon><h3>Billing Summary</h3></div>
-                    <div class="summary-line summary-row"><span>Manpower charges</span><strong>{{ formatMoney(manpowerSubtotal(), billingCurrency()) }}</strong></div>
-                    <div class="summary-line summary-row"><span>Additional charges</span><strong>{{ formatMoney(additionalSubtotal(), billingCurrency()) }}</strong></div>
-                    <div class="summary-line summary-row summary-divider subtotal"><span>Subtotal</span><strong>{{ formatMoney(billingSubtotal(), billingCurrency()) }}</strong></div>
-                    <div class="summary-control-row">
-                      <label class="summary-control">Discount Type<select formControlName="discountType"><option>Percentage</option><option>Fixed</option></select></label>
-                      <label class="summary-control">Discount Amount<input type="number" min="0" step="0.01" formControlName="discountValue"></label>
-                    </div>
-                    <div class="summary-control-row discount-tax-row">
-                      <label class="summary-control">Tax rule<select formControlName="taxRuleId"><option value="">No tax rule</option>@for (rule of availableTaxRules(); track rule.id) { <option [value]="rule.id">{{ rule.code }} · {{ rule.name }}</option> }</select></label>
-                      <div class="summary-control tax-rate-control"><span>Tax Percentage</span><strong>{{ billingTaxRate() }}%</strong></div>
-                      <div class="summary-control discount-value-control"><span>Discount</span><strong>− {{ formatMoney(billingDiscount(), billingCurrency()) }}</strong></div>
-                    </div>
-                    <div class="summary-line summary-row"><span>Tax amount</span><strong>{{ formatMoney(billingTax(), billingCurrency()) }}</strong></div>
-                    <div class="summary-line summary-row grand-summary grand-total"><span>Grand total</span><strong>{{ formatMoney(billingSubtotal() - billingDiscount() + billingTax(), billingCurrency()) }}</strong></div>
-                  </aside>
-                </div>
-                <div class="dialog-actions action-bar"><button mat-flat-button color="primary" type="submit" [disabled]="billingForm.invalid || saving()"><mat-icon>save</mat-icon>Save as draft</button><button mat-stroked-button type="button" (click)="saveAndSubmitBilling()" [disabled]="billingForm.invalid || saving()"><mat-icon>send</mat-icon>Submit for approval</button><button mat-stroked-button type="button" (click)="closeEditor()">Cancel</button></div>
-              </form>
-            }
-
-            @if (editorMode() === 'invoice') {
-              <form class="invoice-editor-form" [formGroup]="invoiceForm" (ngSubmit)="saveInvoice()">
-                <div class="invoice-layout">
-                  <div class="invoice-main-grid">
-                  <section class="invoice-information section-card">
-                    <div class="section-title section-heading"><mat-icon>description</mat-icon><h3>Invoice Information</h3></div>
-                    <div class="form-grid invoice-info-grid">
-                      <label>Invoice number<input [value]="editingInvoiceId() ? 'Assigned to this invoice' : 'Generated when saved'" readonly></label>
-                      <label>Approved billing<select formControlName="billingRecordId" (change)="onInvoiceBillingChange()"><option value="">Select approved billing</option>@for (billing of approvedBillings(); track billing.id) { <option [value]="billing.id">{{ billing.billingNumber }} · {{ billing.clientName }} · {{ formatMoney(billing.grandTotal, billing.currencyCode) }}</option> }</select></label>
-                      <label>Client<input [value]="invoiceClientName()" readonly></label>
-                      <label>Client address<input [value]="selectedInvoiceClient()?.companyAddress || ''" readonly></label>
-                      <label>Client GST number<input [value]="selectedInvoiceClient()?.gstNumber || 'Not provided'" readonly></label>
-                      <app-date-input label="Invoice date" [required]="true" [labelAbove]="true" subscriptSizing="dynamic" formControlName="invoiceDate" />
-                      <app-date-input label="Due date" [required]="true" [labelAbove]="true" [min]="invoiceForm.controls.invoiceDate.value" subscriptSizing="dynamic" formControlName="dueDate" />
-                      <label>Billing period from<input type="date" formControlName="periodStart" readonly></label><label>Billing period to<input type="date" formControlName="periodEnd" readonly></label>
-                      <label>Currency<input maxlength="3" formControlName="currencyCode"></label><label>Place of supply<input maxlength="100" formControlName="placeOfSupply"></label>
-                      <label>Invoice type<input maxlength="60" formControlName="invoiceType" placeholder="Use the Finance-approved invoice type"></label>
-                      <label>Default tax rule<select formControlName="taxRuleId" (change)="applyInvoiceDefaultTaxRule()"><option value="">Use line tax rules</option>@for (rule of availableTaxRules(); track rule.id) { <option [value]="rule.id">{{ rule.code }} · {{ rule.name }}</option> }</select></label>
-                    </div>
-                    @if (invoiceForm.hasError('dateRange')) {
-                      <p class="notice error" role="alert">Due date must be on or after Invoice date.</p>
-                    }
-                  </section>
-                  <section class="line-section invoice-items-section invoice-items section-card">
-                    <div class="line-heading section-subheading invoice-title"><div><h3>Invoice Items</h3><p>Calculations update automatically; server totals are authoritative.</p></div><button class="small-outline" type="button" (click)="addInvoiceLine()">Add item</button></div>
-                    <div formArrayName="lines" class="dynamic-lines invoice-lines line-table-lines">
-                      <div class="line-table-head invoice-table-head" aria-hidden="true"><span>Service / item</span><span>Description</span><span>Qty</span><span>Unit</span><span>Rate</span><span>Discount</span><span>Tax rule</span><span>Tax %</span><span>Tax amount</span><span>Total</span><span>Action</span></div>
-                      @for (line of invoiceLines.controls; track line; let index = $index) {
-                        <div class="invoice-line-row" [formGroupName]="index">
-                          <label><span class="line-label-text">Service / item</span><input formControlName="serviceName" maxlength="200"></label>
-                          <label><span class="line-label-text">Description</span><input formControlName="description" maxlength="500"></label>
-                          <label><span class="line-label-text">Qty</span><input type="number" min="0.01" step="0.01" formControlName="quantity"></label>
-                          <label><span class="line-label-text">Unit</span><input formControlName="unit" maxlength="32"></label>
-                          <label><span class="line-label-text">Rate</span><input type="number" min="0" step="0.01" formControlName="unitRate"></label>
-                          <label><span class="line-label-text">Discount</span><input type="number" min="0" step="0.01" formControlName="discountAmount"></label>
-                          <label><span class="line-label-text">Tax rule</span><select formControlName="taxRuleId"><option value="">No tax</option>@for (rule of availableTaxRules(); track rule.id) { <option [value]="rule.id">{{ rule.code }}</option> }</select></label>
-                          <span class="invoice-tax-rate"><span class="line-label-text">Tax %</span>{{ invoiceLineTaxRate(line) }}%</span>
-                          <span class="invoice-tax-amount"><span class="line-label-text">Tax amount</span>{{ formatMoney(invoiceLineTax(line), invoiceCurrency()) }}</span>
-                          <strong class="line-total"><span class="line-label-text">Total</span>{{ formatMoney(invoiceLineTotal(line), invoiceCurrency()) }}</strong>
-                          <button class="icon-button danger-icon" type="button" aria-label="Remove invoice item" [disabled]="invoiceLines.length <= 1" (click)="removeLine(invoiceLines, index)"><mat-icon>delete</mat-icon></button>
-                        </div>
-                      }
-                    </div>
-                  </section>
-                  </div>
-                  <div class="invoice-bottom-grid">
-                  <section class="payment-information payment-card section-card">
-                    <div class="section-title section-heading"><mat-icon>payments</mat-icon><h3>Payment Information</h3></div>
-                    <div class="payment-facts payment-grid">
-                      <div><span>Payment status</span><strong>Pending</strong></div>
-                      <div><span>Payment date</span><strong>—</strong></div>
-                      <div><span>Payment mode</span><strong>—</strong></div>
-                      <div><span>Transaction reference</span><strong>—</strong></div>
-                      <div><span>Amount received</span><strong>{{ formatMoney(0, invoiceCurrency()) }}</strong></div>
-                      <div><span>Balance amount</span><strong>{{ formatMoney(invoiceTotals().total, invoiceCurrency()) }}</strong></div>
-                    </div>
-                    <p class="helper-text">Payment receipts and remarks can be recorded after the invoice is generated.</p>
-                  </section>
-                  <aside class="invoice-summary summary-card section-card">
-                    <div class="section-title summary-heading"><mat-icon>calculate</mat-icon><h3>Invoice Summary</h3></div>
-                    <div class="summary-line summary-row"><span>Subtotal</span><strong>{{ formatMoney(invoiceTotals().subtotal, invoiceCurrency()) }}</strong></div>
-                    <div class="summary-line summary-row"><span>Discount</span><strong>{{ formatMoney(invoiceTotals().discount, invoiceCurrency()) }}</strong></div>
-                    <div class="summary-line summary-row summary-divider subtotal"><span>Taxable amount</span><strong>{{ formatMoney(invoiceTotals().taxable, invoiceCurrency()) }}</strong></div>
-                    <div class="summary-line summary-row"><span>CGST</span><strong>{{ formatMoney(invoiceTotals().cgst, invoiceCurrency()) }}</strong></div>
-                    <div class="summary-line summary-row"><span>SGST</span><strong>{{ formatMoney(invoiceTotals().sgst, invoiceCurrency()) }}</strong></div>
-                    <div class="summary-line summary-row"><span>IGST</span><strong>{{ formatMoney(invoiceTotals().igst, invoiceCurrency()) }}</strong></div>
-                    <div class="summary-line summary-row grand-summary grand-total"><span>Grand total</span><strong>{{ formatMoney(invoiceTotals().total, invoiceCurrency()) }}</strong></div>
-                  </aside>
-                  <div class="invoice-side-info">
-                    <section class="section-card amount-words">
-                      <div class="summary-heading">Amount in Words</div>
-                      <p>Server-generated when the invoice draft is saved.</p>
-                    </section>
-                    <section class="section-card invoice-status-note">
-                      <div class="summary-heading">Invoice Status</div>
-                      <strong>Draft</strong>
-                      <small>Invoice number is assigned on save.</small>
-                    </section>
-                  </div>
-                  </div>
-                </div>
-                <p class="helper-text">GST amounts use only configured tax rules and the selected place of supply. Rates are not hardcoded.</p>
-                <div class="dialog-actions action-bar"><button mat-stroked-button type="button" (click)="closeEditor()">Cancel</button><button mat-flat-button color="primary" type="submit" [disabled]="invoiceForm.invalid || saving()"><mat-icon>save</mat-icon>Save invoice draft</button></div>
-              </form>
-            }
-
-            @if (editorMode() === 'tax-rule') {
-              <form [formGroup]="taxRuleForm" (ngSubmit)="saveTaxRule()">
-                <div class="form-grid">
-                  <label>Rule code<input maxlength="32" formControlName="code" [readonly]="!!editingTaxRuleId"></label><label>Rule name<input maxlength="120" formControlName="name"></label>
-                  <label>Central tax %<input type="number" min="0" max="100" step="0.01" formControlName="centralTaxPercentage"></label><label>State tax %<input type="number" min="0" max="100" step="0.01" formControlName="stateTaxPercentage"></label>
-                  <label>Integrated tax %<input type="number" min="0" max="100" step="0.01" formControlName="integratedTaxPercentage"></label><app-date-input label="Effective from" [required]="true" [labelAbove]="true" subscriptSizing="dynamic" formControlName="effectiveFrom" />
-                  <app-date-input label="Effective to" [labelAbove]="true" [min]="taxRuleForm.controls.effectiveFrom.value" subscriptSizing="dynamic" formControlName="effectiveTo" /><label class="checkbox-label"><input type="checkbox" formControlName="isActive"> Rule is active</label>
-                  @if (taxRuleForm.hasError('dateRange')) {
-                    <p class="notice error wide" role="alert">Effective to must be on or after Effective from.</p>
-                  }
-                </div>
-                <p class="helper-text">Only use rates and effective dates approved by Finance. Saving a tax rule does not retroactively alter issued invoice snapshots.</p>
-                <div class="dialog-actions"><button mat-stroked-button type="button" (click)="closeEditor()">Cancel</button><button mat-flat-button color="primary" type="submit" [disabled]="taxRuleForm.invalid || saving()"><mat-icon>save</mat-icon>Save tax rule</button></div>
-              </form>
-            }
-        </section>
-      }
-
-      @if (selectedBilling(); as billing) {
-        <div class="dialog-backdrop" (click)="selectedBilling.set(null)">
-          <section class="detail-dialog billing-detail-dialog" role="dialog" aria-modal="true" aria-label="Billing details" (click)="$event.stopPropagation()">
-            <div class="dialog-header billing-detail-header">
-              <div class="billing-record-heading">
-                <span class="billing-record-icon"><mat-icon>receipt_long</mat-icon></span>
-                <div><p class="eyebrow">Billing record</p><h2>{{ billing.billingNumber }}</h2></div>
-              </div>
-              <button class="icon-button billing-close-button" type="button" aria-label="Close details" (click)="selectedBilling.set(null)"><mat-icon>close</mat-icon></button>
-            </div>
-            <div class="detail-grid billing-detail-grid">
-              <div><span>Client</span><strong>{{ billing.clientName }}</strong></div>
-              <div><span>Location</span><strong>{{ billing.clientLocation }}</strong></div>
-              <div><span>Billing period</span><strong>{{ billing.periodStart }} – {{ billing.periodEnd }}</strong></div>
-              <div><span>Billing date</span><strong>{{ billing.billingDate }}</strong></div>
-              <div><span>Place of supply</span><strong>{{ billing.placeOfSupply }}</strong></div>
-              <div><span>Status</span><strong><span [class]="'status ' + statusClass(billing.status)">{{ billing.status }}</span></strong></div>
-            </div>
-            <section class="billing-line-items" aria-label="Billing line items">
-              <div class="billing-detail-section-heading"><h3>Service items</h3><span>{{ billing.lines.length }} {{ billing.lines.length === 1 ? 'item' : 'items' }}</span></div>
-              <div class="table-wrap billing-detail-table"><table><thead><tr><th>Service / role</th><th>Qty</th><th>Unit</th><th class="amount">Rate</th><th class="amount">Amount</th></tr></thead><tbody>@for (line of billing.lines; track line.id) { <tr><td>{{ line.jobRole || line.description }}</td><td>{{ line.quantity }}</td><td>{{ line.unit }}</td><td class="amount">{{ formatMoney(line.unitRate, billing.currencyCode) }}</td><td class="amount">{{ formatMoney(line.lineAmount, billing.currencyCode) }}</td> }</tbody></table></div>
-            </section>
-            <div class="invoice-totals compact-totals billing-detail-totals"><div><span>Subtotal</span><strong>{{ formatMoney(billing.subtotal, billing.currencyCode) }}</strong></div><div><span>Discount</span><strong>{{ formatMoney(billing.discountAmount, billing.currencyCode) }}</strong></div><div><span>Tax</span><strong>{{ formatMoney(billing.taxAmount, billing.currencyCode) }}</strong></div><div class="grand-total"><span>Total</span><strong>{{ formatMoney(billing.grandTotal, billing.currencyCode) }}</strong></div></div>
-            <div class="dialog-actions">
-              @if (can('Billing.Read')) { <button mat-flat-button color="accent" type="button" (click)="downloadBillingPdf(billing.id)"><mat-icon>picture_as_pdf</mat-icon>Download PDF</button> }
-              @if (billing.status === 'Draft' && can('Billing.Update')) { <button mat-stroked-button type="button" (click)="editBilling(billing.id)"><mat-icon>edit</mat-icon>Edit</button><button mat-flat-button color="primary" type="button" (click)="billingAction(billing.id, 'submit')"><mat-icon>send</mat-icon>Submit for approval</button> }
-              @if (billing.status === 'Submitted for Approval' && can('Billing.Update')) { <button mat-flat-button color="primary" type="button" (click)="billingAction(billing.id, 'approve')"><mat-icon>check_circle</mat-icon>Approve billing</button> }
-              @if (billing.status === 'Approved' && can('Invoice.Create')) { <button mat-flat-button color="primary" type="button" (click)="openNewInvoice(billing.id)"><mat-icon>request_quote</mat-icon>Create invoice</button> }
-              @if (billing.status !== 'Invoiced' && billing.status !== 'Cancelled' && can('Billing.Delete')) { <button mat-stroked-button type="button" (click)="billingAction(billing.id, 'cancel')"><mat-icon>cancel</mat-icon>Cancel billing</button> }
-            </div>
-          </section>
-        </div>
-      }
-
-      @if (selectedInvoice(); as invoice) {
-        @if (tab() !== 'payments') {
-          <div class="dialog-backdrop" (click)="selectedInvoice.set(null)">
-            <section class="detail-dialog billing-detail-dialog" role="dialog" aria-modal="true" aria-label="Invoice details" (click)="$event.stopPropagation()">
-              <div class="dialog-header billing-record-heading billing-detail-header invoice-detail-header">
-                <span class="billing-record-icon"><mat-icon>receipt_long</mat-icon></span>
-                <div>
-                  <p class="eyebrow">Invoice</p>
-                  <h2>{{ invoice.invoiceNumber }}</h2>
-                  <p class="subtitle">{{ invoice.clientName }}</p>
-                </div>
-                <span [class]="'status ' + statusClass(invoice.status)">{{ invoice.status }}</span>
-                <button class="icon-button" type="button" aria-label="Close details" (click)="selectedInvoice.set(null)"><mat-icon>close</mat-icon></button>
-              </div>
-
-              <div class="detail-grid billing-detail-grid" aria-label="Invoice information">
-                <div><span>Invoice date</span><strong>{{ invoice.invoiceDate }}</strong></div>
-                <div><span>Due date</span><strong>{{ invoice.dueDate }}</strong></div>
-                <div><span>Billing reference</span><strong>{{ invoice.billingNumber || '—' }}</strong></div>
-                <div><span>Place of supply</span><strong>{{ invoice.placeOfSupply }}</strong></div>
-                <div><span>Client address</span><strong>{{ invoice.clientAddress }}</strong></div>
-                <div><span>GST number</span><strong>{{ invoice.clientGstNumber || '—' }}</strong></div>
-              </div>
-
-              <section class="billing-line-items" aria-label="Invoice line items">
-                <div class="billing-detail-section-heading">
-                  <h3>Invoice items</h3>
-                  <span>{{ invoice.lines.length }} {{ invoice.lines.length === 1 ? 'item' : 'items' }}</span>
-                </div>
-                <div class="table-wrap billing-detail-table">
-                  <table>
-                    <thead><tr><th>Item</th><th>Description</th><th>Qty</th><th class="amount">Rate</th><th class="amount">Tax</th><th class="amount">Total</th></tr></thead>
-                    <tbody>
-                      @for (line of invoice.lines; track line.id) {
-                        <tr>
-                          <td><strong>{{ line.serviceName }}</strong></td>
-                          <td>{{ line.description }}</td>
-                          <td>{{ line.quantity }} {{ line.unit }}</td>
-                          <td class="amount">{{ formatMoney(line.unitRate, invoice.currencyCode) }}</td>
-                          <td class="amount">{{ formatMoney(line.lineTax, invoice.currencyCode) }}</td>
-                          <td class="amount"><strong>{{ formatMoney(line.lineTotal, invoice.currencyCode) }}</strong></td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <div class="invoice-totals compact-totals billing-detail-totals">
-                  <div><span>Subtotal</span><strong>{{ formatMoney(invoice.subtotal, invoice.currencyCode) }}</strong></div>
-                  <div><span>Discount</span><strong>{{ formatMoney(invoice.discountTotal, invoice.currencyCode) }}</strong></div>
-                  <div><span>CGST / SGST / IGST</span><strong>{{ formatMoney(invoice.cgstAmount, invoice.currencyCode) }} / {{ formatMoney(invoice.sgstAmount, invoice.currencyCode) }} / {{ formatMoney(invoice.igstAmount, invoice.currencyCode) }}</strong></div>
-                  <div class="grand-total"><span>Grand total</span><strong>{{ formatMoney(invoice.totalAmount, invoice.currencyCode) }}</strong></div>
-              </div>
-              <div class="invoice-payment-summary">
-                <div><span>Paid</span><strong>{{ formatMoney(invoice.paidAmount, invoice.currencyCode) }}</strong></div>
-                <div><span>Balance due</span><strong>{{ formatMoney(invoice.balanceAmount, invoice.currencyCode) }}</strong></div>
-              </div>
-              <section class="amount-words">
-                <span>Amount in words</span>
-                <p>{{ invoice.amountInWords }}</p>
-              </section>
-
-              <div class="dialog-actions invoice-detail-actions">
-                @if (invoice.status === 'Draft' && can('Invoice.Update')) { <button class="invoice-action-button invoice-action-edit" mat-stroked-button color="primary" type="button" (click)="editInvoice(invoice.id)"><mat-icon>edit</mat-icon>Edit draft</button><button class="invoice-action-button invoice-action-generate" mat-flat-button color="primary" type="button" (click)="invoiceAction(invoice.id, 'generate')"><mat-icon>task_alt</mat-icon>Generate invoice</button> }
-                @if (invoice.status === 'Generated' && can('Invoice.Approve')) { <button class="invoice-action-button invoice-action-send" mat-flat-button color="primary" type="button" (click)="invoiceAction(invoice.id, 'send')"><mat-icon>send</mat-icon>Mark as sent</button> }
-                @if (invoice.status !== 'Draft' && invoice.status !== 'Cancelled' && can('Invoice.Download')) { <button class="invoice-action-button invoice-action-preview" mat-stroked-button color="primary" type="button" (click)="previewInvoice(invoice.id)"><mat-icon>picture_as_pdf</mat-icon>Preview PDF</button><button class="invoice-action-button invoice-action-download" mat-flat-button color="accent" type="button" (click)="downloadInvoice(invoice.id)"><mat-icon>download</mat-icon>Download PDF</button><button class="invoice-action-button invoice-action-print" mat-stroked-button color="accent" type="button" (click)="printInvoice(invoice.id)"><mat-icon>print</mat-icon>Print</button> }
-                @if (invoice.status !== 'Draft' && invoice.status !== 'Cancelled' && invoice.status !== 'Paid' && can('Invoice.Update')) { <button class="invoice-action-button invoice-action-payments" mat-flat-button color="primary" type="button" (click)="selectInvoiceForPayments(invoice.id)"><mat-icon>payments</mat-icon>Manage payments</button> }
-                @if (invoice.status !== 'Paid' && invoice.status !== 'Cancelled' && can('Invoice.Delete')) { <button class="invoice-action-button invoice-action-cancel" mat-stroked-button color="warn" type="button" (click)="invoiceAction(invoice.id, 'cancel')"><mat-icon>cancel</mat-icon>Cancel invoice</button> }
-              </div>
-            </section>
-          </div>
-        }
-      }
+      </select>
+    </label>
+    <label>Invoice Status
+      <select [(ngModel)]="status">
+        <option value="">All Status</option>
+        <option>Paid</option><option>Pending</option><option>Overdue</option>
+        <option>Draft</option><option>Generated</option><option>Sent</option><option>Partially Paid</option>
+      </select>
+    </label>
+    <label>From Date<input type="date" [(ngModel)]="fromDate"></label>
+    <label>To Date<input type="date" [(ngModel)]="toDate" [min]="fromDate"></label>
+    <div class="filter-actions">
+      <button mat-flat-button color="primary" type="button" (click)="loadInvoices(1)">
+        <mat-icon>search</mat-icon>Search
+      </button>
+      <button mat-stroked-button type="button" (click)="resetFilters()">
+        <mat-icon>refresh</mat-icon>Reset
+      </button>
     </div>
+  </section>
+
+  <div class="workspace-grid" [class.with-detail]="!!selectedInvoice()">
+    <div class="invoice-workspace">
+      @if (showForm()) {
+        <section class="invoice-editor panel">
+          <h2>Create Invoice</h2>
+          @if (!approvedBillings().length) {
+            <p class="helper-text">Invoices can be created from approved billing records. No approved billings are currently available.</p>
+          }
+          <div class="form-grid">
+            <label>Client <span class="required">*</span>
+              <select [(ngModel)]="selectedBillingId">
+                <option value="">Select approved client billing</option>
+                @for (billing of approvedBillings(); track billing.id) {
+                  <option [value]="billing.id">{{ clientName(billing.clientId) }} · {{ billing.billingNumber }}</option>
+                }
+              </select>
+            </label>
+            <label>Invoice Date <span class="required">*</span>
+              <input type="date" [(ngModel)]="invoiceDate" (change)="updateDueDate()">
+            </label>
+            <label>Due Date <span class="required">*</span>
+              <input type="date" [(ngModel)]="dueDate" [min]="invoiceDate">
+            </label>
+            <label>Payment Terms
+              <select [(ngModel)]="paymentTermsDays" (change)="updateDueDate()">
+                <option [ngValue]="0">Due on Receipt</option>
+                <option [ngValue]="15">Net 15 Days</option>
+                <option [ngValue]="30">Net 30 Days</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="table-wrap">
+            <table class="items-table">
+              <thead><tr><th>#</th><th>Item / Service</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th><th>Action</th></tr></thead>
+              <tbody>
+                @for (line of lines; track $index) {
+                  <tr>
+                    <td>{{ $index + 1 }}</td>
+                    <td><input [(ngModel)]="line.serviceName" [name]="'service-' + $index" aria-label="Item or service"></td>
+                    <td><input [(ngModel)]="line.description" [name]="'description-' + $index" aria-label="Description"></td>
+                    <td><input type="number" min="1" [(ngModel)]="line.quantity" [name]="'quantity-' + $index" aria-label="Quantity"></td>
+                    <td><input type="number" min="0" step="0.01" [(ngModel)]="line.unitRate" [name]="'rate-' + $index" aria-label="Rate"></td>
+                    <td class="amount">{{ money(line.quantity * line.unitRate) }}</td>
+                    <td><button class="icon-button remove-button" type="button" aria-label="Remove item" (click)="removeLine($index)"><mat-icon>delete</mat-icon></button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="editor-footer">
+            <button mat-stroked-button type="button" (click)="addLine()"><mat-icon>add</mat-icon>Add Item</button>
+            <div class="total-amount"><span>Total Amount</span><strong>{{ money(totalAmount) }}</strong></div>
+          </div>
+          <div class="form-actions">
+            <button mat-flat-button color="primary" type="button" [disabled]="saving() || !approvedBillings().length" (click)="createInvoice()">
+              <mat-icon>save</mat-icon>{{ saving() ? 'Saving…' : 'Save Invoice' }}
+            </button>
+            <button mat-stroked-button type="button" (click)="showForm.set(false)">Cancel</button>
+          </div>
+        </section>
+      }
+
+      <section class="invoice-list panel">
+        <div class="list-heading"><div><h2>Invoices</h2><p>View and manage client invoices.</p></div>
+          <label class="invoice-search"><mat-icon>search</mat-icon><input [(ngModel)]="search" placeholder="Search invoice or client" aria-label="Search invoices"><button type="button" aria-label="Search" (click)="loadInvoices(1)"><mat-icon>arrow_forward</mat-icon></button></label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Invoice No</th><th>Client Name</th><th>Invoice Date</th><th>Due Date</th><th class="amount">Amount</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              @for (invoice of invoices(); track invoice.id; let i = $index) {
+                <tr>
+                  <td>{{ (page() - 1) * pageSize + i + 1 }}</td>
+                  <td><button class="link-button" type="button" (click)="openInvoice(invoice.id)">{{ invoice.invoiceNumber }}</button></td>
+                  <td>{{ invoice.clientName }}</td>
+                  <td>{{ formatDate(invoice.invoiceDate) }}</td>
+                  <td>{{ formatDate(invoice.dueDate) }}</td>
+                  <td class="amount">{{ money(invoice.totalAmount, invoice.currencyCode) }}</td>
+                  <td><span class="status" [ngClass]="statusClass(invoice.status)">{{ invoice.status }}</span></td>
+                  <td><div class="row-actions">
+                    <button type="button" title="View invoice" (click)="openInvoice(invoice.id)"><mat-icon>visibility</mat-icon></button>
+                    <button type="button" title="Download PDF" (click)="downloadInvoice(invoice)"><mat-icon>download</mat-icon></button>
+                    <button type="button" title="Print invoice" (click)="printInvoice(invoice.id)"><mat-icon>print</mat-icon></button>
+                  </div></td>
+                </tr>
+              } @empty {
+                <tr><td class="empty-row" colspan="8">{{ loading() ? 'Loading invoices…' : 'No invoices match these filters.' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <footer class="list-footer">
+          <span>Showing {{ invoices().length ? (page() - 1) * pageSize + 1 : 0 }} to {{ (page() - 1) * pageSize + invoices().length }} of {{ totalCount() }} entries</span>
+          <div class="pagination">
+            <button mat-stroked-button type="button" aria-label="Previous page" [disabled]="firstPage()" (click)="loadInvoices(page() - 1)"><mat-icon>chevron_left</mat-icon></button>
+            <span>{{ page() }}</span>
+            <button mat-stroked-button type="button" aria-label="Next page" [disabled]="lastPage()" (click)="loadInvoices(page() + 1)"><mat-icon>chevron_right</mat-icon></button>
+          </div>
+        </footer>
+      </section>
+    </div>
+
+    <aside class="invoice-preview panel" aria-label="Invoice preview">
+      <header class="preview-heading"><h2>View Invoice</h2>@if (selectedInvoice()) { <button type="button" aria-label="Close invoice preview" (click)="selectedInvoice.set(null)"><mat-icon>close</mat-icon></button> }</header>
+      @if (selectedInvoice(); as invoice) {
+        <div class="invoice-paper">
+          <div class="paper-brand"><span class="brand-mark"><mat-icon>change_history</mat-icon></span><div><strong>VTREAT MULTISERVICES PVT. LTD.</strong><small>Business Portal</small></div><h3>INVOICE</h3></div>
+          <div class="paper-rule"></div>
+          <div class="invoice-facts">
+            <div><strong>Bill To:</strong><b>{{ invoice.clientName }}</b><span>{{ invoice.clientAddress }}</span></div>
+            <dl><div><dt>Invoice No</dt><dd>{{ invoice.invoiceNumber }}</dd></div><div><dt>Invoice Date</dt><dd>{{ formatDate(invoice.invoiceDate) }}</dd></div><div><dt>Due Date</dt><dd>{{ formatDate(invoice.dueDate) }}</dd></div></dl>
+          </div>
+          <div class="table-wrap preview-lines"><table><thead><tr><th>#</th><th>Item / Service</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
+            @for (line of invoice.lines; track line.id; let i = $index) {
+              <tr><td>{{ i + 1 }}</td><td>{{ line.serviceName || line.description }}</td><td>{{ line.quantity }}</td><td class="amount">{{ money(line.unitRate, invoice.currencyCode) }}</td><td class="amount">{{ money(line.lineTotal, invoice.currencyCode) }}</td></tr>
+            } @empty { <tr><td colspan="5" class="empty-row">No item details available.</td></tr> }
+          </tbody></table></div>
+          <div class="preview-total"><span>Total Amount</span><strong>{{ money(invoice.totalAmount, invoice.currencyCode) }}</strong></div>
+          <p class="thank-you">Thank you for your business!</p>
+        </div>
+        <div class="preview-actions"><button mat-flat-button color="primary" type="button" (click)="downloadInvoice(invoice)"><mat-icon>download</mat-icon>Download PDF</button><button mat-stroked-button type="button" (click)="printInvoice()"><mat-icon>print</mat-icon>Print</button></div>
+      } @else {
+        <div class="invoice-paper empty-preview">
+          <div class="paper-brand"><span class="brand-mark"><mat-icon>change_history</mat-icon></span><div><strong>VTREAT MULTISERVICES PVT. LTD.</strong><small>Business Portal</small></div><h3>INVOICE</h3></div>
+          <div class="paper-rule"></div>
+          <p>Select an invoice from the list to preview it here.</p>
+        </div>
+      }
+    </aside>
+  </div>
+
+  <section class="examples-grid" aria-label="Implementation examples">
+    <article class="example-card">
+      <h2>Angular (TypeScript) – Invoice Component (Simplified)</h2>
+      <pre><code>export class BillingComponent &#123;
+  invoices: any[] = [];
+
+  createInvoice() &#123;
+    // Open create form and save invoice
+  &#125;
+
+  viewInvoice(id: number) &#123;
+    this.router.navigate(['/billing-invoicing/view', id]);
+  &#125;
+&#125;</code></pre>
+    </article>
+    <article class="example-card">
+      <h2>C# API – Get Invoices (Example)</h2>
+      <pre><code>[HttpGet("invoices")]
+public async Task&lt;IActionResult&gt; GetInvoices()
+&#123;
+    var data = await _context.Invoices
+        .Include(x =&gt; x.Client)
+        .OrderByDescending(x =&gt; x.InvoiceDate)
+        .ToListAsync();
+    return Ok(data);
+&#125;</code></pre>
+    </article>
+  </section>
+</main>

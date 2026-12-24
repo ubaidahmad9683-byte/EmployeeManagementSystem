@@ -3,7 +3,9 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   AdminClient,
+  AdminClientDocumentUploads,
   AdminClientHistory,
+  AdminClientRequest,
   CreateAdminClientResponse,
 } from './admin-clients.models';
 
@@ -28,8 +30,8 @@ export class AdminClientsService {
   }
 
   create(
-    request: Omit<AdminClient, 'id' | 'clientCode' | 'userId' | 'isActive' | 'createdAt' | 'updatedAt' | 'documents' | 'registrationStatus'>,
-    documents: readonly File[],
+    request: AdminClientRequest,
+    documents: AdminClientDocumentUploads,
   ): Observable<CreateAdminClientResponse> {
     const body = new FormData();
     body.append('CompanyName', request.companyName);
@@ -37,11 +39,15 @@ export class AdminClientsService {
     body.append('MobileNumber', request.mobileNumber);
     body.append('Email', request.email);
     body.append('CompanyAddress', request.companyAddress);
+    body.append('PresentAddress', request.presentAddress);
+    body.append('CountryId', request.countryId);
+    body.append('StateId', request.stateId);
+    body.append('DistrictId', request.districtId);
     body.append('GstNumber', request.gstNumber ?? '');
     body.append('BusinessCategory', request.businessCategory ?? '');
-    documents.forEach(file =>
-      body.append('CompanyDocuments', file, file.name),
-    );
+    if (documents.panCard) body.append('panCard', documents.panCard, documents.panCard.name);
+    if (documents.aadhaarCard) body.append('aadhaarCard', documents.aadhaarCard, documents.aadhaarCard.name);
+    documents.otherDocuments.forEach(file => body.append('otherDocuments', file, file.name));
     return this.http.post<CreateAdminClientResponse>(
       '/api/v1/admin/client-management',
       body,

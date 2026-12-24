@@ -7,16 +7,25 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatTableModule } from '@angular/material/table';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import { AdminClient, AdminClientHistory } from '../../core/admin-clients.models';
+import {
+  AdminClient,
+  AdminClientDocumentUploads,
+  AdminClientHistory,
+  AdminClientRequest,
+} from '../../core/admin-clients.models';
 import { AdminClientsService } from '../../core/admin-clients.service';
 import { AppDatePipe } from '../../core/app-date.pipe';
+import { EmployeeCrmService } from '../../core/employee-crm.service';
+import { CountryOption, DistrictOption, StateOption } from '../../core/employee-crm.models';
 import { NotificationService } from '../../core/notification.service';
 
 const maxDocumentCount = 5;
-const maxDocumentSize = 10 * 1024 * 1024;
+const identityDocumentMaxSize = 2 * 1024 * 1024;
+const otherDocumentMaxSize = 5 * 1024 * 1024;
 const maxTotalDocumentSize = 25 * 1024 * 1024;
 const allowedDocumentExtensions = new Set(['.pdf', '.png', '.jpg', '.jpeg']);
 
@@ -59,6 +68,7 @@ function getCreateErrorMessage(error: unknown): string {
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    SearchableDropdownModule,
     MatTableModule,
     ReactiveFormsModule,
     RouterLink,
@@ -72,6 +82,7 @@ export class ClientManagementComponent {
 
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly service = inject(AdminClientsService);
+  private readonly employeeCrm = inject(EmployeeCrmService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
   private readonly route = inject(ActivatedRoute);
@@ -89,9 +100,14 @@ export class ClientManagementComponent {
   protected readonly history = signal<AdminClientHistory[]>([]);
   protected readonly historyLoading = signal(false);
   protected readonly historyError = signal('');
-  protected readonly files = signal<File[]>([]);
+  protected readonly countries = signal<CountryOption[]>([]);
+  protected readonly states = signal<StateOption[]>([]);
+  protected readonly districts = signal<DistrictOption[]>([]);
+  protected readonly locationError = signal('');
+  protected readonly panCardFile = signal<File | null>(null);
+  protected readonly aadhaarCardFile = signal<File | null>(null);
+  protected readonly otherDocuments = signal<File[]>([]);
   protected readonly uploadError = signal('');
-  protected readonly maxDocumentCount = maxDocumentCount;
   protected readonly columns = ['company', 'contact', 'email', 'status', 'actions'];
   protected readonly onboardingStages = [
     { title: 'New client request', description: 'Capture the request and verify submitted details.', icon: 'inbox', statuses: ['Draft', 'Submitted'] },
@@ -112,6 +128,17 @@ export class ClientManagementComponent {
     companyAddress: ['', [Validators.required, Validators.maxLength(500)]],
     gstNumber: [''],
     businessCategory: ['', Validators.required],
+    countryId: ['', Validators.required],
+    stateId: ['', Validators.required],
+    districtId: ['', Validators.required],
+    presentAddress: ['', [Validators.required, Validators.maxLength(500)]],
+    clientId: ['Assigned after saving'],
+    clientCode: ['Assigned after saving'],
+    registrationStatus: ['Submitted'],
+    registeredAt: ['Set when submitted'],
+    updatedAt: ['—'],
+    assignedReviewerName: ['Not assigned'],
+    assignedReviewerUserId: ['Not assigned'],
   });
 
   protected readonly filteredClients = computed(() => {
@@ -153,6 +180,9 @@ export class ClientManagementComponent {
     }));
   });
   constructor() {
+    this.form.controls.stateId.disable();
+    this.form.controls.districtId.disable();
+    this.loadCountries();
     if (this.createOnly) {
       afterNextRender(() => this.openCreate());
     } else {
@@ -205,6 +235,7 @@ export class ClientManagementComponent {
   openCreate(): void {
     this.error.set('');
     this.editingId.set(null);
+    this.locationError.set('');
     this.form.reset({
       companyName: '',
       contactPersonName: '',
@@ -213,15 +244,26 @@ export class ClientManagementComponent {
       companyAddress: '',
       gstNumber: '',
       businessCategory: '',
+      countryId: this.defaultCountryId(),
+      stateId: '',
+      districtId: '',
+      presentAddress: '',
+      ...this.systemManagedValues(),
     });
-    this.files.set([]);
+    this.form.controls.stateId.disable();
+    this.form.controls.districtId.disable();
+    this.clearDocuments();
     this.uploadError.set('');
+    if (this.form.controls.countryId.value) {
+      this.onCountryChange(this.form.controls.countryId.value);
+    }
     this.openEditorDialog();
   }
 
   openEdit(client: AdminClient): void {
     this.error.set('');
-    this.files.set([]);
+    this.locationError.set('');
+    this.clearDocuments();
     this.uploadError.set('');
     this.editingId.set(client.id);
     this.form.reset({
@@ -232,8 +274,89 @@ export class ClientManagementComponent {
       companyAddress: client.companyAddress,
       gstNumber: client.gstNumber ?? '',
       businessCategory: client.businessCategory ?? '',
+      countryId: client.countryId ?? '',
+      stateId: client.stateId ?? '',
+      districtId: client.districtId ?? '',
+      presentAddress: client.presentAddress ?? '',
+      ...this.systemManagedValues(client),
     });
+    this.form.controls.stateId.disable();
+    this.form.controls.districtId.disable();
+    if (client.countryId) {
+      this.loadStates(client.countryId, client.stateId ?? '', client.districtId ?? '');
+    }
     this.openEditorDialog();
+  }
+
+  private loadCountries(): void {
+    this.employeeCrm.getCountries().subscribe({
+      next: countries => {
+        this.countries.set(countries);
+        if (!this.form.controls.countryId.value) {
+          const defaultCountryId = this.defaultCountryId();
+          if (defaultCountryId) this.onCountryChange(defaultCountryId);
+        }
+      },
+      error: () => this.locationError.set('Unable to load countries. Try again before saving.'),
+    });
+  }
+
+  private defaultCountryId(): string {
+    return this.countries().find(country => country.name.toLowerCase() === 'india')?.id ?? '';
+  }
+
+  onCountryChange(countryId: string): void {
+    this.locationError.set('');
+    this.states.set([]);
+    this.districts.set([]);
+    this.form.patchValue({ countryId, stateId: '', districtId: '' });
+    this.form.controls.stateId.disable();
+    this.form.controls.districtId.disable();
+    if (countryId) this.loadStates(countryId);
+  }
+
+  private loadStates(countryId: string, selectedStateId = '', selectedDistrictId = ''): void {
+    this.employeeCrm.getStates(countryId).subscribe({
+      next: states => {
+        if (this.form.controls.countryId.value !== countryId) return;
+        this.states.set(states);
+        if (states.length) this.form.controls.stateId.enable();
+        if (selectedStateId) this.loadDistricts(selectedStateId, selectedDistrictId);
+      },
+      error: () => this.locationError.set('Unable to load states for the selected country.'),
+    });
+  }
+
+  onStateChange(stateId: string): void {
+    this.locationError.set('');
+    this.districts.set([]);
+    this.form.patchValue({ stateId, districtId: '' });
+    this.form.controls.districtId.disable();
+    if (stateId) this.loadDistricts(stateId);
+  }
+
+  private loadDistricts(stateId: string, selectedDistrictId = ''): void {
+    this.employeeCrm.getDistricts(stateId).subscribe({
+      next: districts => {
+        if (this.form.controls.stateId.value !== stateId) return;
+        this.districts.set(districts);
+        if (districts.length) this.form.controls.districtId.enable();
+        if (selectedDistrictId) this.form.controls.districtId.setValue(selectedDistrictId);
+      },
+      error: () => this.locationError.set('Unable to load districts for the selected state.'),
+    });
+  }
+
+  private systemManagedValues(client?: AdminClient) {
+    return {
+      clientId: client?.id ?? 'Assigned after saving',
+      clientCode: client?.clientCode ?? 'Assigned after saving',
+      registrationStatus: client?.registrationStatus ?? 'Submitted',
+      registeredAt: client?.createdAt ?? 'Set when submitted',
+      updatedAt: client?.updatedAt ?? '—',
+      assignedReviewerName: client?.assignedReviewerName ?? 'Not assigned',
+      assignedReviewerUserId: client?.assignedReviewerUserId ?? 'Not assigned',
+    };
   }
 
   closeEditor(): void {
@@ -243,7 +366,7 @@ export class ClientManagementComponent {
   private openEditorDialog(): void {
     this.clientEditorDialogRef = this.dialog.open(this.clientEditorDialog, {
       ariaLabelledBy: 'client-editor-title',
-      width: 'min(900px, calc(100vw - 32px))',
+      width: 'min(1100px, calc(100vw - 32px))',
       maxWidth: '94vw',
       maxHeight: '90vh',
       panelClass: 'client-editor-dialog',
@@ -253,7 +376,7 @@ export class ClientManagementComponent {
       if (this.clientEditorDialogRef === dialogRef) {
         this.clientEditorDialogRef = null;
         this.editingId.set(null);
-        this.files.set([]);
+        this.clearDocuments();
         this.uploadError.set('');
         this.form.reset({
           companyName: '',
@@ -263,7 +386,14 @@ export class ClientManagementComponent {
           companyAddress: '',
           gstNumber: '',
           businessCategory: '',
+          countryId: this.defaultCountryId(),
+          stateId: '',
+          districtId: '',
+          presentAddress: '',
+          ...this.systemManagedValues(),
         });
+        this.form.controls.stateId.disable();
+        this.form.controls.districtId.disable();
         this.error.set('');
       }
       if (this.createOnly) {
@@ -272,13 +402,26 @@ export class ClientManagementComponent {
     });
   }
 
-  setFiles(event: Event): void {
+  private clearDocuments(): void {
+    this.panCardFile.set(null);
+    this.aadhaarCardFile.set(null);
+    this.otherDocuments.set([]);
+  }
+
+  private selectedDocuments(): AdminClientDocumentUploads {
+    return {
+      panCard: this.panCardFile(),
+      aadhaarCard: this.aadhaarCardFile(),
+      otherDocuments: this.otherDocuments(),
+    };
+  }
+
+  setDocument(event: Event, type: 'panCard' | 'aadhaarCard' | 'otherDocuments'): void {
     const input = event.target as HTMLInputElement;
     const selected = Array.from(input.files ?? []);
     input.value = '';
     if (selected.length === 0) return;
 
-    const combined = [...this.files(), ...selected];
     const unsupported = selected.find(file => {
       const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
       return !allowedDocumentExtensions.has(extension);
@@ -288,27 +431,39 @@ export class ClientManagementComponent {
       return;
     }
 
-    const invalidSize = selected.find(file => file.size === 0 || file.size > maxDocumentSize);
+    const maxSize = type === 'otherDocuments' ? otherDocumentMaxSize : identityDocumentMaxSize;
+    const invalidSize = selected.find(file => file.size === 0 || file.size > maxSize);
     if (invalidSize) {
-      this.uploadError.set(`${invalidSize.name} must be between 1 byte and 10 MB.`);
+      this.uploadError.set(
+        `${invalidSize.name} must be between 1 byte and ${Math.floor(maxSize / 1024 / 1024)} MB.`,
+      );
       return;
     }
 
-    if (combined.length > maxDocumentCount) {
-      this.uploadError.set('You can upload up to five company documents.');
+    const panCard = type === 'panCard' ? selected[0] : this.panCardFile();
+    const aadhaarCard = type === 'aadhaarCard' ? selected[0] : this.aadhaarCardFile();
+    const otherDocuments = type === 'otherDocuments' ? [...this.otherDocuments(), ...selected] : this.otherDocuments();
+    const totalCount = (panCard ? 1 : 0) + (aadhaarCard ? 1 : 0) + otherDocuments.length;
+    if (totalCount > maxDocumentCount || otherDocuments.length > 3) {
+      this.uploadError.set('You can upload one PAN card, one Aadhaar card, and up to three other documents.');
       return;
     }
-    if (combined.reduce((total, file) => total + file.size, 0) > maxTotalDocumentSize) {
+    const totalSize = [panCard, aadhaarCard, ...otherDocuments]
+      .filter((file): file is File => file !== null)
+      .reduce((total, file) => total + file.size, 0);
+    if (totalSize > maxTotalDocumentSize) {
       this.uploadError.set('The combined document size cannot exceed 25 MB.');
       return;
     }
 
-    this.files.set(combined);
+    if (type === 'panCard') this.panCardFile.set(selected[0]);
+    else if (type === 'aadhaarCard') this.aadhaarCardFile.set(selected[0]);
+    else this.otherDocuments.set(otherDocuments);
     this.uploadError.set('');
   }
 
-  removeFile(index: number): void {
-    this.files.update(files => files.filter((_, fileIndex) => fileIndex !== index));
+  removeOtherDocument(index: number): void {
+    this.otherDocuments.update(files => files.filter((_, fileIndex) => fileIndex !== index));
     this.uploadError.set('');
   }
 
@@ -319,11 +474,33 @@ export class ClientManagementComponent {
   }
 
   save(): void {
-    if (this.form.invalid || this.uploadError()) return;
+    const values = this.form.getRawValue();
+    if (
+      this.form.invalid ||
+      !values.countryId ||
+      !values.stateId ||
+      !values.districtId ||
+      this.uploadError()
+    ) {
+      this.form.markAllAsTouched();
+      return;
+    }
     this.loading.set(true);
-    const value = this.form.getRawValue();
+    const request: AdminClientRequest = {
+      companyName: values.companyName,
+      contactPersonName: values.contactPersonName,
+      mobileNumber: values.mobileNumber,
+      email: values.email,
+      companyAddress: values.companyAddress,
+      presentAddress: values.presentAddress,
+      countryId: values.countryId,
+      stateId: values.stateId,
+      districtId: values.districtId,
+      gstNumber: values.gstNumber,
+      businessCategory: values.businessCategory,
+    };
     if (this.editingId()) {
-      this.service.update(this.editingId()!, value).pipe(finalize(() => this.loading.set(false))).subscribe({
+      this.service.update(this.editingId()!, request).pipe(finalize(() => this.loading.set(false))).subscribe({
         next: () => {
           this.notifications.success('Client details updated.');
           this.clientEditorDialogRef?.close();
@@ -332,10 +509,10 @@ export class ClientManagementComponent {
         error: () => this.error.set('Unable to update the client.'),
       });
     } else {
-      this.service.create(value, this.files()).pipe(finalize(() => this.loading.set(false))).subscribe({
+      this.service.create(request, this.selectedDocuments()).pipe(finalize(() => this.loading.set(false))).subscribe({
         next: result => {
-          this.message.set(`Client created and submitted for Admin approval. Temporary password: ${result.temporaryPassword}`);
-          this.notifications.success('Client created. Copy the temporary password shown on screen.');
+          this.message.set(`Client created and submitted for Admin approval. Client code: ${result.client.clientCode}`);
+          this.notifications.success('Client created and submitted for Admin approval.');
           this.clientEditorDialogRef?.close();
           if (!this.createOnly) this.load();
         },

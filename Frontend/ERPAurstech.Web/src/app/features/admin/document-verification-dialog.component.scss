@@ -4,8 +4,8 @@ h2[mat-dialog-title] {
       gap: 0.85rem;
       margin: 0;
       padding: 1.35rem 1.5rem 0.75rem;
-      color: #fff;
-      font-size: 1.2rem;
+      color: var(--text-on-brand);
+      font-size: var(--font-size-title);
       font-weight: 700;
       letter-spacing: -0.02em;
     }
@@ -14,7 +14,7 @@ h2[mat-dialog-title] {
       display: block;
       margin-bottom: 0.2rem;
       color: rgb(255 255 255 / 84%);
-      font-size: 0.64rem;
+      font-size: var(--font-size-xs);
       font-weight: 800;
       letter-spacing: 0.12em;
     }
@@ -25,9 +25,9 @@ h2[mat-dialog-title] {
       height: 44px;
       flex: 0 0 auto;
       place-items: center;
-      border-radius: 13px;
+      border-radius: var(--radius-modal);
       background: rgb(255 255 255 / 18%);
-      color: #fff;
+      color: var(--text-on-brand);
     }
 
     .verification-dialog-content {
@@ -38,7 +38,7 @@ h2[mat-dialog-title] {
 
     .verification-dialog-content p {
       margin: 0;
-      color: #000;
+      color: var(--text-primary);
       line-height: 1.55;
     }
 

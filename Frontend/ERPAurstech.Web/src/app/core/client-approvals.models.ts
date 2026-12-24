@@ -1,12 +1,12 @@
 export interface ClientApprovalDashboard {
-  totalApplications: number;
-  pendingApprovals: number;
-  underReview: number;
-  documentsPending: number;
-  clarificationRequired: number;
-  approvedClients: number;
-  rejectedApplications: number;
-  inactiveClients: number;
+  totalApplications?: number;
+  pendingApprovals?: number;
+  underReview?: number;
+  documentsPending?: number;
+  clarificationRequired?: number;
+  approvedClients?: number;
+  rejectedApplications?: number;
+  inactiveClients?: number;
   recentActivities: ClientApprovalHistory[];
 }
 
@@ -29,6 +29,7 @@ export interface ClientApprovalApplication {
   businessCategory: string | null;
   registrationStatus: string;
   registeredAt: string;
+  createdAt?: string;
   updatedAt: string | null;
   assignedReviewerUserId: string | null;
   assignedReviewerName: string | null;

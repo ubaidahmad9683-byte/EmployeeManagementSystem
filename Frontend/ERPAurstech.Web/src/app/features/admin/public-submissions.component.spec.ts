@@ -50,7 +50,7 @@ describe('PublicSubmissionsComponent', () => {
   const downloadIdentityDocument = vi.fn(() => NEVER);
   const service = {
     getClientEnquiryLocations: vi.fn(() => of([])),
-    getClientEnquiries: vi.fn(() => of({ items: [], page: 1, pageSize: 10, totalCount: 0 })),
+    getClientEnquiries: vi.fn(() => of({ items: [] as PublicClientEnquiry[], page: 1, pageSize: 10, totalCount: 0 })),
     deleteClientEnquiry,
     getEmployeeApplications: vi.fn(() => of({ items: [], page: 1, pageSize: 10, totalCount: 0 })),
     deleteEmployeeApplication: deleteApplication,
@@ -61,6 +61,13 @@ describe('PublicSubmissionsComponent', () => {
     deleteClientEnquiry.mockClear();
     deleteApplication.mockClear();
     downloadIdentityDocument.mockClear();
+    service.getClientEnquiries.mockReset();
+    service.getClientEnquiries.mockReturnValue(of({
+      items: [],
+      page: 1,
+      pageSize: 10,
+      totalCount: 0,
+    }));
     await TestBed.configureTestingModule({
       imports: [PublicSubmissionsComponent],
       providers: [
@@ -121,5 +128,47 @@ describe('PublicSubmissionsComponent', () => {
 
     component.clientPageIndex.set(2);
     expect(component.clientRangeLabel()).toBe('Showing 21–25 of 25 results');
+  });
+
+  it('loads all submissions for the total summary details', () => {
+    const component = TestBed.createComponent(PublicSubmissionsComponent).componentInstance;
+
+    component.openSummaryDetails('total');
+
+    expect(service.getClientEnquiries).toHaveBeenCalledWith(1, 10, '', null);
+    expect(component.summaryDetailItems()).toEqual([]);
+  });
+
+  it('filters summary details to submissions with available requirements', () => {
+    const availableEnquiry = { ...clientEnquiry, requirementAvailable: true };
+    service.getClientEnquiries.mockReturnValue(of({
+      items: [availableEnquiry],
+      page: 1,
+      pageSize: 10,
+      totalCount: 1,
+    }));
+    const component = TestBed.createComponent(PublicSubmissionsComponent).componentInstance;
+
+    component.openSummaryDetails('available');
+
+    expect(service.getClientEnquiries).toHaveBeenLastCalledWith(1, 10, '', true);
+    expect(component.summaryDetailItems()).toEqual([availableEnquiry]);
+    expect(component.summaryDetailTotalCount()).toBe(1);
+  });
+
+  it('explains untracked statuses without requesting fabricated records', () => {
+    const component = TestBed.createComponent(PublicSubmissionsComponent).componentInstance;
+    service.getClientEnquiries.mockClear();
+
+    component.openSummaryDetails('under-process');
+
+    expect(component.summaryDetailTitle()).toBe('Under Process');
+    expect(component.summaryDetailItems()).toEqual([]);
+    expect(service.getClientEnquiries).not.toHaveBeenCalled();
+
+    component.openSummaryDetails('closed');
+
+    expect(component.summaryDetailTitle()).toBe('Closed');
+    expect(service.getClientEnquiries).not.toHaveBeenCalled();
   });
 });

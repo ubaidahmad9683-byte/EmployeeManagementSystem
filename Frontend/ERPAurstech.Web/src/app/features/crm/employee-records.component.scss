@@ -1,7 +1,7 @@
 .employee-records {
   display: grid;
   gap: 1.25rem;
-  color: #26354d;
+  color: var(--info);
 }
 
 .records-heading {
@@ -13,32 +13,32 @@
 
 .records-heading h1 {
   margin: 0.2rem 0 0;
-  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-size: var(--font-size-title);
 }
 
 .records-heading p {
   margin: 0.45rem 0 0;
-  color: #748197;
+  color: var(--info);
 }
 
 .records-heading .records-eyebrow {
-  color: #4974c8;
-  font-size: 0.7rem;
+  color: var(--info);
+  font-size: var(--font-size-sm);
   font-weight: 800;
   letter-spacing: 0.12em;
 }
 
 .records-heading .add-employee-button {
   flex: 0 0 auto;
-  border-radius: 10px;
+  border-radius: var(--radius-button);
 }
 
 .records-panel {
   overflow: hidden;
-  border: 1px solid #e3eaf3;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgb(34 51 84 / 5%);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .records-search {
@@ -80,32 +80,32 @@
 
 .records-table-wrap th,
 .records-table-wrap td {
-  border-top: 1px solid #edf1f6;
+  border-top: 1px solid var(--info-border);
   padding: 0.85rem 1rem;
 }
 
 .records-table-wrap th {
-  background: #f8faff;
-  color: #748197;
-  font-size: 0.7rem;
+  background: var(--info-soft);
+  color: var(--info);
+  font-size: var(--font-size-sm);
   font-weight: 700;
   text-transform: uppercase;
 }
 
 .records-table-wrap td {
-  color: #4a5870;
-  font-size: 0.82rem;
+  color: var(--info);
+  font-size: var(--font-size-regular);
 }
 
 .records-table-wrap td small {
   display: block;
   margin-top: 0.25rem;
-  color: #8793a6;
-  font-size: 0.72rem;
+  color: var(--info);
+  font-size: var(--font-size-sm);
 }
 
 .employee-record-link {
-  color: #2860d0;
+  color: var(--info);
   font-weight: 700;
   text-decoration: none;
 }
@@ -116,37 +116,115 @@
 
 .record-status {
   display: inline-flex;
-  border-radius: 999px;
+  
+}
+
+.records-search {
+  display: flex;
+  max-width: 460px;
+  min-height: var(--app-control-height);
+  align-items: center;
+  gap: 0.65rem;
+  margin: 1rem;
+  border: 1px solid var(--app-control-border);
+  border-radius: var(--app-control-radius);
+  padding: 0 0.75rem;
+  color: var(--app-control-placeholder);
+}
+
+.records-search input {
+  width: 100%;
+  height: 24px;
+  min-height: 24px;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  color: var(--app-control-text);
+  font: inherit;
+  font-size: var(--app-control-font-size);
+  line-height: 24px;
+  text-align: left;
+}
+
+.records-table-wrap {
+  overflow-x: auto;
+}
+
+.records-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.records-table-wrap th,
+.records-table-wrap td {
+  border-top: 1px solid var(--info-border);
+  padding: 0.85rem 1rem;
+}
+
+.records-table-wrap th {
+  background: var(--info-soft);
+  color: var(--info);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.records-table-wrap td {
+  color: var(--info);
+  font-size: var(--font-size-regular);
+}
+
+.records-table-wrap td small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--info);
+  font-size: var(--font-size-sm);
+}
+
+.employee-record-link {
+  color: var(--info);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.employee-record-link:hover {
+  text-decoration: underline;
+}
+
+.record-status {
+  display: inline-flex;
+  border-radius: var(--radius-pill);
   padding: 0.28rem 0.55rem;
-  background: #edf2f8;
-  color: #53647d;
-  font-size: 0.7rem;
+  background: var(--info-soft);
+  color: var(--info);
+  font-size: var(--font-size-sm);
   font-weight: 700;
   white-space: nowrap;
 }
 
 .record-status-active,
 .record-status-approved {
-  background: #e9f8ef;
-  color: #27794b;
+  background: var(--success-bg);
+  color: var(--success-text);
 }
 
 .record-status-pending,
 .record-status-submitted {
-  background: #fff5df;
-  color: #94640f;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .record-status-on-leave,
 .record-status-onleave {
-  background: #f2edff;
-  color: #704caf;
+  background: var(--brand-soft);
+  color: var(--brand-primary);
 }
 
 .record-status-terminated,
 .record-status-rejected {
-  background: #fff0f2;
-  color: #bc455a;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 .records-message {
@@ -156,20 +234,20 @@
   justify-items: center;
   gap: 0.55rem;
   padding: 1rem;
-  color: #748197;
+  color: var(--info);
   text-align: center;
 }
 
 .records-message strong {
-  color: #34425a;
+  color: var(--info);
 }
 
 .records-message mat-icon {
-  color: #8a9ab2;
+  color: var(--info);
 }
 
 .records-error {
-  color: #b84355;
+  color: var(--danger-text);
 }
 
 .records-pagination {
@@ -177,10 +255,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  border-top: 1px solid #edf1f6;
+  border-top: 1px solid var(--info-border);
   padding: 0.85rem 1rem;
-  color: #748197;
-  font-size: 0.78rem;
+  color: var(--info);
+  font-size: var(--font-size-sm);
 }
 
 .records-pagination > div {

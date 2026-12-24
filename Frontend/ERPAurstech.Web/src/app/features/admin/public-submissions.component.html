@@ -1,61 +1,105 @@
 <section class="operations public-submissions" aria-label="Public submissions">
       @if (error()) { <div class="notice error">{{ error() }}</div> }
       @if (locationError()) { <div class="notice error">{{ locationError() }}</div> }
+      @if (summaryError()) { <div class="notice error" role="alert">{{ summaryError() }}</div> }
       @if (loading()) { <div class="workspace-message">Loading submissions...</div> }
 
       <mat-tab-group class="submission-tabs" (selectedIndexChange)="onTabChange($event)">
         <mat-tab label="Manpower requirements">
           <div class="submission-toolbar requirements-toolbar">
-            <mat-form-field appearance="outline">
-              <mat-label>Search manpower requirements</mat-label>
-              <input matInput [value]="clientSearch()" (input)="onClientSearch($event)" />
-              <mat-icon matSuffix>search</mat-icon>
-            </mat-form-field>
-            <mat-form-field appearance="outline" class="location-field">
-              <mat-label>Location</mat-label>
-              <mat-select [value]="locationFilter()" (selectionChange)="onLocationFilterChange($event.value)">
-                <mat-option value="">All locations</mat-option>
-                @for (location of clientLocations(); track location) {
-                  <mat-option [value]="location">{{ location }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
-            <mat-form-field appearance="outline" class="filter-field">
-              <mat-label>Status</mat-label>
-              <mat-select [value]="requirementFilter()" (selectionChange)="onRequirementFilterChange($event.value)">
-                <mat-option [value]="null">All submissions</mat-option>
-                <mat-option [value]="true">Requirements available</mat-option>
-                <mat-option [value]="false">No requirements</mat-option>
-              </mat-select>
-            </mat-form-field>
-            <div class="excel-actions" role="group" aria-label="Manpower requirement Excel actions">
-              <button
-                mat-icon-button
-                class="export-button download-button"
-                type="button"
-                [attr.aria-label]="exportingRequirements() ? 'Preparing requirements Excel download' : 'Download requirements Excel'"
-                [title]="exportingRequirements() ? 'Preparing download...' : 'Download Excel'"
-                [disabled]="exportingRequirements()"
-                (click)="downloadRequirementsExcel()">
-                <mat-icon>download</mat-icon>
-              </button>
-              <button
-                mat-icon-button
-                class="export-button upload-button"
-                type="button"
-                [attr.aria-label]="importingRequirements() ? 'Importing requirements Excel' : 'Upload requirements Excel'"
-                [title]="importingRequirements() ? 'Importing...' : 'Upload Excel'"
-                [disabled]="importingRequirements()"
-                (click)="requirementsFileInput.click()">
-                <mat-icon>upload</mat-icon>
-              </button>
+            <mat-form-field appearance="outline" class="search-field">
               <input
-                #requirementsFileInput
-                class="excel-file-input"
-                type="file"
-                accept=".xlsx,.xls"
-                (change)="uploadRequirementsExcel($event)" />
+                matInput
+                [value]="clientSearch()"
+                (input)="onClientSearch($event)"
+                placeholder="Search manpower requirements..."
+                aria-label="Search manpower requirements" />
+              <mat-icon matPrefix>search</mat-icon>
+            </mat-form-field>
+            <div class="submission-filter-control">
+              <label class="submission-filter-label"><mat-icon>location_on</mat-icon>Location</label>
+              <mat-form-field appearance="outline" class="location-field">
+                <mat-select aria-label="Location" [value]="locationFilter()" (selectionChange)="onLocationFilterChange($event.value)">
+                  <mat-option value="">All Locations</mat-option>
+                  @for (location of clientLocations(); track location) {
+                    <mat-option [value]="location">{{ location }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
             </div>
+            <div class="submission-filter-control">
+              <label class="submission-filter-label"><mat-icon>filter_list</mat-icon>Status</label>
+              <mat-form-field appearance="outline" class="filter-field">
+                <mat-select aria-label="Status" [value]="requirementFilter()" (selectionChange)="onRequirementFilterChange($event.value)">
+                  <mat-option [value]="null">All Status</mat-option>
+                  <mat-option [value]="true">Requirements available</mat-option>
+                  <mat-option [value]="false">No requirements</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+            <div class="submission-toolbar-actions">
+              <div class="excel-actions" role="group" aria-label="Manpower requirement Excel actions">
+                <button
+                  mat-icon-button
+                  class="export-button download-button"
+                  type="button"
+                  [attr.aria-label]="exportingRequirements() ? 'Preparing requirements Excel download' : 'Download requirements Excel'"
+                  [title]="exportingRequirements() ? 'Preparing download...' : 'Download Excel'"
+                  [disabled]="exportingRequirements()"
+                  (click)="downloadRequirementsExcel()">
+                  <mat-icon>download</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  class="export-button upload-button"
+                  type="button"
+                  [attr.aria-label]="importingRequirements() ? 'Importing requirements Excel' : 'Upload requirements Excel'"
+                  [title]="importingRequirements() ? 'Importing...' : 'Upload Excel'"
+                  [disabled]="importingRequirements()"
+                  (click)="requirementsFileInput.click()">
+                  <mat-icon>upload</mat-icon>
+                </button>
+                <input
+                  #requirementsFileInput
+                  class="excel-file-input"
+                  type="file"
+                  accept=".xlsx,.xls"
+                  (change)="uploadRequirementsExcel($event)" />
+              </div>
+              <a mat-stroked-button class="create-requirement-button" routerLink="/client-enquiry">
+                <mat-icon>add</mat-icon>Create Requirement
+              </a>
+            </div>
+          </div>
+          <div class="submission-summary-cards" aria-label="Manpower requirement summary" [attr.aria-busy]="summaryLoading()">
+            <button type="button" class="submission-summary-card summary-card-button" aria-label="View total submissions" (click)="openSummaryDetails('total')">
+              <span class="summary-icon total-icon"><mat-icon>groups</mat-icon></span>
+              <span class="summary-copy">
+                <span class="summary-label">Total Submissions</span>
+                <strong class="summary-number">{{ summaryTotalCount() ?? '—' }}</strong>
+              </span>
+            </button>
+            <button type="button" class="submission-summary-card summary-card-button" aria-label="View requirements available" (click)="openSummaryDetails('available')">
+              <span class="summary-icon available-icon"><mat-icon>check_circle</mat-icon></span>
+              <span class="summary-copy">
+                <span class="summary-label">Requirements Available</span>
+                <strong class="summary-number">{{ summaryRequirementsCount() ?? '—' }}</strong>
+              </span>
+            </button>
+            <button type="button" class="submission-summary-card summary-card-button" aria-label="View under process submissions" (click)="openSummaryDetails('under-process')">
+              <span class="summary-icon process-icon"><mat-icon>schedule</mat-icon></span>
+              <span class="summary-copy">
+                <span class="summary-label">Under Process</span>
+                <strong class="summary-number summary-unavailable" aria-label="Not tracked">—</strong>
+              </span>
+            </button>
+            <button type="button" class="submission-summary-card summary-card-button" aria-label="View closed submissions" (click)="openSummaryDetails('closed')">
+              <span class="summary-icon closed-icon"><mat-icon>highlight_off</mat-icon></span>
+              <span class="summary-copy">
+                <span class="summary-label">Closed</span>
+                <strong class="summary-number summary-unavailable" aria-label="Not tracked">—</strong>
+              </span>
+            </button>
           </div>
           @if (clientEnquiries().length) {
             <div class="table-wrap submission-table-wrap">
@@ -66,11 +110,25 @@
                 <tbody>
                   @for (item of clientEnquiries(); track item.id) {
                     <tr>
-                      <td><strong>{{ item.companyName }}</strong><small>{{ item.email }}</small></td>
-                      <td>{{ item.location }}</td>
-                      <td><strong>{{ item.contactPersonName }}</strong><small>{{ item.contactPersonPosition }}</small></td>
-                      <td><span class="status-pill">{{ item.requirementAvailable ? 'Requirements available' : 'No requirements' }}</span></td>
-                      <td>{{ item.submittedAt | appDate:'dateTime' }}</td>
+                      <td>
+                        <div class="company-cell">
+                          <span class="company-mark"><mat-icon>apartment</mat-icon></span>
+                          <span class="company-copy"><strong>{{ item.companyName }}</strong><small>{{ item.email }}</small></span>
+                        </div>
+                      </td>
+                      <td><span class="table-meta"><mat-icon>location_on</mat-icon>{{ item.location }}</span></td>
+                      <td>
+                        <span class="table-meta contact-meta">
+                          <mat-icon>person</mat-icon>
+                          <span><strong>{{ item.contactPersonName }}</strong><small>{{ item.contactPersonPosition }}</small></span>
+                        </span>
+                      </td>
+                      <td>
+                        <span class="status-pill" [class.status-none]="!item.requirementAvailable">
+                          <span class="status-dot"></span>{{ item.requirementAvailable ? 'Requirements available' : 'No requirements' }}
+                        </span>
+                      </td>
+                      <td><span class="table-meta submitted-meta"><mat-icon>calendar_today</mat-icon>{{ item.submittedAt | appDate:'dateTime' }}</span></td>
                       <td><button mat-flat-button class="view-button" type="button" (click)="viewClientEnquiry(item)"><mat-icon>visibility</mat-icon>View</button></td>
                     </tr>
                   }
@@ -78,7 +136,7 @@
               </table>
             </div>
           } @else if (!loading()) { <p class="empty-note">No manpower requirement submissions found.</p> }
-          <div class="submission-paginator" role="group" aria-label="Manpower requirements pagination">
+          <div class="submission-paginator requirements-paginator" role="group" aria-label="Manpower requirements pagination">
             <span class="results-range">{{ clientRangeLabel() }}</span>
             <div class="paginator-controls">
               <label class="page-size-control">
@@ -199,34 +257,102 @@
         </mat-tab>
       </mat-tab-group>
 
+      <ng-template #summaryDetails>
+        <h2 mat-dialog-title>
+          <mat-icon aria-hidden="true">{{ summaryDetailKind() === 'available' ? 'check_circle' : 'groups' }}</mat-icon>
+          <span>{{ summaryDetailTitle() }}</span>
+          <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+            <mat-icon>close</mat-icon>
+          </button>
+        </h2>
+        <mat-dialog-content class="summary-details-content">
+          @if (summaryDetailKind() === 'under-process' || summaryDetailKind() === 'closed') {
+            <p class="summary-details-empty">This status is not tracked for public submissions yet.</p>
+          } @else if (summaryDetailLoading()) {
+            <p class="summary-details-empty" role="status">Loading matching submissions…</p>
+          } @else if (summaryDetailError()) {
+            <p class="summary-details-empty error" role="alert">{{ summaryDetailError() }}</p>
+          } @else if (summaryDetailItems().length) {
+            <div class="summary-details-list">
+              @for (item of summaryDetailItems(); track item.id) {
+                <article class="summary-details-item">
+                  <div class="summary-details-company">
+                    <strong>{{ item.companyName }}</strong>
+                    <span>{{ item.location }}</span>
+                  </div>
+                  @if (summaryDetailKind() === 'available') {
+                    <div class="summary-details-requirements">
+                      @for (requirement of item.requirements; track requirement.id) {
+                        <span>{{ requirement.otherCategory || requirement.category }} · {{ requirement.quantity }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="summary-details-submitted">{{ item.submittedAt | appDate:'dateTime' }}</span>
+                  }
+                </article>
+              }
+            </div>
+            @if (summaryDetailPageCount() > 1) {
+              <div class="summary-details-pagination" role="group" aria-label="Submission details pagination">
+                <button mat-icon-button type="button" aria-label="Previous page"
+                  [disabled]="summaryDetailPageIndex() === 0" (click)="previousSummaryDetailPage()">
+                  <mat-icon>chevron_left</mat-icon>
+                </button>
+                <span>Page {{ summaryDetailPageIndex() + 1 }} of {{ summaryDetailPageCount() }}</span>
+                <button mat-icon-button type="button" aria-label="Next page"
+                  [disabled]="summaryDetailPageIndex() + 1 >= summaryDetailPageCount()" (click)="nextSummaryDetailPage()">
+                  <mat-icon>chevron_right</mat-icon>
+                </button>
+              </div>
+            }
+          } @else {
+            <p class="summary-details-empty">No matching submissions found.</p>
+          }
+        </mat-dialog-content>
+        <mat-dialog-actions align="end">
+          <button mat-stroked-button mat-dialog-close type="button">Close</button>
+        </mat-dialog-actions>
+      </ng-template>
+
       <ng-template #clientEnquiryDetails>
         @if (selectedClientEnquiry(); as item) {
           <h2 mat-dialog-title>
+            <mat-icon aria-hidden="true">groups</mat-icon>
             <span>Manpower Requirement Details</span>
             <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
               <mat-icon>close</mat-icon>
             </button>
           </h2>
           <mat-dialog-content>
+            <section class="requirement-company-summary">
+              <span class="requirement-company-icon"><mat-icon>apartment</mat-icon></span>
+              <div class="requirement-company-copy">
+                <strong>{{ item.companyName }}</strong>
+                <span class="company-type-badge"><mat-icon>business</mat-icon>{{ item.otherCompanyType || item.companyType }}</span>
+              </div>
+              <span class="status-pill" [class.status-none]="!item.requirementAvailable">
+                <span class="status-dot"></span>{{ item.requirementAvailable ? 'Requirements available' : 'No requirements' }}
+              </span>
+            </section>
             <div class="detail-grid client-enquiry-detail-grid">
-              <div class="detail-field"><small>Company name</small><strong>{{ item.companyName }}</strong></div>
-              <div class="detail-field"><small>Company type</small><strong>{{ item.otherCompanyType || item.companyType }}</strong></div>
-              <div class="detail-field"><small>Location</small><strong>{{ item.location }}</strong></div>
-              <div class="detail-field"><small>Contact person</small><strong>{{ item.contactPersonName }}</strong></div>
-              <div class="detail-field"><small>Position</small><strong>{{ item.contactPersonPosition }}</strong></div>
-              <div class="detail-field"><small>Contact number</small><strong>{{ item.contactNumber }}</strong></div>
-              <div class="detail-field"><small>Email</small><strong>{{ item.email }}</strong></div>
-              <div class="detail-field"><small>Submitted</small><strong>{{ item.submittedAt | appDate:'dateTime' }}</strong></div>
+              <div class="detail-field"><small><mat-icon>business</mat-icon>Company name</small><strong>{{ item.companyName }}</strong></div>
+              <div class="detail-field"><small><mat-icon>layers</mat-icon>Company type</small><strong>{{ item.otherCompanyType || item.companyType }}</strong></div>
+              <div class="detail-field"><small><mat-icon>location_on</mat-icon>Location</small><strong>{{ item.location }}</strong></div>
+              <div class="detail-field"><small><mat-icon>person_outline</mat-icon>Contact person</small><strong>{{ item.contactPersonName }}</strong></div>
+              <div class="detail-field"><small><mat-icon>work_outline</mat-icon>Position</small><strong>{{ item.contactPersonPosition }}</strong></div>
+              <div class="detail-field"><small><mat-icon>call</mat-icon>Contact number</small><strong>{{ item.contactNumber }}</strong></div>
+              <div class="detail-field"><small><mat-icon>mail_outline</mat-icon>Email</small><strong>{{ item.email }}</strong></div>
+              <div class="detail-field"><small><mat-icon>calendar_today</mat-icon>Submitted</small><strong>{{ item.submittedAt | appDate:'dateTime' }}</strong></div>
             </div>
             @if (clientEnquiryActionError()) {
               <div class="notice error" role="alert">{{ clientEnquiryActionError() }}</div>
             }
             <section class="candidate-documents-details identity-documents-details detail-wide" aria-label="Manpower Requirement Documents">
-              <h3>Identity Documents</h3>
+              <h3><mat-icon>description</mat-icon>Identity Documents</h3>
               <ul>
                 <li>
-                  <span class="candidate-document-label">Aadhaar Card Photo</span>
-                  <span class="candidate-document-status">
+                  <span class="candidate-document-label"><mat-icon>description</mat-icon>Aadhaar Card Photo</span>
+                  <span class="candidate-document-status" [class.document-uploaded]="item.hasAadhaarCardPhoto">
                     @if (item.hasAadhaarCardPhoto) {
                       <span>Uploaded</span>
                       <span class="candidate-document-actions">
@@ -243,8 +369,8 @@
                   </span>
                 </li>
                 <li>
-                  <span class="candidate-document-label">PAN Card Photo</span>
-                  <span class="candidate-document-status">
+                  <span class="candidate-document-label"><mat-icon>description</mat-icon>PAN Card Photo</span>
+                  <span class="candidate-document-status" [class.document-uploaded]="item.hasPanCardPhoto">
                     @if (item.hasPanCardPhoto) {
                       <span>Uploaded</span>
                       <span class="candidate-document-actions">

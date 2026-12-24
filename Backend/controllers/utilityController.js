@@ -120,22 +120,53 @@ async function billingDashboard(req, res, next) {
 async function revenueTrend(req, res, next) {
   try {
     const months = Math.min(Math.max(Number(req.query.months) || 6, 1), 24);
+    const year = req.query.year === undefined ? null : Number(req.query.year);
+    if (year !== null && (!Number.isInteger(year) || year < 2000 || year > 9999)) {
+      return res.status(400).json({ error: "Report year must be a four-digit year." });
+    }
+    const invoiceDateFilter = year === null
+      ? "COALESCE(i.InvoiceDate, i.CreatedAt) >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)"
+      : "YEAR(COALESCE(i.InvoiceDate, i.CreatedAt)) = ?";
+    const paymentDateFilter = year === null
+      ? "COALESCE(p.PaymentDate, p.CreatedAt) >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)"
+      : "YEAR(COALESCE(p.PaymentDate, p.CreatedAt)) = ?";
+    const reportParams = year === null ? [months, months] : [year, year];
     const [rows] = await pool.query(
-      `SELECT YEAR(COALESCE(InvoiceDate, CreatedAt)) AS year,
-              MONTH(COALESCE(InvoiceDate, CreatedAt)) AS month,
-              'INR' AS currencyCode,
-              COALESCE(SUM(TotalAmount), 0) AS invoicedTotal,
-              0 AS paymentsReceived
-       FROM Invoices
-       WHERE COALESCE(InvoiceDate, CreatedAt) >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
-       GROUP BY YEAR(COALESCE(InvoiceDate, CreatedAt)), MONTH(COALESCE(InvoiceDate, CreatedAt))
-       ORDER BY year, month`,
-      [months],
+      `SELECT activity.year, activity.month, activity.currencyCode,
+              SUM(activity.invoicedTotal) AS invoicedTotal,
+              SUM(activity.paymentsReceived) AS paymentsReceived
+       FROM (
+         SELECT YEAR(COALESCE(i.InvoiceDate, i.CreatedAt)) AS year,
+                MONTH(COALESCE(i.InvoiceDate, i.CreatedAt)) AS month,
+                i.CurrencyCode AS currencyCode,
+                SUM(i.TotalAmount) AS invoicedTotal,
+                0 AS paymentsReceived
+         FROM Invoices AS i
+         WHERE ${invoiceDateFilter} AND i.Status NOT IN ('Draft', 'Cancelled')
+         GROUP BY YEAR(COALESCE(i.InvoiceDate, i.CreatedAt)),
+                  MONTH(COALESCE(i.InvoiceDate, i.CreatedAt)),
+                  i.CurrencyCode
+         UNION ALL
+         SELECT YEAR(COALESCE(p.PaymentDate, p.CreatedAt)) AS year,
+                MONTH(COALESCE(p.PaymentDate, p.CreatedAt)) AS month,
+                i.CurrencyCode AS currencyCode,
+                0 AS invoicedTotal,
+                SUM(p.Amount) AS paymentsReceived
+         FROM Payments AS p
+         INNER JOIN Invoices AS i ON i.Id = p.InvoiceId
+         WHERE ${paymentDateFilter} AND i.Status NOT IN ('Draft', 'Cancelled')
+         GROUP BY YEAR(COALESCE(p.PaymentDate, p.CreatedAt)),
+                  MONTH(COALESCE(p.PaymentDate, p.CreatedAt)),
+                  i.CurrencyCode
+       ) AS activity
+       GROUP BY activity.year, activity.month, activity.currencyCode
+       ORDER BY year, month, currencyCode`,
+      reportParams,
     );
     res.json(rows.map((row) => ({
       year: Number(row.year),
       month: Number(row.month),
-      currencyCode: String(row.currencyCode || "INR"),
+      currencyCode: String(row.currencyCode || ""),
       invoicedTotal: Number(row.invoicedTotal || 0),
       paymentsReceived: Number(row.paymentsReceived || 0),
     })));
@@ -155,8 +186,96 @@ async function exportReport(req, res, next) {
 
 async function outstanding(req, res, next) {
   try {
-    const [rows] = await pool.query("SELECT * FROM Invoices WHERE Status <> 'Paid' ORDER BY DueDate");
-    res.json(rows);
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const pageSize = Math.min(Math.max(Number(req.query.pageSize) || 10, 1), 100);
+    const offset = (page - 1) * pageSize;
+    const search = String(req.query.search || "").trim();
+    const searchCondition = search ? " AND (i.InvoiceNumber LIKE ? OR c.CompanyName LIKE ?)" : "";
+    const searchParams = search ? [`%${search}%`, `%${search}%`] : [];
+    const paymentJoin = `LEFT JOIN (
+      SELECT InvoiceId, SUM(Amount) AS PaidAmount
+      FROM Payments
+      GROUP BY InvoiceId
+    ) AS p ON p.InvoiceId = i.Id`;
+    const baseCondition = "i.Status NOT IN ('Draft', 'Cancelled', 'Paid') AND GREATEST(i.TotalAmount - COALESCE(p.PaidAmount, 0), 0) > 0";
+    const [[countRow]] = await pool.query(
+      `SELECT COUNT(*) AS total
+       FROM Invoices AS i
+       LEFT JOIN Clients AS c ON c.Id = i.ClientId
+       ${paymentJoin}
+       WHERE ${baseCondition}${searchCondition}`,
+      searchParams,
+    );
+    const [rows] = await pool.query(
+      `SELECT i.Id AS invoiceId, i.InvoiceNumber AS invoiceNumber,
+              i.ClientId AS clientId, c.CompanyName AS clientName,
+              i.DueDate AS dueDate, i.CurrencyCode AS currencyCode,
+              i.TotalAmount AS invoiceAmount, COALESCE(p.PaidAmount, 0) AS paidAmount,
+              GREATEST(i.TotalAmount - COALESCE(p.PaidAmount, 0), 0) AS balanceAmount,
+              i.Status AS invoiceStatus
+       FROM Invoices AS i
+       LEFT JOIN Clients AS c ON c.Id = i.ClientId
+       ${paymentJoin}
+       WHERE ${baseCondition}${searchCondition}
+       ORDER BY i.DueDate ASC, i.InvoiceDate ASC
+       LIMIT ? OFFSET ?`,
+      [...searchParams, pageSize, offset],
+    );
+    const today = new Date().toISOString().slice(0, 10);
+    res.json({
+      items: rows.map((row) => ({
+        invoiceId: row.invoiceId,
+        invoiceNumber: row.invoiceNumber,
+        clientId: row.clientId,
+        clientName: row.clientName || "",
+        dueDate: row.dueDate,
+        currencyCode: row.currencyCode,
+        invoiceAmount: Number(row.invoiceAmount || 0),
+        paidAmount: Number(row.paidAmount || 0),
+        balanceAmount: Number(row.balanceAmount || 0),
+        status: String(row.dueDate).slice(0, 10) < today
+          ? "Overdue"
+          : Number(row.paidAmount || 0) > 0
+            ? "Partially Paid"
+            : "Pending",
+      })),
+      page,
+      pageSize,
+      totalCount: Number(countRow?.total || 0),
+    });
+  } catch (error) { next(error); }
+}
+
+async function paymentReceipt(req, res, next) {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT p.Id AS PaymentId, p.Amount, p.PaymentDate, p.Method,
+              p.ReferenceNumber, p.Notes, i.InvoiceNumber, i.CurrencyCode,
+              i.TotalAmount AS InvoiceTotal, i.DueDate, c.CompanyName AS ClientName
+       FROM Payments AS p
+       INNER JOIN Invoices AS i ON i.Id = p.InvoiceId
+       LEFT JOIN Clients AS c ON c.Id = i.ClientId
+       WHERE p.Id = ? AND p.InvoiceId = ?
+       LIMIT 1`,
+      [req.params.paymentId, req.params.invoiceId],
+    );
+    if (!rows.length) return res.status(404).json({ error: "Payment receipt not found." });
+    const payment = rows[0];
+    const filename = `${String(payment.InvoiceNumber || "invoice")}-receipt-${String(payment.PaymentId)}`;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}.pdf"`);
+    res.send(pdfBuffer("Payment Receipt", [
+      `Receipt: ${payment.PaymentId}`,
+      `Invoice: ${payment.InvoiceNumber || ""}`,
+      `Received from: ${payment.ClientName || ""}`,
+      `Amount received: ${payment.CurrencyCode || ""} ${payment.Amount || 0}`,
+      `Payment date: ${payment.PaymentDate || ""}`,
+      `Payment method: ${payment.Method || ""}`,
+      `Reference: ${payment.ReferenceNumber || ""}`,
+      `Invoice total: ${payment.CurrencyCode || ""} ${payment.InvoiceTotal || 0}`,
+      `Invoice due date: ${payment.DueDate || ""}`,
+      `Remarks: ${payment.Notes || ""}`,
+    ]));
   } catch (error) { next(error); }
 }
 
@@ -366,4 +485,4 @@ async function uploadDocument(req, res, next) {
   } catch (error) { next(error); }
 }
 
-module.exports = { report, billingDashboard, revenueTrend, exportReport, outstanding, invoicePdf, billingPdf, safetySlipPdf, statusUpdate, sendAttachment, sendLinkedAttachment, sendDirectAttachment, publicResume, uploadDocument };
+module.exports = { report, billingDashboard, revenueTrend, exportReport, outstanding, paymentReceipt, invoicePdf, billingPdf, safetySlipPdf, statusUpdate, sendAttachment, sendLinkedAttachment, sendDirectAttachment, publicResume, uploadDocument };

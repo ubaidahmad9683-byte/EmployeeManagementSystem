@@ -8,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { finalize } from 'rxjs';
 import { PublicEmployeeApplicationService } from '../../core/public-employee-application.service';
@@ -25,6 +26,7 @@ import { ResumeParserService } from '../../core/resume-parser.service';
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    SearchableDropdownModule,
     MatAutocompleteModule,
     CustomSearchDropdownComponent,
     AppDateInputComponent,

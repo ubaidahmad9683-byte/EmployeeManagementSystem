@@ -187,6 +187,10 @@ CREATE TABLE dbo.Clients
     MobileNumber nvarchar(32) NOT NULL,
     Email nvarchar(256) NOT NULL,
     CompanyAddress nvarchar(500) NOT NULL,
+    PresentAddress nvarchar(500) NULL,
+    CountryId uniqueidentifier NULL,
+    StateId uniqueidentifier NULL,
+    DistrictId uniqueidentifier NULL,
     GstNumber nvarchar(32) NULL,
     BusinessCategory nvarchar(100) NULL,
     RegistrationStatus nvarchar(24) NOT NULL CONSTRAINT DF_Clients_Status DEFAULT N'Submitted',
@@ -232,6 +236,10 @@ CREATE TABLE dbo.Districts
     CONSTRAINT UQ_Districts_State_Name UNIQUE (StateId, Name),
     CONSTRAINT FK_Districts_State FOREIGN KEY (StateId) REFERENCES dbo.States(Id)
 );
+ALTER TABLE dbo.Clients ADD
+    CONSTRAINT FK_Clients_Country FOREIGN KEY (CountryId) REFERENCES dbo.Countries(Id),
+    CONSTRAINT FK_Clients_State FOREIGN KEY (StateId) REFERENCES dbo.States(Id),
+    CONSTRAINT FK_Clients_District FOREIGN KEY (DistrictId) REFERENCES dbo.Districts(Id);
 
 CREATE TABLE dbo.Employees
 (

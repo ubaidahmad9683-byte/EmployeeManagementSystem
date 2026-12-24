@@ -21,6 +21,7 @@ import {
 import { ClientDashboardResponse, UserNotificationResponse } from '../../core/auth.models';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
 import { AppDatePipe } from '../../core/app-date.pipe';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import {
   ClientApprovalApplication,
   ClientApprovalHistory,
@@ -40,7 +41,7 @@ type ClientSection =
 
 @Component({
   selector: 'app-client-workspace',
-  imports: [AppDateInputComponent, AppDatePipe, CurrencyPipe, FormsModule, MatButtonModule, MatIconModule, RouterLink],
+  imports: [AppDateInputComponent, AppDatePipe, CurrencyPipe, FormsModule, MatButtonModule, MatIconModule, RouterLink, SearchableDropdownModule],
   templateUrl: './client-workspace.component.html',
   styleUrl: './client-workspace.component.scss',
 })

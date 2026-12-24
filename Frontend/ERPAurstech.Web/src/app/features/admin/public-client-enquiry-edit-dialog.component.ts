@@ -17,6 +17,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { ClientEnquiryRequest, ClientEnquiryRequirementRequest } from '../../core/client-enquiry.models';
 import { PublicClientEnquiry, PublicClientEnquiryRequirement } from '../../core/public-submissions.models';
 import { PublicSubmissionsService } from '../../core/public-submissions.service';
@@ -41,6 +42,7 @@ interface ClientEnquiryRequirementControls {
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    SearchableDropdownModule,
     ReactiveFormsModule,
   ],
   templateUrl: './public-client-enquiry-edit-dialog.component.html',

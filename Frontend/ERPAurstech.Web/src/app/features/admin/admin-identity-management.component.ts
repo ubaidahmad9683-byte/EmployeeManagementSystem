@@ -20,6 +20,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { debounceTime, finalize } from 'rxjs';
 import { PermissionMatrix } from '../../core/admin-modules.models';
@@ -54,6 +55,7 @@ const passwordConfirmationValidator: ValidatorFn = (
     MatInputModule,
     MatPaginatorModule,
     MatSelectModule,
+    SearchableDropdownModule,
     MatSnackBarModule,
     MatSortModule,
     MatTableModule,
@@ -298,6 +300,7 @@ export class AdminIdentityManagementComponent {
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    SearchableDropdownModule,
   ],
   templateUrl: './admin-user-dialog.component.html',
 })

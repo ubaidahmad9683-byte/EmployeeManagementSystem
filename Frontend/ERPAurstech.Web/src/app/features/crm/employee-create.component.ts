@@ -20,6 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { CustomSearchDropdownComponent } from '../../core/custom-search-dropdown.component';
 import {
@@ -148,6 +149,7 @@ function validateWorkExperienceDates(control: AbstractControl): ValidationErrors
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    SearchableDropdownModule,
     CustomSearchDropdownComponent,
     MatSnackBarModule,
     ReactiveFormsModule,

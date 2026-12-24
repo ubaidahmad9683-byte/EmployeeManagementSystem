@@ -17,6 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { finalize, forkJoin } from 'rxjs';
 import {
@@ -78,6 +79,7 @@ function dateRangeValidator(control: AbstractControl): ValidationErrors | null {
     MatInputModule,
     MatProgressSpinnerModule,
     MatSelectModule,
+    SearchableDropdownModule,
     MatSnackBarModule,
     ReactiveFormsModule,
   ],

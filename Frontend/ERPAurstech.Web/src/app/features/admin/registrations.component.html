@@ -10,7 +10,7 @@
         <div class="section-title">
           <div>
             <a mat-flat-button color="primary" routerLink="/client-management/new">
-              <mat-icon>person_add</mat-icon> New Client
+              <mat-icon>person_add</mat-icon> Add Client
             </a>
           </div>
           <div class="applications-heading-actions">
@@ -158,55 +158,92 @@
       @if (selectedApplication(); as application) {
         <section class="details-panel" aria-labelledby="application-details-title">
           <header class="details-heading">
-            <div><p class="eyebrow">APPLICATION {{ application.clientCode }}</p><h2 id="application-details-title">{{ application.companyName }}</h2>
-              <span class="status-badge" [class]="statusClass(application.registrationStatus)">{{ application.registrationStatus }}</span>
+            <div class="details-heading-main">
+              <span class="details-heading-icon" aria-hidden="true"><mat-icon>description</mat-icon></span>
+              <span class="details-heading-divider" aria-hidden="true"></span>
+              <div class="details-heading-copy">
+                <h2 id="application-details-title">Application {{ application.clientCode }}</h2>
+                <p>{{ application.companyName }}</p>
+              </div>
             </div>
-            <button mat-icon-button type="button" aria-label="Close application details" (click)="closeApplicationDetails()"><mat-icon>close</mat-icon></button>
+            <div class="details-heading-trailing">
+              <span class="status-badge" [class]="statusClass(application.registrationStatus)">{{ application.registrationStatus }}</span>
+              <button mat-icon-button class="details-close" type="button" aria-label="Close application details" (click)="closeApplicationDetails()"><mat-icon>close</mat-icon></button>
+            </div>
           </header>
 
-          <div class="workflow-actions">
-            @if (canAssign(application)) {
-              <mat-form-field appearance="outline">
-                <mat-label>Assign reviewer</mat-label>
-                <mat-select [value]="reviewerSelection()" (selectionChange)="reviewerSelection.set($event.value)">
-                  @for (reviewer of reviewers(); track reviewer.employeeCode) {
-                    <mat-option [value]="reviewer.userId ?? ''" [disabled]="!reviewer.canBeAssigned">
-                      {{ reviewerLabel(reviewer) }}
-                    </mat-option>
+          <div class="details-body">
+            @if (canAssign(application) || canReview(application) || canDecide(application)) {
+              <div class="workflow-actions">
+                <div class="workflow-primary-actions">
+                  @if (canAssign(application)) {
+                    <div class="reviewer-controls">
+                      <mat-form-field appearance="outline">
+                        <mat-label>Assign reviewer</mat-label>
+                        <mat-select [value]="reviewerSelection()" (selectionChange)="reviewerSelection.set($event.value)">
+                          @for (reviewer of reviewers(); track reviewer.employeeCode) {
+                            <mat-option [value]="reviewer.userId ?? ''" [disabled]="!reviewer.canBeAssigned">
+                              {{ reviewerLabel(reviewer) }}
+                            </mat-option>
+                          }
+                        </mat-select>
+                      </mat-form-field>
+                      <button mat-flat-button class="workflow-action-button assign-action" type="button"
+                        [disabled]="busy() || !canAssignSelectedReviewer()" (click)="assignReviewer(application)">
+                        <mat-icon>people</mat-icon> Assign / Reassign
+                      </button>
+                    </div>
                   }
-                </mat-select>
-              </mat-form-field>
-              <button mat-stroked-button type="button" [disabled]="busy() || !canAssignSelectedReviewer()" (click)="assignReviewer(application)"><mat-icon>assignment_ind</mat-icon> Assign / reassign</button>
-              @if (!hasAssignableReviewer()) {
-                <div class="reviewer-empty-hint" role="status">
-                  <mat-icon>info_outline</mat-icon>
-                  <span>No active approvers are available. Link an Employee account and activate it in</span>
-                  <a mat-button routerLink="/approvers">Approver Management</a>
+                  @if (application.registrationStatus === 'Submitted' || application.registrationStatus === 'Pending Assignment' || application.registrationStatus === 'Resubmitted') {
+                    <button mat-flat-button class="workflow-action-button start-review-action" type="button"
+                      [disabled]="busy()" (click)="startReview(application)">
+                      <mat-icon>rate_review</mat-icon> Start review
+                    </button>
+                  }
                 </div>
-              }
+                @if (canAssign(application) && !hasAssignableReviewer()) {
+                  <div class="reviewer-empty-hint" role="status">
+                    <mat-icon>info_outline</mat-icon>
+                    <span>No active approvers are available. Link an Employee account and activate it in</span>
+                    <a mat-button routerLink="/approvers">Approver Management</a>
+                  </div>
+                }
+                <div class="decision-actions">
+                  @if (canReview(application)) {
+                    <button mat-flat-button class="workflow-action-button clarification-action" type="button"
+                      [disabled]="busy()" (click)="requestClarification(application)">
+                      <mat-icon>help_outline</mat-icon> Request Clarification
+                    </button>
+                    <button mat-flat-button class="workflow-action-button hold-action" type="button"
+                      [disabled]="busy()" (click)="holdApplication(application)">
+                      <mat-icon>pause</mat-icon> Put on Hold
+                    </button>
+                  }
+                  @if (canDecide(application)) {
+                    <button mat-flat-button class="workflow-action-button reject-button" type="button"
+                      [disabled]="busy()" (click)="confirmDecision(application, 'reject')">
+                      <mat-icon>close</mat-icon> Reject
+                    </button>
+                    <button mat-flat-button class="workflow-action-button approve-action" type="button"
+                      [disabled]="busy() || !canApprove(application)" (click)="confirmDecision(application, 'approve')">
+                      <mat-icon>check_circle</mat-icon> Approve
+                    </button>
+                  }
+                </div>
+                @if (canDecide(application) && !canApprove(application)) {
+                  <p class="approval-requirement" role="note">
+                    <mat-icon>warning</mat-icon>
+                    <span>Verify every company document before approving.</span>
+                  </p>
+                }
+              </div>
             }
-            @if (application.registrationStatus === 'Submitted' || application.registrationStatus === 'Pending Assignment' || application.registrationStatus === 'Resubmitted') {
-              <button mat-stroked-button type="button" [disabled]="busy()" (click)="startReview(application)"><mat-icon>rate_review</mat-icon> Start review</button>
-            }
-            @if (canReview(application)) {
-              <button mat-stroked-button type="button" [disabled]="busy()" (click)="requestClarification(application)"><mat-icon>help_outline</mat-icon> Request clarification</button>
-              <button mat-stroked-button type="button" [disabled]="busy()" (click)="holdApplication(application)"><mat-icon>pause_circle</mat-icon> Put on hold</button>
-            }
-            @if (canDecide(application)) {
-              <button mat-stroked-button class="reject-button" type="button" [disabled]="busy()" (click)="confirmDecision(application, 'reject')"><mat-icon>cancel</mat-icon> Reject</button>
-              <button mat-flat-button color="primary" type="button" [disabled]="busy() || !canApprove(application)" (click)="confirmDecision(application, 'approve')"><mat-icon>check_circle</mat-icon> Approve</button>
-              @if (!canApprove(application)) {
-                <p class="approval-requirement" role="note">
-                  <mat-icon>info_outline</mat-icon>
-                  Verify every company document before approving.
-                </p>
-              }
-            }
-          </div>
 
-          <mat-tab-group>
-            <mat-tab label="Company information">
+            <mat-tab-group class="application-detail-tabs">
+            <mat-tab>
+              <ng-template mat-tab-label><mat-icon>account_balance</mat-icon><span>Company Information</span></ng-template>
               <div class="details-table-wrap">
+                <div class="details-section-heading"><mat-icon>account_balance</mat-icon><h3>Company Information</h3></div>
                 <table class="details-table">
                   <tbody>
                     <tr><th>Company name</th><td>{{ application.companyName }}</td></tr>
@@ -220,8 +257,10 @@
                 </table>
               </div>
             </mat-tab>
-            <mat-tab label="Contact information">
+            <mat-tab>
+              <ng-template mat-tab-label><mat-icon>call</mat-icon><span>Contact Information</span></ng-template>
               <div class="details-table-wrap">
+                <div class="details-section-heading"><mat-icon>call</mat-icon><h3>Contact Information</h3></div>
                 <table class="details-table">
                   <tbody>
                     <tr><th>Contact person</th><td>{{ application.contactPersonName }}</td></tr>
@@ -231,43 +270,69 @@
                 </table>
               </div>
             </mat-tab>
-            <mat-tab label="Documents ({{ application.documents.length }})">
-              @if (application.documents.length) {
-                <div class="table-scroll detail-table-scroll">
-                  <table class="document-table">
-                    <thead><tr><th>Document name</th><th>Type</th><th>Uploaded</th><th>Status</th><th>Verified by</th><th>Remarks</th><th>Actions</th></tr></thead>
-                    <tbody>
-                      @for (document of application.documents; track document.attachmentId) {
-                        <tr>
-                          <td>{{ document.fileName }}<small>{{ document.byteLength | number }} bytes</small></td>
-                          <td>{{ document.documentType }}</td>
-                          <td>{{ document.uploadedAt | appDate }}</td>
-                          <td><span class="status-badge" [class]="statusClass(document.verificationStatus)">{{ document.verificationStatus }}</span></td>
-                          <td>{{ document.verifiedByName || '—' }}<small>{{ document.verifiedAt ? (document.verifiedAt | appDate) : '' }}</small></td>
-                          <td>{{ document.remarks || '—' }}</td>
-                          <td class="document-actions">
-                            <button mat-icon-button type="button" [disabled]="busy()" [attr.aria-label]="'Preview ' + document.fileName" (click)="openDocument(application, document.attachmentId, true)"><mat-icon>visibility</mat-icon></button>
-                            <button mat-icon-button type="button" [disabled]="busy()" [attr.aria-label]="'Download ' + document.fileName" (click)="openDocument(application, document.attachmentId, false)"><mat-icon>download</mat-icon></button>
-                            @if (canReview(application) && document.verificationStatus !== 'Approved') {
-                              <button mat-icon-button type="button" [disabled]="busy()" aria-label="Verify document" (click)="verifyDocument(application, document.attachmentId)"><mat-icon>verified</mat-icon></button>
-                              <button mat-icon-button type="button" [disabled]="busy()" aria-label="Request document re-upload" (click)="rejectDocument(application, document.attachmentId)"><mat-icon>drive_file_rename_outline</mat-icon></button>
-                            }
-                          </td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              } @else { <p class="empty-note detail-empty">No documents were uploaded with this application.</p> }
+            <mat-tab>
+              <ng-template mat-tab-label><mat-icon>description</mat-icon><span>Documents ({{ application.documents.length }})</span></ng-template>
+              <div class="details-table-wrap">
+                <div class="details-section-heading"><mat-icon>description</mat-icon><h3>Documents</h3></div>
+                @if (application.documents.length) {
+                  <div class="table-scroll detail-table-scroll">
+                    <table class="document-table">
+                      <thead><tr><th>Document name</th><th>Type</th><th>Uploaded</th><th>Status</th><th>Verified by</th><th>Remarks</th><th>Actions</th></tr></thead>
+                      <tbody>
+                        @for (document of application.documents; track document.attachmentId) {
+                          <tr>
+                            <td>{{ document.fileName }}<small>{{ document.byteLength | number }} bytes</small></td>
+                            <td>{{ document.documentType }}</td>
+                            <td>{{ document.uploadedAt | appDate }}</td>
+                            <td><span class="status-badge" [class]="statusClass(document.verificationStatus)">{{ document.verificationStatus }}</span></td>
+                            <td>{{ document.verifiedByName || '—' }}<small>{{ document.verifiedAt ? (document.verifiedAt | appDate) : '' }}</small></td>
+                            <td>{{ document.remarks || '—' }}</td>
+                            <td class="document-actions">
+                              <button mat-icon-button type="button" [disabled]="busy()" [attr.aria-label]="'Preview ' + document.fileName" (click)="openDocument(application, document.attachmentId, true)"><mat-icon>visibility</mat-icon></button>
+                              <button mat-icon-button type="button" [disabled]="busy()" [attr.aria-label]="'Download ' + document.fileName" (click)="openDocument(application, document.attachmentId, false)"><mat-icon>download</mat-icon></button>
+                              @if (canReview(application) && document.verificationStatus !== 'Approved') {
+                                <button mat-icon-button type="button" [disabled]="busy()" aria-label="Verify document" (click)="verifyDocument(application, document.attachmentId)"><mat-icon>verified</mat-icon></button>
+                                <button mat-icon-button type="button" [disabled]="busy()" aria-label="Request document re-upload" (click)="rejectDocument(application, document.attachmentId)"><mat-icon>drive_file_rename_outline</mat-icon></button>
+                              }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                } @else { <p class="empty-note detail-empty">No documents were uploaded with this application.</p> }
+              </div>
             </mat-tab>
-            <mat-tab label="Approval history">
-              <ol class="timeline">
-                @for (event of history(); track $index) {
-                  <li><span class="timeline-dot"></span><div><strong>{{ event.action }}</strong><small>{{ event.actorName || 'System' }} · {{ event.occurredAt | appDate:'dateTime' }}</small>@if (event.remarks) { <p>{{ event.remarks }}</p> }</div></li>
-                } @empty { <li class="empty-note">No approval history has been recorded yet.</li> }
-              </ol>
+            <mat-tab>
+              <ng-template mat-tab-label><mat-icon>code</mat-icon><span>Additional Information</span></ng-template>
+              <div class="details-table-wrap">
+                <div class="details-section-heading"><mat-icon>code</mat-icon><h3>Additional Information</h3></div>
+                <table class="details-table">
+                  <tbody>
+                    <tr><th>Client ID</th><td>{{ application.clientId }}</td></tr>
+                    <tr><th>Client code</th><td>{{ application.clientCode }}</td></tr>
+                    <tr><th>Registration status</th><td>{{ application.registrationStatus }}</td></tr>
+                    <tr><th>Registered at</th><td>{{ application.registeredAt | appDate:'dateTime' }}</td></tr>
+                    <tr><th>Last updated</th><td>{{ application.updatedAt ? (application.updatedAt | appDate:'dateTime') : '—' }}</td></tr>
+                    <tr><th>Assigned reviewer ID</th><td>{{ application.assignedReviewerUserId || 'Not assigned' }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </mat-tab>
-          </mat-tab-group>
+            <mat-tab>
+              <ng-template mat-tab-label><mat-icon>history</mat-icon><span>Approval History</span></ng-template>
+              <div class="details-table-wrap">
+                <div class="details-section-heading"><mat-icon>history</mat-icon><h3>Approval History</h3></div>
+                <ol class="timeline">
+                  @for (event of history(); track $index) {
+                    <li><span class="timeline-dot"></span><div><strong>{{ event.action }}</strong><small>{{ event.actorName || 'System' }} · {{ event.occurredAt | appDate:'dateTime' }}</small>@if (event.remarks) { <p>{{ event.remarks }}</p> }</div></li>
+                  } @empty { <li class="empty-note">No approval history has been recorded yet.</li> }
+                </ol>
+              </div>
+            </mat-tab>
+            </mat-tab-group>
+          </div>
+
         </section>
       }
       </ng-template>

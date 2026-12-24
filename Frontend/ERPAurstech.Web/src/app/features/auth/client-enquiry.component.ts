@@ -12,6 +12,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { CustomSearchDropdownComponent } from '../../core/custom-search-dropdown.component';
 import { finalize } from 'rxjs';
@@ -27,6 +28,7 @@ import { ClientEnquirySubmission } from '../../core/client-enquiry.models';
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    SearchableDropdownModule,
     MatButtonToggleModule,
     CustomSearchDropdownComponent,
     ReactiveFormsModule,

@@ -12,7 +12,10 @@
 
       <ng-template #clientEditorDialog>
         <div mat-dialog-title class="editor-heading">
-          <h2 id="client-editor-title">{{ editingId() ? 'Edit client' : 'Create client' }}</h2>
+          <div class="editor-title">
+            <mat-icon>group_add</mat-icon>
+            <h2 id="client-editor-title">{{ editingId() ? 'Edit client' : 'Create Client' }}</h2>
+          </div>
           <button mat-icon-button type="button" aria-label="Close editor" (click)="closeEditor()">
             <mat-icon>close</mat-icon>
           </button>
@@ -22,86 +25,139 @@
             @if (error()) {
               <div class="notice error" role="alert"><mat-icon>error_outline</mat-icon>{{ error() }}</div>
             }
-            <div class="form-grid">
-              <mat-form-field appearance="outline">
-                <mat-label>Company Name</mat-label>
-                <input matInput formControlName="companyName" />
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Contact Person</mat-label>
-                <input matInput formControlName="contactPersonName" />
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Mobile Number</mat-label>
-                <input matInput type="tel" formControlName="mobileNumber" />
-              </mat-form-field>
-              <mat-form-field appearance="outline" class="address-field">
-                <mat-label>Company Address</mat-label>
-                <textarea matInput rows="3" formControlName="companyAddress"></textarea>
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Email Address</mat-label>
-                <input matInput type="email" formControlName="email" />
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>GST Number</mat-label>
-                <input matInput formControlName="gstNumber" />
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Business Category</mat-label>
-                <mat-select formControlName="businessCategory">
-                  <mat-option value="Staffing">Staffing</mat-option>
-                  <mat-option value="IT Services">IT Services</mat-option>
-                  <mat-option value="Manufacturing">Manufacturing</mat-option>
-                  <mat-option value="Business Services">Business Services</mat-option>
-                </mat-select>
-              </mat-form-field>
-              <p class="full-width">New clients are submitted for Admin approval and can sign in only after approval.</p>
-              @if (!editingId()) {
-                <div class="upload-field full-width">
-                  <div class="upload-heading">
-                    <div>
-                      <label for="company-document-upload">Company documents</label>
-                      <small>PDF, PNG, or JPEG · up to 5 files · 10 MB each · 25 MB total</small>
-                    </div>
-                    <span class="upload-count">{{ files().length }}/{{ maxDocumentCount }} selected</span>
-                  </div>
-                  <input
-                    id="company-document-upload"
-                    type="file"
-                    accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-                    multiple
-                    [disabled]="loading()"
-                    (change)="setFiles($event)"
-                  />
-                  @if (uploadError()) {
-                    <p class="upload-error" role="alert">{{ uploadError() }}</p>
-                  }
-                  @if (files().length) {
-                    <ul class="selected-files" aria-label="Selected company documents">
-                      @for (file of files(); track $index) {
-                        <li>
-                          <mat-icon>description</mat-icon>
-                          <span class="selected-file-name">
-                            <strong>{{ file.name }}</strong>
-                            <small>{{ formatFileSize(file.size) }}</small>
-                          </span>
-                          <button
-                            mat-icon-button
-                            type="button"
-                            [disabled]="loading()"
-                            [attr.aria-label]="'Remove ' + file.name"
-                            (click)="removeFile($index)"
-                          >
-                            <mat-icon>close</mat-icon>
-                          </button>
-                        </li>
-                      }
-                    </ul>
-                  }
-                </div>
+            <section class="client-form-section">
+              <h3><mat-icon>business</mat-icon>Company Details</h3>
+              <div class="client-form-grid">
+                <mat-form-field appearance="outline">
+                  <mat-label>Company Name</mat-label>
+                  <input matInput formControlName="companyName" />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Business Category</mat-label>
+                  <mat-select formControlName="businessCategory">
+                    <mat-option value="Staffing">Staffing</mat-option>
+                    <mat-option value="IT Services">IT Services</mat-option>
+                    <mat-option value="Manufacturing">Manufacturing</mat-option>
+                    <mat-option value="Business Services">Business Services</mat-option>
+                  </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>GST Number</mat-label>
+                  <input matInput formControlName="gstNumber" maxlength="32" />
+                </mat-form-field>
+                <mat-form-field appearance="outline" class="client-form-wide">
+                  <mat-label>Company Address</mat-label>
+                  <textarea matInput rows="2" formControlName="companyAddress"></textarea>
+                </mat-form-field>
+              </div>
+            </section>
+
+            <section class="client-form-section">
+              <h3><mat-icon>location_on</mat-icon>Address Details</h3>
+              <div class="client-form-grid">
+                <mat-form-field appearance="outline">
+                  <mat-label>Country</mat-label>
+                  <mat-select formControlName="countryId" (selectionChange)="onCountryChange($event.value)">
+                    @for (country of countries(); track country.id) {
+                      <mat-option [value]="country.id">{{ country.name }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>State</mat-label>
+                  <mat-select formControlName="stateId" (selectionChange)="onStateChange($event.value)">
+                    @for (state of states(); track state.id) {
+                      <mat-option [value]="state.id">{{ state.name }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>District</mat-label>
+                  <mat-select formControlName="districtId">
+                    @for (district of districts(); track district.id) {
+                      <mat-option [value]="district.id">{{ district.name }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline" class="client-form-wide">
+                  <mat-label>Present Address</mat-label>
+                  <textarea matInput rows="2" formControlName="presentAddress"></textarea>
+                </mat-form-field>
+              </div>
+              @if (locationError()) {
+                <p class="form-error" role="alert">{{ locationError() }}</p>
               }
-            </div>
+            </section>
+
+            <section class="client-form-section">
+              <h3><mat-icon>person</mat-icon>Contact Details</h3>
+              <div class="client-form-grid">
+                <mat-form-field appearance="outline">
+                  <mat-label>Contact Person</mat-label>
+                  <input matInput formControlName="contactPersonName" />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Mobile Number</mat-label>
+                  <input matInput type="tel" formControlName="mobileNumber" maxlength="32" />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Email Address</mat-label>
+                  <input matInput type="email" formControlName="email" />
+                </mat-form-field>
+              </div>
+            </section>
+
+            @if (!editingId()) {
+              <section class="client-form-section">
+                <h3><mat-icon>description</mat-icon>Document Upload (Optional)</h3>
+                <div class="document-upload-grid">
+                  <div class="document-upload-field">
+                    <label for="pan-card-upload">PAN Card</label>
+                    <label class="document-upload-card" for="pan-card-upload">
+                      <mat-icon>cloud_upload</mat-icon>
+                      <span>{{ panCardFile()?.name || 'Click to choose a file' }}</span>
+                      <small>PDF, JPG, PNG · up to 2 MB</small>
+                      <input id="pan-card-upload" type="file" accept=".pdf,.jpg,.jpeg,.png" [disabled]="loading()" (change)="setDocument($event, 'panCard')" />
+                    </label>
+                  </div>
+                  <div class="document-upload-field">
+                    <label for="aadhaar-card-upload">Aadhaar Card</label>
+                    <label class="document-upload-card" for="aadhaar-card-upload">
+                      <mat-icon>cloud_upload</mat-icon>
+                      <span>{{ aadhaarCardFile()?.name || 'Click to choose a file' }}</span>
+                      <small>PDF, JPG, PNG · up to 2 MB</small>
+                      <input id="aadhaar-card-upload" type="file" accept=".pdf,.jpg,.jpeg,.png" [disabled]="loading()" (change)="setDocument($event, 'aadhaarCard')" />
+                    </label>
+                  </div>
+                  <div class="document-upload-field">
+                    <label for="other-documents-upload">Other Documents</label>
+                    <label class="document-upload-card" for="other-documents-upload">
+                      <mat-icon>cloud_upload</mat-icon>
+                      <span>{{ otherDocuments().length ? otherDocuments().length + ' selected' : 'Click to choose files' }}</span>
+                      <small>PDF, JPG, PNG · up to 3 files · 5 MB each</small>
+                      <input id="other-documents-upload" type="file" multiple accept=".pdf,.jpg,.jpeg,.png" [disabled]="loading()" (change)="setDocument($event, 'otherDocuments')" />
+                    </label>
+                    @if (otherDocuments().length) {
+                      <ul class="selected-other-documents" aria-label="Selected other documents">
+                        @for (file of otherDocuments(); track $index) {
+                          <li>
+                            <span>{{ file.name }} · {{ formatFileSize(file.size) }}</span>
+                            <button mat-icon-button type="button" [disabled]="loading()" [attr.aria-label]="'Remove ' + file.name" (click)="removeOtherDocument($index)">
+                              <mat-icon>close</mat-icon>
+                            </button>
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                </div>
+                @if (uploadError()) {
+                  <p class="form-error" role="alert">{{ uploadError() }}</p>
+                }
+              </section>
+            }
+
+            <p class="submission-note">Client applications are submitted for Admin approval. Login access is managed separately.</p>
           </mat-dialog-content>
           <mat-dialog-actions align="end" class="editor-actions">
             <button mat-button type="button" (click)="closeEditor()">Cancel</button>
@@ -237,7 +293,7 @@
                 </a>
                 <button mat-flat-button color="primary" class="directory-action-button" type="button" (click)="openCreate()">
                   <mat-icon>person_add</mat-icon>
-                  <span>New Client</span>
+                  <span>Add Client</span>
                 </button>
               </div>
             </div>
@@ -250,7 +306,7 @@
                   <ng-container matColumnDef="contact"><th mat-header-cell *matHeaderCellDef>Contact</th><td mat-cell *matCellDef="let client"><strong>{{ client.contactPersonName }}</strong><small>{{ client.mobileNumber }}</small></td></ng-container>
                   <ng-container matColumnDef="email"><th mat-header-cell *matHeaderCellDef>Email</th><td mat-cell *matCellDef="let client">{{ client.email }}<small>{{ client.businessCategory || 'Category not provided' }}</small></td></ng-container>
                   <ng-container matColumnDef="status"><th mat-header-cell *matHeaderCellDef>Status</th><td mat-cell *matCellDef="let client"><span [class]="statusClass(client.registrationStatus)">{{ client.registrationStatus }}</span></td></ng-container>
-                  <ng-container matColumnDef="actions"><th mat-header-cell *matHeaderCellDef>Actions</th><td mat-cell *matCellDef="let client" class="row-actions"><button mat-icon-button type="button" [attr.aria-label]="'Edit ' + client.companyName" (click)="openEdit(client)"><mat-icon>edit</mat-icon></button><button mat-icon-button type="button" [attr.aria-label]="client.isActive ? 'Deactivate ' + client.companyName : 'Activate ' + client.companyName" (click)="toggleActive(client)"><mat-icon>{{ client.isActive ? 'toggle_on' : 'toggle_off' }}</mat-icon></button><button mat-icon-button type="button" [attr.aria-label]="'View history for ' + client.companyName" (click)="viewHistory(client)"><mat-icon>history</mat-icon></button></td></ng-container>
+                  <ng-container matColumnDef="actions"><th mat-header-cell *matHeaderCellDef>Actions</th><td mat-cell *matCellDef="let client" class="row-actions"><button mat-icon-button type="button" [attr.aria-label]="'Edit ' + client.companyName" (click)="openEdit(client)"><mat-icon>edit</mat-icon></button><button mat-icon-button type="button" [disabled]="!client.userId" [attr.aria-label]="client.userId ? (client.isActive ? 'Deactivate ' + client.companyName : 'Activate ' + client.companyName) : 'No login account for ' + client.companyName" (click)="toggleActive(client)"><mat-icon>{{ client.isActive ? 'toggle_on' : 'toggle_off' }}</mat-icon></button><button mat-icon-button type="button" [attr.aria-label]="'View history for ' + client.companyName" (click)="viewHistory(client)"><mat-icon>history</mat-icon></button></td></ng-container>
                   <tr mat-header-row *matHeaderRowDef="columns"></tr><tr mat-row *matRowDef="let row; columns: columns"></tr>
                 </table>
               </div>

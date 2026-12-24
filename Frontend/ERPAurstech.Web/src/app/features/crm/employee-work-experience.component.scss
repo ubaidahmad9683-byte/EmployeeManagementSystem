@@ -27,8 +27,8 @@
   align-items: center;
   gap: 0.45rem;
   margin: 0 0 0.45rem;
-  color: #64728a;
-  font-size: 0.66rem;
+  color: var(--info);
+  font-size: var(--font-size-xs);
   font-weight: 800;
   letter-spacing: 0.13em;
 }
@@ -37,35 +37,35 @@
 .current-role-badge span {
   width: 7px;
   height: 7px;
-  border-radius: 50%;
-  background: #3471ec;
-  box-shadow: 0 0 0 4px #e8efff;
+  border-radius: var(--radius-pill);
+  background: var(--info);
+  box-shadow: 0 0 0 4px var(--info);
 }
 
 .experience-heading h2 {
   margin: 0 0 0.3rem;
-  color: #24334b;
-  font-size: 1.25rem;
+  color: var(--info);
+  font-size: var(--font-size-title);
   letter-spacing: -0.035em;
 }
 
 .experience-description {
   margin: 0;
-  color: #718097;
-  font-size: 0.84rem;
+  color: var(--info);
+  font-size: var(--font-size-regular);
   line-height: 1.55;
 }
 
 .add-experience-button,
 .experience-actions button {
   min-height: 44px;
-  border-radius: 11px;
+  border-radius: var(--radius-button);
 }
 
 .add-experience-button {
   flex: 0 0 auto;
-  border-color: #d7e1f3;
-  color: #315fae;
+  border-color: var(--info-border);
+  color: var(--info);
 }
 
 .experience-list {
@@ -75,10 +75,10 @@
 
 .experience-card,
 .experience-empty {
-  border: 1px solid #e3eaf4;
-  border-radius: 17px;
-  background: #fff;
-  box-shadow: 0 7px 22px rgb(34 51 84 / 4%);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .experience-card mat-card-content {
@@ -90,7 +90,7 @@
 .experience-card-heading {
   align-items: flex-start;
   padding-bottom: 0.8rem;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid var(--info-border);
 }
 
 .experience-card-title {
@@ -104,24 +104,51 @@
   height: 38px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid #dfe8fb;
-  border-radius: 12px;
-  background: #f0f4ff;
-  color: #3568ce;
-  font-size: 0.78rem;
+  border: 1px solid var(--info-border);
+  
+}
+
+.experience-card mat-card-content {
+  display: grid;
+  gap: 1.05rem;
+  padding: 1.25rem;
+}
+
+.experience-card-heading {
+  align-items: flex-start;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--info-border);
+}
+
+.experience-card-title {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.experience-number {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-card);
+  background: var(--info-soft);
+  color: var(--info);
+  font-size: var(--font-size-sm);
   font-weight: 800;
 }
 
 .experience-card-title h3 {
   margin: 0 0 0.2rem;
-  color: #26364f;
-  font-size: 0.94rem;
+  color: var(--info);
+  font-size: var(--font-size-medium);
 }
 
 .experience-card-title p {
   margin: 0;
-  color: #7a8799;
-  font-size: 0.74rem;
+  color: var(--info);
+  font-size: var(--font-size-sm);
 }
 
 .current-role-badge {
@@ -129,12 +156,37 @@
   align-items: center;
   gap: 0.5rem;
   margin-left: 0.25rem;
-  border: 1px solid #cfe9dc;
-  border-radius: 999px;
+  border: 1px solid var(--success-border);
+  
+  background: var(--info-soft);
+  color: var(--info);
+  font-size: var(--font-size-sm);
+  font-weight: 800;
+}
+
+.experience-card-title h3 {
+  margin: 0 0 0.2rem;
+  color: var(--info);
+  font-size: var(--font-size-medium);
+}
+
+.experience-card-title p {
+  margin: 0;
+  color: var(--info);
+  font-size: var(--font-size-sm);
+}
+
+.current-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: 0.25rem;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-pill);
   padding: 0.35rem 0.65rem;
-  background: #f0faf4;
-  color: #28744b;
-  font-size: 0.68rem;
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-size: var(--font-size-xs);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -142,17 +194,38 @@
 .current-role-badge span {
   width: 6px;
   height: 6px;
-  background: #36a269;
-  box-shadow: 0 0 0 3px #def3e6;
+  background: var(--success-dot);
+  box-shadow: 0 0 0 3px var(--success-dot);
 }
 
 .remove-experience-button {
   width: 42px;
   height: 42px;
   flex: 0 0 auto;
-  border: 1px solid #f1dede;
-  border-radius: 12px;
-  color: #bd5555;
+  border: 1px solid var(--danger-border);
+  
+  padding: 0.35rem 0.65rem;
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.current-role-badge span {
+  width: 6px;
+  height: 6px;
+  background: var(--success-dot);
+  box-shadow: 0 0 0 3px var(--success-dot);
+}
+
+.remove-experience-button {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-button);
+  color: var(--danger-text);
 }
 
 .experience-grid {
@@ -184,13 +257,13 @@
 
 .current-role-checkbox {
   margin: -0.55rem 0 0.25rem;
-  color: #394a62;
-  font-size: 0.84rem;
+  color: var(--info);
+  font-size: var(--font-size-regular);
 }
 
 .experience-actions {
   align-items: center;
-  border-top: 1px solid #e9eef5;
+  border-top: 1px solid var(--info-border);
   padding-top: 1rem;
 }
 
@@ -199,8 +272,8 @@
   align-items: flex-start;
   gap: 0.4rem;
   margin: 0;
-  color: #718097;
-  font-size: 0.73rem;
+  color: var(--info);
+  font-size: var(--font-size-sm);
   line-height: 1.5;
 }
 
@@ -208,8 +281,8 @@
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
-  color: #5e7dbb;
-  font-size: 17px;
+  color: var(--info);
+  font-size: var(--font-size-heading);
 }
 
 .experience-action-buttons {
@@ -218,7 +291,7 @@
 
 .experience-action-buttons button[mat-flat-button] {
   min-width: 160px;
-  color: #fff;
+  color: var(--text-on-brand);
 }
 
 .experience-action-buttons mat-spinner {
@@ -231,18 +304,99 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  border: 1px solid #e3eaf4;
-  border-radius: 13px;
+  border: 1px solid var(--info-border);
+  
+  color: var(--danger-text);
+}
+
+.experience-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1rem;
+  row-gap: 0.2rem;
+}
+
+.experience-grid mat-form-field,
+.date-grid mat-form-field {
+  width: 100%;
+}
+
+.date-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.details-grid .full-width {
+  grid-column: 1 / -1;
+}
+
+.experience-grid textarea {
+  min-height: 58px;
+  resize: vertical;
+}
+
+.current-role-checkbox {
+  margin: -0.55rem 0 0.25rem;
+  color: var(--info);
+  font-size: var(--font-size-regular);
+}
+
+.experience-actions {
+  align-items: center;
+  border-top: 1px solid var(--info-border);
+  padding-top: 1rem;
+}
+
+.experience-actions > p {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--info);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.experience-actions > p mat-icon {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  color: var(--info);
+  font-size: var(--font-size-heading);
+}
+
+.experience-action-buttons {
+  flex: 0 0 auto;
+}
+
+.experience-action-buttons button[mat-flat-button] {
+  min-width: 160px;
+  color: var(--text-on-brand);
+}
+
+.experience-action-buttons mat-spinner {
+  display: inline-block;
+  margin-right: 0.45rem;
+}
+
+.experience-loading,
+.experience-error {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-card);
   padding: 1rem;
-  background: #fff;
-  color: #596980;
-  font-size: 0.85rem;
+  background: var(--surface);
+  color: var(--info);
+  font-size: var(--font-size-body);
 }
 
 .experience-error {
-  border-color: #f0d7d7;
-  background: #fff9f9;
-  color: #a34141;
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 .experience-error mat-icon {
@@ -262,28 +416,79 @@
   width: 48px;
   height: 48px;
   place-items: center;
-  border-radius: 15px;
-  background: #f0f4ff;
-  color: #416dc7;
+  
+  padding: 1rem;
+  background: var(--surface);
+  color: var(--info);
+  font-size: var(--font-size-body);
+}
+
+.experience-error {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.experience-error mat-icon {
+  flex: 0 0 auto;
+}
+
+.experience-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.empty-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: var(--radius-card);
+  background: var(--info-soft);
+  color: var(--info);
 }
 
 .experience-empty h3 {
   margin: 0;
-  color: #26364f;
-  font-size: 0.95rem;
+  color: var(--info);
+  font-size: var(--font-size-medium);
 }
 
 .experience-empty p {
   max-width: 460px;
   margin: 0 0 0.35rem;
-  color: #718097;
-  font-size: 0.8rem;
+  color: var(--info);
+  font-size: var(--font-size-regular);
   line-height: 1.55;
 }
 
 .experience-empty button {
   min-height: 44px;
-  border-radius: 11px;
+  
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.experience-empty h3 {
+  margin: 0;
+  color: var(--info);
+  font-size: var(--font-size-medium);
+}
+
+.experience-empty p {
+  max-width: 460px;
+  margin: 0 0 0.35rem;
+  color: var(--info);
+  font-size: var(--font-size-regular);
+  line-height: 1.55;
+}
+
+.experience-empty button {
+  min-height: 44px;
+  border-radius: var(--radius-button);
 }
 
 @media (max-width: 700px) {

@@ -18,6 +18,27 @@ test("roles list uses mysql execute and returns rows", async () => {
   }
 });
 
+test("public submission locations returns distinct location names", async () => {
+  const original = pool.execute;
+  pool.execute = async (sql) => {
+    assert.match(sql, /SELECT DISTINCT Location AS location/);
+    assert.match(sql, /FROM `ClientEnquiries`/);
+    assert.match(sql, /ORDER BY Location/);
+    return [[{ location: "India" }, { location: "Mumbai" }]];
+  };
+  try {
+    let body;
+    await c.listClientEnquiryLocations(
+      {},
+      { json(value) { body = value; } },
+      (error) => { throw error; },
+    );
+    assert.deepEqual(body, ["India", "Mumbai"]);
+  } finally {
+    pool.execute = original;
+  }
+});
+
 test("safety slip list maps joined MySQL rows to the UI contract", async () => {
   const original = pool.execute;
   pool.execute = async (sql) => {
@@ -153,6 +174,151 @@ test("referral list maps reward fields into the expected nested contract", async
       paidAt: null,
       paymentReference: null,
     });
+
+  } finally {
+    pool.execute = original;
+  }
+});
+
+test("invoice list applies client and date filters and returns payment balances", async () => {
+  const original = pool.execute;
+  let callCount = 0;
+  pool.execute = async (sql, params) => {
+    callCount += 1;
+    assert.match(sql, /i\.ClientId = \?/);
+    assert.match(sql, /DATE\(i\.InvoiceDate\) >= \?/);
+    assert.match(sql, /DATE\(i\.InvoiceDate\) <= \?/);
+    if (callCount === 1) {
+      assert.match(sql, /c\.CompanyName LIKE \?/);
+      assert.deepEqual(params, [
+        "%Acme%", "%Acme%", "Sent", "client-id", "2026-01-01", "2026-12-31",
+      ]);
+      return [[{ total: "1" }]];
+    }
+    assert.match(sql, /p\.PaidAmount/);
+    assert.match(sql, /ORDER BY i\.TotalAmount DESC/);
+    assert.deepEqual(params.slice(-2), [10, 0]);
+    return [[{
+      Id: "invoice-id",
+      InvoiceNumber: "INV-001",
+      ClientId: "client-id",
+      ClientName: "Acme",
+      BillingRecordId: "billing-id",
+      BillingNumber: "BILL-001",
+      InvoiceDate: "2026-06-01",
+      DueDate: "2026-06-15",
+      CurrencyCode: "INR",
+      TotalAmount: "1250.00",
+      PaidAmount: "250.00",
+      Status: "Sent",
+    }]];
+  };
+  try {
+    let body;
+    await c.listInvoices(
+      { query: {
+        search: "Acme", status: "Sent", clientId: "client-id",
+        fromDate: "2026-01-01", toDate: "2026-12-31",
+        sortBy: "amount-high", page: "1", pageSize: "10",
+      } },
+      { json(value) { body = value; } },
+      (error) => { throw error; },
+    );
+    assert.equal(body.totalCount, 1);
+    assert.equal(body.items[0].balanceAmount, 1000);
+    assert.equal(body.items[0].billingNumber, "BILL-001");
+  } finally {
+    pool.execute = original;
+  }
+});
+
+test("invoice list rejects invalid and reversed date filters", async () => {
+  let statusCode = 0;
+  let body;
+  const res = {
+    status(code) { statusCode = code; return this; },
+    json(value) { body = value; },
+  };
+  await c.listInvoices({ query: { fromDate: "2026-02-30" } }, res, (error) => { throw error; });
+  assert.equal(statusCode, 400);
+  assert.match(body.error, /YYYY-MM-DD/);
+
+  await c.listInvoices(
+    { query: { fromDate: "2026-12-31", toDate: "2026-01-01" } },
+    res,
+    (error) => { throw error; },
+  );
+  assert.equal(statusCode, 400);
+  assert.match(body.error, /later than to date/);
+});
+
+test("client applications expose the clientId expected by approval actions", async () => {
+  const original = pool.execute;
+  pool.execute = async (sql) => {
+    if (sql.includes("COUNT(*)")) return [[{ total: 1 }]];
+    assert.match(sql, /FROM `Clients`/);
+    return [[{
+      Id: "client-id",
+      ClientCode: "CL-1",
+      CompanyName: "Example Company",
+      ContactPersonName: "Alex Example",
+      MobileNumber: "1234567890",
+      Email: "alex@example.test",
+      CompanyAddress: "Mumbai",
+      GstNumber: null,
+      BusinessCategory: "Healthcare",
+      RegistrationStatus: "Submitted",
+      CreatedAt: "2026-12-23T00:00:00.000Z",
+      AssignedReviewerUserId: null,
+    }]];
+  };
+  try {
+    let body;
+    await c.listApplications(
+      { query: {} },
+      { json(value) { body = value; } },
+      (error) => { throw error; },
+    );
+    assert.equal(body.items[0].clientId, "client-id");
+    assert.equal(body.items[0].registeredAt, "2026-12-23T00:00:00.000Z");
+  } finally {
+    pool.execute = original;
+  }
+});
+
+test("client application details return the dialog contract and linked documents", async () => {
+  const original = pool.execute;
+  let callCount = 0;
+  pool.execute = async (sql, params) => {
+    callCount += 1;
+    assert.deepEqual(params, ["client-id"]);
+    if (callCount === 1) {
+      assert.match(sql, /c\.Id AS clientId/);
+      assert.match(sql, /AS assignedReviewerName/);
+      return [[{
+        clientId: "client-id",
+        clientCode: "CL-1",
+        companyName: "Example Company",
+        registrationStatus: "Submitted",
+      }]];
+    }
+    assert.match(sql, /FROM `ClientDocuments` AS cd/);
+    assert.match(sql, /fa\.OriginalFileName AS fileName/);
+    return [[{
+      attachmentId: "attachment-id",
+      fileName: "registration.pdf",
+      verificationStatus: "Pending",
+    }]];
+  };
+  try {
+    let body;
+    await c.getClientApplication(
+      { params: { clientId: "client-id" } },
+      { json(value) { body = value; } },
+      (error) => { throw error; },
+    );
+    assert.equal(body.clientId, "client-id");
+    assert.equal(body.documents[0].attachmentId, "attachment-id");
   } finally {
     pool.execute = original;
   }

@@ -17,15 +17,15 @@
   display: grid;
   gap: 0.5rem;
   border: 1px solid var(--app-border);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   padding: 0.75rem;
-  color: var(--app-text, #203452);
+  color: var(--app-text, var(--info));
 }
 
 .application-edit-resume > span {
   overflow-wrap: anywhere;
-  color: #64748b;
-  font-size: 0.86rem;
+  color: var(--info);
+  font-size: var(--font-size-body);
 }
 
 .application-resume-picker {
@@ -34,10 +34,10 @@
   gap: 0.5rem;
   width: fit-content;
   max-width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-card);
   padding: 0.55rem 0.75rem;
   background: var(--app-primary);
-  color: #fff;
+  color: var(--text-on-brand);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
@@ -56,16 +56,16 @@
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.88rem;
+  font-size: var(--font-size-body);
 }
 
 .application-edit-error {
   margin-bottom: 0.75rem;
-  border: 1px solid #efb4b4;
-  border-radius: 8px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-card);
   padding: 0.65rem 0.75rem;
-  background: #fff5f5;
-  color: #a32121;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 @media (max-width: 640px) {

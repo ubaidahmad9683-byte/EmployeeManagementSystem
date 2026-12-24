@@ -18,9 +18,9 @@
 
 .client-requirement-card {
   border: 1px solid var(--app-border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 0.75rem;
-  background: #fff;
+  background: var(--surface);
 }
 
 .client-requirement-heading {
@@ -32,8 +32,8 @@
 
 .client-requirement-heading h3 {
   margin: 0 0 0.25rem;
-  color: #203452;
-  font-size: 0.96rem;
+  color: var(--info);
+  font-size: var(--font-size-medium);
 }
 
 .client-add-requirement {
@@ -42,20 +42,20 @@
 
 .client-enquiry-edit-error,
 .client-requirements-error {
-  border-radius: 8px;
+  border-radius: var(--radius-card);
   padding: 0.65rem 0.75rem;
-  background: #fff5f5;
-  color: #a32121;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 .client-enquiry-edit-error {
   margin-bottom: 0.75rem;
-  border: 1px solid #efb4b4;
+  border: 1px solid var(--danger-border);
 }
 
 .client-requirements-error {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: var(--font-size-body);
 }
 
 @media (max-width: 640px) {

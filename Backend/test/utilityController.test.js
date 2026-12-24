@@ -97,3 +97,108 @@ test("status updater rejects unsafe SQL identifiers during route setup", () => {
     /Invalid status update configuration/,
   );
 });
+
+test("revenue trend supports an explicit year and sums recorded payments", async () => {
+  const originalQuery = pool.query;
+  pool.query = async (sql, params) => {
+    assert.match(sql, /YEAR\(COALESCE\(i\.InvoiceDate, i\.CreatedAt\)\) = \?/);
+    assert.match(sql, /YEAR\(COALESCE\(p\.PaymentDate, p\.CreatedAt\)\) = \?/);
+    assert.match(sql, /SUM\(p\.Amount\)/);
+    assert.deepEqual(params, [2026, 2026]);
+    return [[{
+      year: "2026",
+      month: "12",
+      currencyCode: "INR",
+      invoicedTotal: "4500.00",
+      paymentsReceived: "1000.00",
+    }]];
+  };
+  try {
+    let body;
+    await utility.revenueTrend(
+      { query: { year: "2026" } },
+      { json(value) { body = value; } },
+      (error) => { throw error; },
+    );
+    assert.deepEqual(body, [{
+      year: 2026,
+      month: 12,
+      currencyCode: "INR",
+      invoicedTotal: 4500,
+      paymentsReceived: 1000,
+    }]);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test("outstanding report returns paginated balances with overdue status", async () => {
+  const originalQuery = pool.query;
+  let callCount = 0;
+  pool.query = async (sql, params) => {
+    callCount += 1;
+    assert.match(sql, /GREATEST\(i\.TotalAmount - COALESCE\(p\.PaidAmount, 0\), 0\) > 0/);
+    if (callCount === 1) return [[{ total: "1" }]];
+    assert.match(sql, /LIMIT \? OFFSET \?/);
+    assert.deepEqual(params, [10, 0]);
+    return [[{
+      invoiceId: "invoice-id",
+      invoiceNumber: "INV-001",
+      clientId: "client-id",
+      clientName: "Acme",
+      dueDate: "2020-01-01",
+      currencyCode: "INR",
+      invoiceAmount: "1250.00",
+      paidAmount: "250.00",
+      balanceAmount: "1000.00",
+      invoiceStatus: "Partially Paid",
+    }]];
+  };
+  try {
+    let body;
+    await utility.outstanding({ query: { page: "1", pageSize: "10" } }, { json(value) { body = value; } }, (error) => { throw error; });
+    assert.equal(body.totalCount, 1);
+    assert.equal(body.items[0].balanceAmount, 1000);
+    assert.equal(body.items[0].status, "Overdue");
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test("payment receipt returns a PDF for the requested payment and invoice", async () => {
+  const originalExecute = pool.execute;
+  pool.execute = async (sql, params) => {
+    assert.match(sql, /p\.Id = \? AND p\.InvoiceId = \?/);
+    assert.deepEqual(params, ["payment-id", "invoice-id"]);
+    return [[{
+      PaymentId: "payment-id",
+      Amount: "1000.00",
+      PaymentDate: "2026-12-24",
+      Method: "UPI",
+      ReferenceNumber: "UPI-123",
+      Notes: "Part payment",
+      InvoiceNumber: "INV-001",
+      CurrencyCode: "INR",
+      InvoiceTotal: "4500.00",
+      DueDate: "2027-01-15",
+      ClientName: "Acme",
+    }]];
+  };
+  try {
+    const headers = {};
+    let file;
+    await utility.paymentReceipt(
+      { params: { invoiceId: "invoice-id", paymentId: "payment-id" } },
+      {
+        setHeader(name, value) { headers[name] = value; },
+        send(value) { file = value; },
+      },
+      (error) => { throw error; },
+    );
+    assert.equal(headers["Content-Type"], "application/pdf");
+    assert.match(headers["Content-Disposition"], /INV-001-receipt-payment-id\.pdf/);
+    assert.match(file.toString("utf8"), /%PDF-1\.4/);
+  } finally {
+    pool.execute = originalExecute;
+  }
+});

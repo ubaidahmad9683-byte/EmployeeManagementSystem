@@ -6,16 +6,20 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import type { PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatTabsModule } from '@angular/material/tabs';
+import { RouterLink } from '@angular/router';
 import { AppDatePipe } from '../../core/app-date.pipe';
 import { PublicSubmissionsService } from '../../core/public-submissions.service';
 import { PublicClientEnquiry, PublicEmployeeApplication } from '../../core/public-submissions.models';
 import { PublicClientEnquiryEditDialogComponent } from './public-client-enquiry-edit-dialog.component';
 import { PublicEmployeeApplicationEditDialogComponent } from './public-employee-application-edit-dialog.component';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, forkJoin, Subscription } from 'rxjs';
 import { ClientEnquiryService } from '../../core/client-enquiry.service';
 import { PublicEmployeeApplicationService } from '../../core/public-employee-application.service';
 import { ClientEnquiryRequest } from '../../core/client-enquiry.models';
+
+type SubmissionSummaryKind = 'total' | 'available' | 'under-process' | 'closed';
 
 @Component({
   selector: 'app-public-submissions',
@@ -27,7 +31,9 @@ import { ClientEnquiryRequest } from '../../core/client-enquiry.models';
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    SearchableDropdownModule,
     MatTabsModule,
+    RouterLink,
   ],
   templateUrl: './public-submissions.component.html',
   styleUrl: './public-submissions.component.scss',
@@ -40,8 +46,11 @@ export class PublicSubmissionsComponent {
 
   @ViewChild('clientEnquiryDetails') clientEnquiryDetails?: TemplateRef<unknown>;
   @ViewChild('employeeApplicationDetails') employeeApplicationDetails?: TemplateRef<unknown>;
+  @ViewChild('summaryDetails') summaryDetails?: TemplateRef<unknown>;
   private clientEnquiryDetailsRef: MatDialogRef<unknown> | null = null;
   private employeeApplicationDetailsRef: MatDialogRef<unknown> | null = null;
+  private summaryDetailsRef: MatDialogRef<unknown> | null = null;
+  private summaryDetailRequest: Subscription | null = null;
 
   readonly clientEnquiries = signal<PublicClientEnquiry[]>([]);
   readonly employeeApplications = signal<PublicEmployeeApplication[]>([]);
@@ -68,6 +77,17 @@ export class PublicSubmissionsComponent {
   readonly employeePageSize = signal(10);
   readonly clientTotalCount = signal(0);
   readonly employeeTotalCount = signal(0);
+  readonly summaryTotalCount = signal<number | null>(null);
+  readonly summaryRequirementsCount = signal<number | null>(null);
+  readonly summaryLoading = signal(true);
+  readonly summaryError = signal('');
+  readonly summaryDetailKind = signal<SubmissionSummaryKind>('total');
+  readonly summaryDetailItems = signal<PublicClientEnquiry[]>([]);
+  readonly summaryDetailLoading = signal(false);
+  readonly summaryDetailError = signal('');
+  readonly summaryDetailPageIndex = signal(0);
+  readonly summaryDetailPageSize = 10;
+  readonly summaryDetailTotalCount = signal(0);
   readonly experienceTypes = ['Fresher', 'Experience'];
   readonly exportingRequirements = signal(false);
   readonly exportingCandidates = signal(false);
@@ -80,16 +100,95 @@ export class PublicSubmissionsComponent {
 
   constructor() {
     this.loadClientLocations();
+    this.loadSummary();
     this.load();
+  }
+
+  openSummaryDetails(kind: SubmissionSummaryKind): void {
+    this.summaryDetailRequest?.unsubscribe();
+    this.summaryDetailRequest = null;
+    this.summaryDetailsRef?.close();
+    this.summaryDetailKind.set(kind);
+    this.summaryDetailItems.set([]);
+    this.summaryDetailError.set('');
+    this.summaryDetailPageIndex.set(0);
+    this.summaryDetailTotalCount.set(0);
+    this.summaryDetailsRef = this.summaryDetails
+      ? this.dialog.open(this.summaryDetails, {
+        width: '600px',
+        maxWidth: '95vw',
+        ariaLabel: `${this.summaryDetailTitle()} submissions`,
+      })
+      : null;
+
+    if (kind === 'under-process' || kind === 'closed') return;
+    this.loadSummaryDetails();
+  }
+
+  summaryDetailTitle(): string {
+    switch (this.summaryDetailKind()) {
+      case 'total':
+        return 'Total Submissions';
+      case 'available':
+        return 'Requirements Available';
+      case 'under-process':
+        return 'Under Process';
+      case 'closed':
+        return 'Closed';
+    }
+  }
+
+  summaryDetailPageCount(): number {
+    return Math.max(1, Math.ceil(this.summaryDetailTotalCount() / this.summaryDetailPageSize));
+  }
+
+  previousSummaryDetailPage(): void {
+    if (this.summaryDetailPageIndex() === 0) return;
+    this.summaryDetailPageIndex.update(index => index - 1);
+    this.loadSummaryDetails();
+  }
+
+  nextSummaryDetailPage(): void {
+    if (this.summaryDetailPageIndex() + 1 >= this.summaryDetailPageCount()) return;
+    this.summaryDetailPageIndex.update(index => index + 1);
+    this.loadSummaryDetails();
+  }
+
+  private loadSummaryDetails(): void {
+    const kind = this.summaryDetailKind();
+    if (kind === 'under-process' || kind === 'closed') return;
+
+    this.summaryDetailLoading.set(true);
+    this.summaryDetailError.set('');
+    this.summaryDetailRequest?.unsubscribe();
+    this.summaryDetailRequest = this.service.getClientEnquiries(
+      this.summaryDetailPageIndex() + 1,
+      this.summaryDetailPageSize,
+      '',
+      kind === 'available' ? true : null,
+    ).subscribe({
+      next: result => {
+        this.summaryDetailItems.set((Array.isArray(result?.items) ? result.items : []).map(item => ({
+          ...item,
+          requirements: Array.isArray(item.requirements) ? item.requirements : [],
+        })));
+        this.summaryDetailTotalCount.set(result.totalCount);
+        this.summaryDetailLoading.set(false);
+      },
+      error: () => {
+        this.summaryDetailError.set('Could not load matching submissions. Please try again.');
+        this.summaryDetailLoading.set(false);
+      },
+    });
   }
 
   viewClientEnquiry(item: PublicClientEnquiry): void {
     this.selectedClientEnquiry.set(item);
     if (this.clientEnquiryDetails) {
       this.clientEnquiryDetailsRef = this.dialog.open(this.clientEnquiryDetails, {
-        width: '760px',
+        width: '520px',
         maxWidth: '95vw',
-        panelClass: 'public-submission-dialog',
+        maxHeight: 'calc(100vh - 48px)',
         ariaLabel: 'Manpower Requirement Details',
       });
     }
@@ -99,7 +198,6 @@ export class PublicSubmissionsComponent {
     this.dialog.open(PublicClientEnquiryEditDialogComponent, {
       width: '760px',
       maxWidth: '95vw',
-      panelClass: 'public-submission-dialog',
       data: item,
       ariaLabel: `Edit manpower requirement for ${item.companyName}`,
     }).afterClosed().subscribe((updated: PublicClientEnquiry | undefined) => {
@@ -110,6 +208,7 @@ export class PublicSubmissionsComponent {
       if (this.selectedClientEnquiry()?.id === updated.id) {
         this.selectedClientEnquiry.set(updated);
       }
+      this.loadSummary();
       this.load();
     });
   }
@@ -140,6 +239,7 @@ export class PublicSubmissionsComponent {
         if (this.clientEnquiries().length === 1 && this.clientPageIndex() > 0) {
           this.clientPageIndex.update(index => index - 1);
         }
+        this.loadSummary();
         this.load();
       },
       error: () => {
@@ -157,7 +257,6 @@ export class PublicSubmissionsComponent {
       this.employeeApplicationDetailsRef = this.dialog.open(this.employeeApplicationDetails, {
         width: '760px',
         maxWidth: '95vw',
-        panelClass: 'public-submission-dialog',
         ariaLabel: 'Candidate Application Details',
       });
     }
@@ -167,7 +266,6 @@ export class PublicSubmissionsComponent {
     this.dialog.open(PublicEmployeeApplicationEditDialogComponent, {
       width: '760px',
       maxWidth: '95vw',
-      panelClass: 'public-submission-dialog',
       data: item,
       ariaLabel: `Edit application for ${item.fullName}`,
     }).afterClosed().subscribe((updated: PublicEmployeeApplication | undefined) => {
@@ -526,6 +624,7 @@ export class PublicSubmissionsComponent {
       }
 
       this.error.set('');
+      this.loadSummary();
       this.load();
       this.loadClientLocations();
       if (skipped) {
@@ -679,6 +778,7 @@ export class PublicSubmissionsComponent {
       });
       return;
     }
+
     this.service.getEmployeeApplications(
       this.employeePageIndex() + 1,
       this.employeePageSize(),
@@ -693,6 +793,25 @@ export class PublicSubmissionsComponent {
       error: () => {
         this.error.set('Could not load public submissions.');
         this.loading.set(false);
+      },
+    });
+  }
+
+  private loadSummary(): void {
+    this.summaryLoading.set(true);
+    this.summaryError.set('');
+    forkJoin({
+      total: this.service.getClientEnquiries(1, 1),
+      requirements: this.service.getClientEnquiries(1, 1, '', true),
+    }).subscribe({
+      next: ({ total, requirements }) => {
+        this.summaryTotalCount.set(total.totalCount);
+        this.summaryRequirementsCount.set(requirements.totalCount);
+        this.summaryLoading.set(false);
+      },
+      error: () => {
+        this.summaryError.set('Could not load Public Submissions summary.');
+        this.summaryLoading.set(false);
       },
     });
   }

@@ -16,6 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { PermissionsService } from '../../core/permissions.service';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
 import { AppDatePipe } from '../../core/app-date.pipe';
@@ -69,6 +70,7 @@ const REPORT_METRIC_STYLES: Record<string, ReportMetricStyle> = {
     MatInputModule,
     MatPaginatorModule,
     MatSelectModule,
+    SearchableDropdownModule,
     ReactiveFormsModule,
   ],
   templateUrl: './operations-management.component.html',

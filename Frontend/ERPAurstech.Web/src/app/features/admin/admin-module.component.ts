@@ -7,10 +7,11 @@ import { catchError, map, of, switchMap } from 'rxjs';
 import { AdminModulesService } from '../../core/admin-modules.service';
 import { AdminModuleSummary, PermissionMatrix } from '../../core/admin-modules.models';
 import { AppDatePipe } from '../../core/app-date.pipe';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 
 @Component({
   selector: 'app-admin-module',
-  imports: [AppDatePipe, MatButtonModule, MatIconModule, RouterLink],
+  imports: [AppDatePipe, MatButtonModule, MatIconModule, RouterLink, SearchableDropdownModule],
   templateUrl: './admin-module.component.html',
   styleUrl: './admin-module.component.scss',
 })

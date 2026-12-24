@@ -10,7 +10,7 @@
     .external-label {
       display: block;
       margin-bottom: var(--app-space-1, 0.25rem);
-      color: var(--app-label-color, #536178);
+      color: var(--app-label-color, var(--info));
       font-size: var(--app-label-font-size, 0.78rem);
       font-weight: var(--app-label-font-weight, 650);
     }
