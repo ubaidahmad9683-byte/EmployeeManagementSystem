@@ -31,8 +31,8 @@
         <option>Draft</option><option>Generated</option><option>Sent</option><option>Partially Paid</option>
       </select>
     </label>
-    <app-date-input label="From Date" [(ngModel)]="fromDate" />
-    <app-date-input label="To Date" [(ngModel)]="toDate" [min]="fromDate" />
+    <app-date-input class="filter-from-date" label="From Date" [(ngModel)]="fromDate" />
+    <app-date-input class="filter-to-date" label="To Date" [(ngModel)]="toDate" [min]="fromDate" />
     <div class="filter-actions">
       <button mat-flat-button color="primary" type="button" (click)="loadInvoices(1)">
         <mat-icon>search</mat-icon>Search
