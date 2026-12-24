@@ -3,9 +3,9 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const frontendDirectory = path.resolve(__dirname, "../../Frontend/ERPAurstech.Web");
-const buildResult = spawnSync("npm", ["run", "build"], {
+const angularCli = path.join(frontendDirectory, "node_modules", "@angular", "cli", "bin", "ng.js");
+const buildResult = spawnSync(process.execPath, [angularCli, "build"], {
   cwd: frontendDirectory,
-  shell: process.platform === "win32",
   stdio: "inherit",
 });
 
