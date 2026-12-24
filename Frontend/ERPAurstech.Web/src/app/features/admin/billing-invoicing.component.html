@@ -289,33 +289,4 @@
       }
     </aside>
   </div>
-
-  <section class="examples-grid" aria-label="Implementation examples">
-    <article class="example-card">
-      <h2>Angular (TypeScript) – Invoice Component (Simplified)</h2>
-      <pre><code>export class BillingComponent &#123;
-  invoices: any[] = [];
-
-  createInvoice() &#123;
-    // Open create form and save invoice
-  &#125;
-
-  viewInvoice(id: number) &#123;
-    this.router.navigate(['/billing-invoicing/view', id]);
-  &#125;
-&#125;</code></pre>
-    </article>
-    <article class="example-card">
-      <h2>C# API – Get Invoices (Example)</h2>
-      <pre><code>[HttpGet("invoices")]
-public async Task&lt;IActionResult&gt; GetInvoices()
-&#123;
-    var data = await _context.Invoices
-        .Include(x =&gt; x.Client)
-        .OrderByDescending(x =&gt; x.InvoiceDate)
-        .ToListAsync();
-    return Ok(data);
-&#125;</code></pre>
-    </article>
-  </section>
 </main>
