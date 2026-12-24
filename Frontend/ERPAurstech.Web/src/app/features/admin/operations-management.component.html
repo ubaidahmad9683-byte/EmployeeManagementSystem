@@ -19,7 +19,6 @@
               <img src="/treat-logo.png" alt="VTREAT MULTISERVICES PVT. LTD.">
             }
             <div>
-              <p class="eyebrow">Administration</p>
               <h1>{{ title() }}</h1>
               <p>{{ description() }}</p>
             </div>
@@ -105,6 +104,51 @@
             <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || loading()">Save</button>
           </div>
         </form>
+      </ng-template>
+
+      <ng-template #reportInvoiceDialog>
+        <section class="report-invoice-dialog" aria-label="Invoices">
+          <div class="report-invoice-dialog-heading">
+            <div>
+              <h2 id="report-invoice-dialog-title">Invoices</h2>
+              <p>View and manage all issued invoices.</p>
+            </div>
+            <button mat-icon-button type="button" aria-label="Close invoices" mat-dialog-close>
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+
+          @if (loading()) {
+            <div class="empty" role="status">Loading invoices...</div>
+          } @else if (relatedRecords().length === 0) {
+            <div class="empty">No invoices found.</div>
+          } @else {
+            <div class="report-invoice-table-wrap">
+              <table class="report-invoice-table">
+                <thead>
+                  <tr>
+                    <th>Invoice No</th>
+                    <th>Client</th>
+                    <th>Date</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (invoice of relatedRecords(); track invoice.id) {
+                    <tr>
+                      <td><strong>{{ invoice.invoiceNumber || invoice.id }}</strong></td>
+                      <td>{{ invoice.clientName || '—' }}</td>
+                      <td>{{ invoice.invoiceDate | appDate }}</td>
+                      <td>{{ invoice.totalAmount }} {{ invoice.currencyCode }}</td>
+                      <td><span class="status-pill">{{ invoice.status }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
       </ng-template>
 
       @if (moduleKey() === 'attendance-management') {
@@ -310,7 +354,16 @@
         } @else {
           <section class="report-metrics-grid" aria-label="Cross-module operational totals">
             @for (record of records(); track record.id) {
-              <article [class]="'report-metric-card ' + record.tone">
+              <article
+                [class]="'report-metric-card ' + record.tone"
+                [class.clickable]="record.id === 'invoices'"
+                [attr.role]="record.id === 'invoices' ? 'button' : null"
+                [attr.tabindex]="record.id === 'invoices' ? 0 : null"
+                [attr.aria-label]="record.id === 'invoices' ? 'Open invoices dialog' : null"
+                (click)="record.id === 'invoices' ? openReportInvoiceDialog(record) : null"
+                (keydown.enter)="record.id === 'invoices' ? openReportInvoiceDialog(record) : null"
+                (keydown.space)="record.id === 'invoices' ? openReportInvoiceDialog(record) : null"
+              >
                 <span class="report-metric-icon"><mat-icon>{{ record.metricIcon }}</mat-icon></span>
                 <div class="report-metric-copy">
                   <span>{{ record.metricLabel }}</span>

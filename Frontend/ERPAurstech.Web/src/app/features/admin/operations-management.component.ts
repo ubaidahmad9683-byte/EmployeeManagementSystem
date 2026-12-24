@@ -78,6 +78,7 @@ const REPORT_METRIC_STYLES: Record<string, ReportMetricStyle> = {
 })
 export class OperationsManagementComponent {
   @ViewChild('editorForm') private editorForm!: TemplateRef<unknown>;
+  @ViewChild('reportInvoiceDialog') private reportInvoiceDialog!: TemplateRef<unknown>;
 
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
@@ -87,6 +88,7 @@ export class OperationsManagementComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private editorDialogRef: MatDialogRef<unknown> | null = null;
+  private reportInvoiceDialogRef: MatDialogRef<unknown> | null = null;
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly editorOpen = signal(false);
@@ -291,6 +293,23 @@ export class OperationsManagementComponent {
     this.relatedKind.set('invoices');
     this.relatedTitle.set('Invoices');
     this.loadRelated('/api/v1/admin/invoices');
+  }
+
+  openReportInvoiceDialog(record: any): void {
+    if (record?.id !== 'invoices' || this.reportInvoiceDialogRef) return;
+    this.showInvoices();
+    this.reportInvoiceDialogRef = this.dialog.open(this.reportInvoiceDialog, {
+      ariaLabelledBy: 'report-invoice-dialog-title',
+      width: 'min(960px, 94vw)',
+      maxWidth: '94vw',
+    });
+    const dialogRef = this.reportInvoiceDialogRef;
+    dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.reportInvoiceDialogRef === dialogRef) {
+        this.reportInvoiceDialogRef = null;
+        this.relatedKind.set('');
+      }
+    });
   }
 
   showPayments(invoice: any): void {
