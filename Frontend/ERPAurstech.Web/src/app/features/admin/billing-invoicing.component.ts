@@ -17,6 +17,7 @@ import {
 import { BillingInvoicingService } from '../../core/billing-invoicing.service';
 import { EmployeeCrmService } from '../../core/employee-crm.service';
 import { EmployeeSummary } from '../../core/employee-crm.models';
+import { AppDateInputComponent } from '../../core/app-date-input.component';
 
 interface InvoiceEditorLine {
   serviceName: string;
@@ -28,7 +29,7 @@ interface InvoiceEditorLine {
 @Component({
   selector: 'app-billing-invoicing',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatButtonModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatButtonModule, MatIconModule, AppDateInputComponent],
   templateUrl: './billing-invoicing.component.html',
   styleUrl: './billing-invoicing.component.scss',
 })

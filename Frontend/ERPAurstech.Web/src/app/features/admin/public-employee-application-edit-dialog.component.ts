@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
+import { AppDateInputComponent } from '../../core/app-date-input.component';
 import { PublicEmployeeApplication } from '../../core/public-submissions.models';
 import { PublicSubmissionsService } from '../../core/public-submissions.service';
 
@@ -29,6 +30,7 @@ import { PublicSubmissionsService } from '../../core/public-submissions.service'
     MatInputModule,
     MatSelectModule,
     SearchableDropdownModule,
+    AppDateInputComponent,
     ReactiveFormsModule,
   ],
   templateUrl: './public-employee-application-edit-dialog.component.html',

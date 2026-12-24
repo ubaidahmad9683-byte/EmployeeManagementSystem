@@ -31,8 +31,8 @@
         <option>Draft</option><option>Generated</option><option>Sent</option><option>Partially Paid</option>
       </select>
     </label>
-    <label>From Date<input type="date" [(ngModel)]="fromDate"></label>
-    <label>To Date<input type="date" [(ngModel)]="toDate" [min]="fromDate"></label>
+    <app-date-input label="From Date" [(ngModel)]="fromDate" />
+    <app-date-input label="To Date" [(ngModel)]="toDate" [min]="fromDate" />
     <div class="filter-actions">
       <button mat-flat-button color="primary" type="button" (click)="loadInvoices(1)">
         <mat-icon>search</mat-icon>Search
@@ -69,15 +69,9 @@
             <label>Project
               <input type="text" [(ngModel)]="billingProjectName" placeholder="Enter project name">
             </label>
-            <label>Billing Period Start <span class="required">*</span>
-              <input type="date" [(ngModel)]="billingPeriodStart">
-            </label>
-            <label>Billing Period End <span class="required">*</span>
-              <input type="date" [(ngModel)]="billingPeriodEnd" [min]="billingPeriodStart">
-            </label>
-            <label>Billing Date <span class="required">*</span>
-              <input type="date" [(ngModel)]="billingDate">
-            </label>
+            <app-date-input label="Billing Period Start" [required]="true" [(ngModel)]="billingPeriodStart" />
+            <app-date-input label="Billing Period End" [required]="true" [(ngModel)]="billingPeriodEnd" [min]="billingPeriodStart" />
+            <app-date-input label="Billing Date" [required]="true" [(ngModel)]="billingDate" />
             <label>Currency
               <select [(ngModel)]="billingCurrencyCode">
                 <option value="INR">INR</option>
@@ -181,12 +175,8 @@
                 }
               </select>
             </label>
-            <label>Invoice Date <span class="required">*</span>
-              <input type="date" [(ngModel)]="invoiceDate" (change)="updateDueDate()">
-            </label>
-            <label>Due Date <span class="required">*</span>
-              <input type="date" [(ngModel)]="dueDate" [min]="invoiceDate">
-            </label>
+            <app-date-input label="Invoice Date" [required]="true" [(ngModel)]="invoiceDate" (ngModelChange)="updateDueDate()" />
+            <app-date-input label="Due Date" [required]="true" [(ngModel)]="dueDate" [min]="invoiceDate" />
             <label>Payment Terms
               <select [(ngModel)]="paymentTermsDays" (change)="updateDueDate()">
                 <option [ngValue]="0">Due on Receipt</option>
