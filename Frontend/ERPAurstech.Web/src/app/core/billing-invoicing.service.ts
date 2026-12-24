@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 export interface BillingDashboard {
   draftBillings: number;
@@ -72,6 +72,9 @@ export interface BillingDraftInput {
   discountValue: number;
   taxRuleId: string | null;
   lines: BillingLineInput[];
+  projectName?: string;
+  employeeId?: string | null;
+  manpowerRequirementId?: string | null;
 }
 
 export interface BillingSummary {
@@ -209,6 +212,14 @@ export interface PagedResult<T> {
   totalCount: number;
 }
 
+export interface ManpowerOption {
+  id: string;
+  title: string;
+  clientName: string | null;
+  location: string | null;
+  status: string;
+}
+
 export interface PaymentInput {
   amount: number;
   paymentDate: string;
@@ -259,6 +270,12 @@ export class BillingInvoicingService {
 
   getClients(): Observable<BillingClientOption[]> {
     return this.http.get<BillingClientOption[]>(`${this.baseUrl}/billing/clients`);
+  }
+
+  getManpowerOptions(): Observable<ManpowerOption[]> {
+    return this.http.get<ManpowerOption[] | PagedResult<ManpowerOption>>(
+      `${this.baseUrl}/manpower`,
+    ).pipe(map(value => Array.isArray(value) ? value : value.items));
   }
 
   getTaxRules(activeOnly = true): Observable<BillingTaxRule[]> {

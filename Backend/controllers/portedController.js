@@ -1,4 +1,5 @@
 const pool = require("../config/database");
+const crypto = require("node:crypto");
 
 const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const builtInRoles = new Set([
@@ -591,6 +592,174 @@ async function listEmployeeApplications(req, res, next) {
   } catch (error) { next(error); }
 }
 
+async function createInvoice(req, res, next) {
+  const connection = await pool.getConnection();
+  try {
+    const body = req.body || {};
+    const billingRecordId = String(body.billingRecordId || "");
+    if (!billingRecordId || !body.invoiceDate || !body.dueDate) {
+      return res.status(400).json({ error: "Billing record, invoice date, and due date are required." });
+    }
+    if (body.dueDate < body.invoiceDate) {
+      return res.status(400).json({ error: "Due date must not be before invoice date." });
+    }
+
+    await connection.beginTransaction();
+    const [billingRows] = await connection.execute(
+      "SELECT * FROM `BillingRecords` WHERE Id = ? LIMIT 1",
+      [billingRecordId],
+    );
+    if (!billingRows.length) {
+      await connection.rollback();
+      return res.status(400).json({ error: "The selected billing record could not be found." });
+    }
+    const billing = billingRows[0];
+    const [clientRows] = await connection.execute(
+      "SELECT Id, CompanyName, CompanyAddress, GSTNumber FROM `Clients` WHERE Id = ? LIMIT 1",
+      [billing.ClientId],
+    );
+    const client = clientRows[0] || {};
+    const lines = Array.isArray(body.lines) && body.lines.length
+      ? body.lines
+      : [{
+          serviceName: "Billing Services",
+          description: billing.ServiceDescription || "Billing services",
+          quantity: 1,
+          unit: "Unit",
+          unitRate: Number(billing.GrandTotal || 0),
+          discountAmount: 0,
+          taxRuleId: body.taxRuleId || billing.TaxRuleId || null,
+        }];
+    let subtotal = 0;
+    let discountTotal = 0;
+    const taxRate = Number(billing.IntegratedTaxPercentage || 0)
+      || Number(billing.CentralTaxPercentage || 0) + Number(billing.StateTaxPercentage || 0);
+    const calculatedLines = lines.map((line, index) => {
+      const quantity = Number(line.quantity || 0);
+      const unitRate = Number(line.unitRate || 0);
+      const discount = Number(line.discountAmount || 0);
+      const lineSubtotal = quantity * unitRate;
+      subtotal += lineSubtotal;
+      discountTotal += discount;
+      const taxable = Math.max(0, lineSubtotal - discount);
+      const lineTax = taxable * taxRate / 100;
+      return {
+        ...line,
+        index,
+        quantity,
+        unitRate,
+        discount,
+        lineSubtotal,
+        lineTax,
+        lineTotal: taxable + lineTax,
+      };
+    });
+    const taxableAmount = Math.max(0, subtotal - discountTotal);
+    const taxTotal = taxableAmount * taxRate / 100;
+    const totalAmount = taxableAmount + taxTotal;
+    const [countRows] = await connection.execute("SELECT COUNT(*) AS total FROM `Invoices`");
+    const invoiceNumber = `INV-${new Date().getUTCFullYear()}-${String(Number(countRows[0]?.total || 0) + 1).padStart(6, "0")}`;
+    const invoiceId = crypto.randomUUID();
+
+    await connection.execute(
+      `INSERT INTO \`Invoices\`
+       (Id, InvoiceNumber, ClientId, BillingRecordId, InvoiceDate, DueDate, PeriodStart, PeriodEnd,
+        CurrencyCode, ClientAddressSnapshot, ClientGstNumberSnapshot, PlaceOfSupply, InvoiceType,
+        TaxRuleId, TaxRuleNameSnapshot, TaxRuleCodeSnapshot, SellerStateCodeSnapshot,
+        CentralTaxPercentage, StateTaxPercentage, IntegratedTaxPercentage, Subtotal, TaxTotal,
+        DiscountTotal, TaxableAmount, CgstAmount, SgstAmount, IgstAmount, TotalAmount, Status,
+        CreatedByUserId)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        invoiceId,
+        invoiceNumber,
+        billing.ClientId,
+        billingRecordId,
+        body.invoiceDate,
+        body.dueDate,
+        billing.PeriodStart,
+        billing.PeriodEnd,
+        String(body.currencyCode || billing.CurrencyCode || "INR"),
+        client.CompanyAddress || "",
+        client.GSTNumber || null,
+        String(body.placeOfSupply || billing.PlaceOfSupply || ""),
+        String(body.invoiceType || "Tax Invoice"),
+        body.taxRuleId || billing.TaxRuleId || null,
+        billing.TaxRuleNameSnapshot || null,
+        billing.TaxRuleCodeSnapshot || null,
+        billing.SellerStateCodeSnapshot || null,
+        Number(billing.CentralTaxPercentage || 0),
+        Number(billing.StateTaxPercentage || 0),
+        Number(billing.IntegratedTaxPercentage || 0),
+        subtotal,
+        taxTotal,
+        discountTotal,
+        taxableAmount,
+        taxTotal / 2,
+        taxTotal / 2,
+        taxRate > 0 && Number(billing.IntegratedTaxPercentage || 0) > 0 ? taxTotal : 0,
+        totalAmount,
+        "Draft",
+        req.user.sub,
+      ],
+    );
+
+    for (const line of calculatedLines) {
+      await connection.execute(
+        `INSERT INTO \`InvoiceDetails\`
+         (Id, InvoiceId, ServiceName, Description, Quantity, Unit, SortOrder, UnitRate,
+          DiscountAmount, TaxRuleId, TaxRuleNameSnapshot, TaxRuleCodeSnapshot, TaxRate,
+          CentralTaxPercentage, StateTaxPercentage, IntegratedTaxPercentage, LineSubtotal,
+          LineTax, CgstAmount, SgstAmount, IgstAmount, LineTotal)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          crypto.randomUUID(),
+          invoiceId,
+          String(line.serviceName || "Billing Service").slice(0, 160),
+          String(line.description || "").slice(0, 500),
+          line.quantity,
+          String(line.unit || "Unit").slice(0, 32),
+          line.index,
+          line.unitRate,
+          line.discount,
+          line.taxRuleId || null,
+          taxRate,
+          Number(billing.CentralTaxPercentage || 0),
+          Number(billing.StateTaxPercentage || 0),
+          Number(billing.IntegratedTaxPercentage || 0),
+          line.lineSubtotal,
+          line.lineTax,
+          line.lineTax / 2,
+          line.lineTax / 2,
+          Number(billing.IntegratedTaxPercentage || 0) > 0 ? line.lineTax : 0,
+          line.lineTotal,
+        ],
+      );
+    }
+    await connection.commit();
+    res.status(201).json({
+      id: invoiceId,
+      invoiceNumber,
+      clientId: billing.ClientId,
+      clientName: client.CompanyName || "",
+      billingRecordId,
+      invoiceDate: body.invoiceDate,
+      dueDate: body.dueDate,
+      currencyCode: String(body.currencyCode || billing.CurrencyCode || "INR"),
+      subtotal,
+      taxTotal,
+      discountTotal,
+      totalAmount,
+      status: "Draft",
+    });
+  } catch (error) {
+    await connection.rollback().catch(() => {});
+    next(error);
+  } finally {
+    connection.release();
+  }
+}
+
 async function listInvoices(req, res, next) {
   try {
     const page = Math.max(Number(req.query.page) || 1, 1);
@@ -768,6 +937,151 @@ async function listApprovers(req, res, next) {
     }));
     res.json({ approvers, employees });
   } catch (error) { next(error); }
+}
+
+async function createBilling(req, res, next) {
+  const connection = await pool.getConnection();
+  try {
+    const body = req.body || {};
+    const clientId = String(body.clientId || "");
+    const periodStart = String(body.periodStart || "");
+    const periodEnd = String(body.periodEnd || "");
+    const billingDate = String(body.billingDate || "");
+    if (!clientId || !periodStart || !periodEnd || !billingDate) {
+      return res.status(400).json({ error: "Client, billing period, and billing date are required." });
+    }
+    if (periodEnd < periodStart) {
+      return res.status(400).json({ error: "Billing period end must not be before its start." });
+    }
+
+    await connection.beginTransaction();
+    const [clientRows] = await connection.execute(
+      "SELECT Id, CompanyAddress, CompanyName FROM `Clients` WHERE Id = ? LIMIT 1",
+      [clientId],
+    );
+    if (!clientRows.length) {
+      await connection.rollback();
+      return res.status(400).json({ error: "The selected client could not be found." });
+    }
+    const client = clientRows[0];
+    let taxRule = null;
+    if (body.taxRuleId) {
+      const [taxRows] = await connection.execute(
+        "SELECT * FROM `BillingTaxRules` WHERE Id = ? AND IsActive = 1 LIMIT 1",
+        [body.taxRuleId],
+      );
+      taxRule = taxRows[0] || null;
+    }
+
+    const lines = Array.isArray(body.lines) ? body.lines : [];
+    const subtotal = lines.reduce((sum, line) => {
+      const quantity = Number(line.quantity || 0);
+      const rate = Number(line.unitRate || 0);
+      return sum + quantity * rate;
+    }, 0);
+    const discountValue = Number(body.discountValue || 0);
+    const discountAmount = body.discountType === "Percentage"
+      ? subtotal * Math.min(100, Math.max(0, discountValue)) / 100
+      : Math.min(subtotal, Math.max(0, discountValue));
+    const taxable = subtotal - discountAmount;
+    const taxRate = taxRule
+      ? Number(taxRule.IntegratedTaxPercentage || 0)
+        || Number(taxRule.CentralTaxPercentage || 0) + Number(taxRule.StateTaxPercentage || 0)
+      : 0;
+    const taxAmount = taxable * taxRate / 100;
+    const grandTotal = taxable + taxAmount;
+    const [countRows] = await connection.execute(
+      "SELECT COUNT(*) AS total FROM `BillingRecords`",
+    );
+    const billingNumber = `BILL-${new Date().getUTCFullYear()}-${String(Number(countRows[0]?.total || 0) + 1).padStart(5, "0")}`;
+    const billingId = crypto.randomUUID();
+    await connection.execute(
+      `INSERT INTO \`BillingRecords\`
+       (Id, BillingNumber, ClientId, ClientLocation, PlaceOfSupply, PeriodStart, PeriodEnd,
+        BillingDate, CurrencyCode, ServiceDetails, ServiceDescription, DiscountType,
+        DiscountValue, Subtotal, DiscountAmount, TaxAmount, GrandTotal, TaxRuleId,
+        TaxRuleNameSnapshot, TaxRuleCodeSnapshot, CentralTaxPercentage, StateTaxPercentage,
+        IntegratedTaxPercentage, Status, CreatedByUserId, IsActive)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        billingId,
+        billingNumber,
+        clientId,
+        client.CompanyAddress || "",
+        String(body.placeOfSupply || client.CompanyAddress || ""),
+        periodStart,
+        periodEnd,
+        billingDate,
+        String(body.currencyCode || "INR"),
+        String(body.serviceDetails || "Billing services").slice(0, 2000),
+        String(body.serviceDescription || "").slice(0, 2000),
+        body.discountType === "Percentage" ? "Percentage" : "Fixed",
+        discountValue,
+        subtotal,
+        discountAmount,
+        taxAmount,
+        grandTotal,
+        body.taxRuleId || null,
+        taxRule?.Name || null,
+        taxRule?.Code || null,
+        taxRule ? Number(taxRule.CentralTaxPercentage || 0) : 0,
+        taxRule ? Number(taxRule.StateTaxPercentage || 0) : 0,
+        taxRule ? Number(taxRule.IntegratedTaxPercentage || 0) : 0,
+        "Draft",
+        req.user.sub,
+        1,
+      ],
+    );
+
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      const quantity = Number(line.quantity || 0);
+      const unitRate = Number(line.unitRate || 0);
+      const lineAmount = quantity * unitRate;
+      if (quantity <= 0 || unitRate < 0) continue;
+      await connection.execute(
+        `INSERT INTO \`BillingDetails\`
+         (Id, BillingRecordId, LineType, JobRole, EmployeeCount, WorkingDays, Description,
+          Quantity, Unit, UnitRate, DiscountAmount, LineAmount, TaxRate, IsActive, IsDeleted)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 1, 0)`,
+        [
+          crypto.randomUUID(),
+          billingId,
+          line.lineType === "Manpower" ? "Manpower" : "Additional",
+          line.jobRole || null,
+          line.employeeCount ? Number(line.employeeCount) : null,
+          line.workingDays ? Number(line.workingDays) : null,
+          String(line.description || "").slice(0, 500),
+          quantity,
+          String(line.unit || "Unit").slice(0, 32),
+          unitRate,
+          lineAmount,
+          taxRate,
+        ],
+      );
+    }
+    await connection.commit();
+    res.status(201).json({
+      id: billingId,
+      billingNumber,
+      clientId,
+      clientName: client.CompanyName || "",
+      periodStart,
+      periodEnd,
+      billingDate,
+      currencyCode: String(body.currencyCode || "INR"),
+      subtotal,
+      discountAmount,
+      taxAmount,
+      grandTotal,
+      status: "Draft",
+    });
+  } catch (error) {
+    await connection.rollback().catch(() => {});
+    next(error);
+  } finally {
+    connection.release();
+  }
 }
 
 async function listBillings(req, res, next) {
@@ -961,4 +1275,4 @@ async function currentPermissions(req, res, next) {
   } catch (error) { next(error); }
 }
 
-module.exports = { list, listAdminUsers, getAdminUser, listAdminRoles, listSafetySlips, listPerformanceSheets, listReferrals, listBy, getById, getClientApplication, getByKey, insert, insertFor, update, remove, activate, deactivate, notImplemented, permissionMatrix, updatePermission, currentPermissions, listClientEnquiries, listClientEnquiryLocations, listEmployeeApplications, listInvoices, listApplications, listApprovers, listBillings, listReviewerDirectory, manpowerOverview, manpowerAvailability };
+module.exports = { list, listAdminUsers, getAdminUser, listAdminRoles, listSafetySlips, listPerformanceSheets, listReferrals, listBy, getById, getClientApplication, getByKey, insert, insertFor, update, remove, activate, deactivate, notImplemented, permissionMatrix, updatePermission, currentPermissions, listClientEnquiries, listClientEnquiryLocations, listEmployeeApplications, createInvoice, listInvoices, listApplications, listApprovers, createBilling, listBillings, listReviewerDirectory, manpowerOverview, manpowerAvailability };

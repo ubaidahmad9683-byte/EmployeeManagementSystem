@@ -1,9 +1,14 @@
 <main class="billing-page">
   <header class="page-header">
     <h1><mat-icon>receipt_long</mat-icon>Billing &amp; Invoicing</h1>
-    <button mat-flat-button color="primary" type="button" (click)="showForm.set(true)">
-      <mat-icon>add</mat-icon>Create Invoice
-    </button>
+    <div class="page-actions">
+      <button mat-flat-button color="primary" type="button" (click)="openGenerateInvoice()">
+        <mat-icon>request_quote</mat-icon>Generate Invoice
+      </button>
+      <button mat-stroked-button type="button" (click)="openCreateBilling()">
+        <mat-icon>post_add</mat-icon>Create Billing
+      </button>
+    </div>
   </header>
 
   @if (error()) {
@@ -40,9 +45,130 @@
 
   <div class="workspace-grid" [class.with-detail]="!!selectedInvoice()">
     <div class="invoice-workspace">
-      @if (showForm()) {
+      @if (showCreateBilling()) {
+        <section class="billing-editor panel">
+          <div class="editor-heading">
+            <div>
+              <h2>Create Billing</h2>
+              <p>Create a billing record with client, project, manpower, billing period, and totals.</p>
+            </div>
+            <button type="button" class="icon-button" aria-label="Close create billing" (click)="closeBillingForms()">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+
+          <div class="form-grid create-billing-grid">
+            <label>Client <span class="required">*</span>
+              <select [(ngModel)]="billingClientId">
+                <option value="">Select client</option>
+                @for (client of clients(); track client.id) {
+                  <option [value]="client.id">{{ client.companyName }}</option>
+                }
+              </select>
+            </label>
+            <label>Project
+              <input type="text" [(ngModel)]="billingProjectName" placeholder="Enter project name">
+            </label>
+            <label>Billing Period Start <span class="required">*</span>
+              <input type="date" [(ngModel)]="billingPeriodStart">
+            </label>
+            <label>Billing Period End <span class="required">*</span>
+              <input type="date" [(ngModel)]="billingPeriodEnd" [min]="billingPeriodStart">
+            </label>
+            <label>Billing Date <span class="required">*</span>
+              <input type="date" [(ngModel)]="billingDate">
+            </label>
+            <label>Currency
+              <select [(ngModel)]="billingCurrencyCode">
+                <option value="INR">INR</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </select>
+            </label>
+            <label>Employee / Manpower
+              <select [(ngModel)]="billingEmployeeId">
+                <option value="">Select employee</option>
+                @for (employee of employees(); track employee.id) {
+                  <option [value]="employee.id">{{ employee.fullName }} · {{ employee.employeeCode }}</option>
+                }
+              </select>
+            </label>
+            <label>Manpower Requirement
+              <select [(ngModel)]="billingManpowerRequirementId">
+                <option value="">Select requirement</option>
+                @for (item of manpowerOptions(); track item.id) {
+                  <option [value]="item.id">{{ item.title }}</option>
+                }
+              </select>
+            </label>
+            <label>Job Role
+              <input type="text" [(ngModel)]="billingJobRole" placeholder="e.g. Technician">
+            </label>
+            <label>Employee Count
+              <input type="number" min="1" [(ngModel)]="billingEmployeeCount">
+            </label>
+            <label>Working Days
+              <input type="number" min="1" [(ngModel)]="billingWorkingDays">
+            </label>
+            <label>Tax
+              <select [(ngModel)]="billingTaxRuleId">
+                <option value="">No tax</option>
+                @for (rule of taxRules(); track rule.id) {
+                  <option [value]="rule.id">{{ rule.name }} · {{ rule.integratedTaxPercentage || rule.centralTaxPercentage + rule.stateTaxPercentage }}%</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          <div class="form-grid create-billing-grid">
+            <label>Quantity <span class="required">*</span>
+              <input type="number" min="0.01" step="0.01" [(ngModel)]="billingQuantity">
+            </label>
+            <label>Billing Unit
+              <input type="text" [(ngModel)]="billingUnit" placeholder="Unit">
+            </label>
+            <label>Billing Rate <span class="required">*</span>
+              <input type="number" min="0" step="0.01" [(ngModel)]="billingUnitRate">
+            </label>
+            <label>Discount Type
+              <select [(ngModel)]="billingDiscountType">
+                <option value="Fixed">Fixed</option>
+                <option value="Percentage">Percentage</option>
+              </select>
+            </label>
+            <label>Discount
+              <input type="number" min="0" step="0.01" [(ngModel)]="billingDiscountValue">
+            </label>
+            <label class="description-field">Billing Description <span class="required">*</span>
+              <input type="text" [(ngModel)]="billingServiceDescription" placeholder="Enter billing details">
+            </label>
+          </div>
+
+          <div class="billing-summary">
+            <div><span>Subtotal</span><strong>{{ money(billingSubtotal, billingCurrencyCode) }}</strong></div>
+            <div><span>Discount</span><strong>{{ money(billingDiscountAmount, billingCurrencyCode) }}</strong></div>
+            <div><span>Tax</span><strong>{{ money(billingTaxAmount, billingCurrencyCode) }}</strong></div>
+            <div class="grand-total"><span>Total Amount</span><strong>{{ money(billingGrandTotal, billingCurrencyCode) }}</strong></div>
+          </div>
+
+          <div class="form-actions">
+            <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="saveBilling()">
+              <mat-icon>save</mat-icon>{{ saving() ? 'Saving…' : 'Save' }}
+            </button>
+            <button mat-stroked-button type="button" (click)="closeBillingForms()">Cancel</button>
+            <button mat-stroked-button type="button" (click)="resetBillingForm()">
+              <mat-icon>refresh</mat-icon>Reset
+            </button>
+          </div>
+        </section>
+      }
+
+      @if (showGenerateInvoice()) {
         <section class="invoice-editor panel">
-          <h2>Create Invoice</h2>
+          <div class="editor-heading">
+            <div><h2>Generate Invoice</h2><p>Select an approved billing record and preview the invoice before saving.</p></div>
+            <button type="button" class="icon-button" aria-label="Close generate invoice" (click)="closeBillingForms()"><mat-icon>close</mat-icon></button>
+          </div>
           @if (!approvedBillings().length) {
             <p class="helper-text">Invoices can be created from approved billing records. No approved billings are currently available.</p>
           }
@@ -95,9 +221,12 @@
           </div>
           <div class="form-actions">
             <button mat-flat-button color="primary" type="button" [disabled]="saving() || !approvedBillings().length" (click)="createInvoice()">
-              <mat-icon>save</mat-icon>{{ saving() ? 'Saving…' : 'Save Invoice' }}
+              <mat-icon>save</mat-icon>{{ saving() ? 'Saving…' : 'Save' }}
             </button>
-            <button mat-stroked-button type="button" (click)="showForm.set(false)">Cancel</button>
+            <button mat-flat-button type="button" [disabled]="saving() || !approvedBillings().length" (click)="generateInvoice(true)">
+              <mat-icon>picture_as_pdf</mat-icon>Generate Invoice
+            </button>
+            <button mat-stroked-button type="button" (click)="closeBillingForms()">Cancel</button>
           </div>
         </section>
       }

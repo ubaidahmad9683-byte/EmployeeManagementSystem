@@ -7,12 +7,16 @@ import { MatIconModule } from '@angular/material/icon';
 import {
   BillingClientOption,
   BillingSummary,
+  BillingTaxRule,
   InvoiceDetail,
   InvoiceDraftInput,
   InvoiceLineInput,
   InvoiceSummary,
+  ManpowerOption,
 } from '../../core/billing-invoicing.service';
 import { BillingInvoicingService } from '../../core/billing-invoicing.service';
+import { EmployeeCrmService } from '../../core/employee-crm.service';
+import { EmployeeSummary } from '../../core/employee-crm.models';
 
 interface InvoiceEditorLine {
   serviceName: string;
@@ -30,16 +34,21 @@ interface InvoiceEditorLine {
 })
 export class BillingInvoicingComponent implements OnInit {
   private readonly api = inject(BillingInvoicingService);
+  private readonly employeeApi = inject(EmployeeCrmService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly clients = signal<BillingClientOption[]>([]);
   readonly approvedBillings = signal<BillingSummary[]>([]);
   readonly invoices = signal<InvoiceSummary[]>([]);
+  readonly taxRules = signal<BillingTaxRule[]>([]);
+  readonly employees = signal<EmployeeSummary[]>([]);
+  readonly manpowerOptions = signal<ManpowerOption[]>([]);
   readonly selectedInvoice = signal<InvoiceDetail | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
-  readonly showForm = signal(true);
+  readonly showGenerateInvoice = signal(false);
+  readonly showCreateBilling = signal(false);
   readonly totalCount = signal(0);
   readonly page = signal(1);
 
@@ -53,6 +62,24 @@ export class BillingInvoicingComponent implements OnInit {
   dueDate = '';
   paymentTermsDays = 15;
   lines: InvoiceEditorLine[] = [this.emptyLine()];
+  billingClientId = '';
+  billingProjectName = '';
+  billingPeriodStart = '';
+  billingPeriodEnd = '';
+  billingDate = this.today();
+  billingCurrencyCode = 'INR';
+  billingServiceDescription = '';
+  billingDiscountType: 'Percentage' | 'Fixed' = 'Fixed';
+  billingDiscountValue = 0;
+  billingTaxRuleId = '';
+  billingEmployeeId = '';
+  billingManpowerRequirementId = '';
+  billingJobRole = '';
+  billingEmployeeCount = 1;
+  billingWorkingDays = 1;
+  billingQuantity = 1;
+  billingUnit = 'Unit';
+  billingUnitRate = 0;
   readonly pageSize = 8;
 
   ngOnInit(): void {
@@ -69,6 +96,18 @@ export class BillingInvoicingComponent implements OnInit {
     this.api.getClients().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: clients => this.clients.set(clients.map(client => this.normalizeClient(client))),
       error: error => this.setError(error, 'Client options could not be loaded.'),
+    });
+    this.api.getTaxRules(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: rules => this.taxRules.set(rules),
+      error: () => this.taxRules.set([]),
+    });
+    this.employeeApi.searchEmployees('', '', 1, 100).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => this.employees.set(result.items || []),
+      error: () => this.employees.set([]),
+    });
+    this.api.getManpowerOptions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: items => this.manpowerOptions.set(items),
+      error: () => this.manpowerOptions.set([]),
     });
     this.api.getBillings(1, 100, '', '', '', 'newest')
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -106,7 +145,141 @@ export class BillingInvoicingComponent implements OnInit {
     this.loadInvoices(1);
   }
 
-  createInvoice(): void {
+  openGenerateInvoice(): void {
+    this.showGenerateInvoice.set(true);
+    this.showCreateBilling.set(false);
+  }
+
+  openCreateBilling(): void {
+    this.showCreateBilling.set(true);
+    this.showGenerateInvoice.set(false);
+    this.error.set('');
+  }
+
+  closeBillingForms(): void {
+    this.showCreateBilling.set(false);
+    this.showGenerateInvoice.set(false);
+  }
+
+  resetBillingForm(): void {
+    this.billingClientId = '';
+    this.billingProjectName = '';
+    this.billingPeriodStart = '';
+    this.billingPeriodEnd = '';
+    this.billingDate = this.today();
+    this.billingCurrencyCode = 'INR';
+    this.billingServiceDescription = '';
+    this.billingDiscountType = 'Fixed';
+    this.billingDiscountValue = 0;
+    this.billingTaxRuleId = '';
+    this.billingEmployeeId = '';
+    this.billingManpowerRequirementId = '';
+    this.billingJobRole = '';
+    this.billingEmployeeCount = 1;
+    this.billingWorkingDays = 1;
+    this.billingQuantity = 1;
+    this.billingUnit = 'Unit';
+    this.billingUnitRate = 0;
+    this.error.set('');
+  }
+
+  get billingSubtotal(): number {
+    return Number(this.billingQuantity || 0) * Number(this.billingUnitRate || 0);
+  }
+
+  get billingDiscountAmount(): number {
+    if (this.billingDiscountType === 'Percentage') {
+      return this.billingSubtotal * Math.min(100, Math.max(0, Number(this.billingDiscountValue || 0))) / 100;
+    }
+    return Math.min(this.billingSubtotal, Math.max(0, Number(this.billingDiscountValue || 0)));
+  }
+
+  get billingTaxAmount(): number {
+    const rule = this.taxRules().find(item => item.id === this.billingTaxRuleId);
+    if (!rule) return 0;
+    const taxable = this.billingSubtotal - this.billingDiscountAmount;
+    const rate = Number(rule.integratedTaxPercentage || 0)
+      || Number(rule.centralTaxPercentage || 0) + Number(rule.stateTaxPercentage || 0);
+    return taxable * rate / 100;
+  }
+
+  get billingGrandTotal(): number {
+    return this.billingSubtotal - this.billingDiscountAmount + this.billingTaxAmount;
+  }
+
+  saveBilling(): void {
+    if (
+      !this.billingClientId ||
+      !this.billingPeriodStart ||
+      !this.billingPeriodEnd ||
+      this.billingPeriodEnd < this.billingPeriodStart ||
+      !this.billingDate ||
+      !this.billingServiceDescription.trim() ||
+      this.billingQuantity <= 0 ||
+      this.billingUnitRate < 0
+    ) {
+      this.error.set('Complete the required billing fields, dates, description, quantity, and rate.');
+      return;
+    }
+
+    const client = this.clients().find(item => item.id === this.billingClientId);
+    const manpower = this.manpowerOptions().find(item => item.id === this.billingManpowerRequirementId);
+    const employee = this.employees().find(item => item.id === this.billingEmployeeId);
+    const serviceDescription = [
+      this.billingProjectName ? `Project: ${this.billingProjectName}` : '',
+      manpower ? `Manpower: ${manpower.title}` : '',
+      employee ? `Employee: ${employee.fullName}` : '',
+      this.billingJobRole ? `Role: ${this.billingJobRole}` : '',
+      this.billingServiceDescription.trim(),
+    ].filter(Boolean).join(' | ');
+
+    this.saving.set(true);
+    this.error.set('');
+    this.api.createBilling({
+      clientId: this.billingClientId,
+      periodStart: this.billingPeriodStart,
+      periodEnd: this.billingPeriodEnd,
+      billingDate: this.billingDate,
+      currencyCode: this.billingCurrencyCode || 'INR',
+      serviceDetails: this.billingProjectName || 'Billing services',
+      serviceDescription,
+      placeOfSupply: client?.companyAddress || '',
+      discountType: this.billingDiscountType,
+      discountValue: Number(this.billingDiscountValue || 0),
+      taxRuleId: this.billingTaxRuleId || null,
+      projectName: this.billingProjectName,
+      employeeId: this.billingEmployeeId || null,
+      manpowerRequirementId: this.billingManpowerRequirementId || null,
+      lines: [{
+        lineType: this.billingEmployeeId || this.billingManpowerRequirementId ? 'Manpower' : 'Additional',
+        jobRole: this.billingJobRole || null,
+        employeeCount: this.billingEmployeeCount > 0 ? Number(this.billingEmployeeCount) : null,
+        workingDays: this.billingWorkingDays > 0 ? Number(this.billingWorkingDays) : null,
+        description: this.billingServiceDescription.trim(),
+        quantity: Number(this.billingQuantity),
+        unit: this.billingUnit || 'Unit',
+        unitRate: Number(this.billingUnitRate),
+      }],
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.showCreateBilling.set(false);
+        this.resetBillingForm();
+        this.loadOptions();
+        this.loadInvoices(1);
+      },
+      error: error => {
+        this.saving.set(false);
+        this.setError(error, 'The billing record could not be saved.');
+      },
+    });
+  }
+
+  generateInvoice(generate = false): void {
+    this.createInvoice(generate);
+  }
+
+  createInvoice(generate = false): void {
     const billing = this.approvedBillings().find(item => item.id === this.selectedBillingId);
     const validLines = this.lines.filter(line =>
       line.serviceName.trim() && line.description.trim() && line.quantity > 0 && line.unitRate >= 0,
@@ -143,12 +316,23 @@ export class BillingInvoicingComponent implements OnInit {
     this.saving.set(true);
     this.error.set('');
     this.api.createInvoice(input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: invoice => {
         this.saving.set(false);
-        this.showForm.set(false);
+        this.showGenerateInvoice.set(false);
         this.selectedBillingId = '';
         this.lines = [this.emptyLine()];
         this.loadInvoices(1);
+        if (generate) {
+          this.api.invoiceAction(invoice.id, 'generate').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: generated => {
+              this.openInvoice(generated.id);
+              this.loadInvoices(1);
+            },
+            error: error => this.setError(error, 'The invoice could not be generated.'),
+          });
+        } else {
+          this.openInvoice(invoice.id);
+        }
       },
       error: error => {
         this.saving.set(false);

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { BillingInvoicingService } from '../../core/billing-invoicing.service';
+import { EmployeeCrmService } from '../../core/employee-crm.service';
 import { BillingInvoicingComponent } from './billing-invoicing.component';
 
 describe('BillingInvoicingComponent', () => {
@@ -8,13 +9,21 @@ describe('BillingInvoicingComponent', () => {
     getClients: vi.fn(() => of([])),
     getBillings: vi.fn(() => of({ items: [], page: 1, pageSize: 100, totalCount: 0 })),
     getInvoices: vi.fn(() => of({ items: [], page: 1, pageSize: 8, totalCount: 0 })),
+    getTaxRules: vi.fn(() => of([])),
+    getManpowerOptions: vi.fn(() => of([])),
+  };
+  const employeeApi = {
+    searchEmployees: vi.fn(() => of({ items: [], page: 1, pageSize: 100, totalCount: 0 })),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
     await TestBed.configureTestingModule({
       imports: [BillingInvoicingComponent],
-      providers: [{ provide: BillingInvoicingService, useValue: billingApi }],
+      providers: [
+        { provide: BillingInvoicingService, useValue: billingApi },
+        { provide: EmployeeCrmService, useValue: employeeApi },
+      ],
     }).compileComponents();
   });
 
@@ -23,7 +32,8 @@ describe('BillingInvoicingComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Billing & Invoicing');
-    expect(text).toContain('Create Invoice');
+    expect(text).toContain('Generate Invoice');
+    expect(text).toContain('Create Billing');
     expect(text).toContain('Invoice Status');
     expect(text).toContain('No invoices match these filters.');
   });

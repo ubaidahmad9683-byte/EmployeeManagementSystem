@@ -28,6 +28,27 @@
   margin-bottom: 14px;
 }
 
+.page-actions,
+.editor-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-actions {
+  justify-content: flex-end;
+}
+
+.page-actions button,
+.form-actions button,
+.preview-actions button {
+  min-width: 138px;
+  height: 38px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .page-header h1 {
   display: flex;
   align-items: center;
@@ -141,6 +162,61 @@ select:focus {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin: 13px 0;
+}
+
+.editor-heading {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.editor-heading p,
+.list-heading p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.create-billing-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.description-field {
+  grid-column: span 2;
+}
+
+.billing-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 12px 0;
+  border: 1px solid var(--info-border);
+  border-radius: 6px;
+  background: var(--surface-alt);
+}
+
+.billing-summary div {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-right: 1px solid var(--info-border);
+  text-align: right;
+}
+
+.billing-summary div:last-child {
+  border-right: 0;
+}
+
+.billing-summary span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.billing-summary strong {
+  font-size: 13px;
+}
+
+.billing-summary .grand-total strong {
+  color: var(--brand-primary);
+  font-size: 16px;
 }
 
 .required {
@@ -546,6 +622,18 @@ td input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .create-billing-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .billing-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .billing-summary div:nth-child(2) {
+    border-right: 0;
+  }
+
   .filter-actions {
     grid-column: 1 / -1;
     justify-content: flex-end;
@@ -563,6 +651,15 @@ td input {
 
   .page-header {
     align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .page-actions {
+    width: 100%;
+  }
+
+  .page-actions button {
+    flex: 1;
   }
 
   .page-header h1 {

@@ -289,7 +289,7 @@ export class DashboardComponent implements OnInit {
   });
   readonly moduleLinks: DashboardModuleLink[] = [
     { label: 'Create Billing', icon: 'post_add', route: '/billing-invoicing', tone: 'blue' },
-    { label: 'Create Invoice', icon: 'request_quote', route: '/billing-invoicing', tone: 'green' },
+    { label: 'Generate Invoice', icon: 'request_quote', route: '/billing-invoicing', tone: 'green' },
     { label: 'View Invoices', icon: 'receipt_long', route: '/billing-invoicing', tone: 'violet' },
     { label: 'Payments', icon: 'credit_card', route: '/billing-invoicing', tone: 'cyan' },
     { label: 'Client Management', icon: 'groups', route: '/client-management/overview', tone: 'blue' },
