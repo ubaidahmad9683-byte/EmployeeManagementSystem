@@ -164,6 +164,16 @@ select:focus {
   margin: 13px 0;
 }
 
+.invoice-editor .form-grid {
+  grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(150px, 1fr));
+  align-items: end;
+  min-width: 760px;
+}
+
+.invoice-editor {
+  overflow-x: auto;
+}
+
 .editor-heading {
   justify-content: space-between;
   margin-bottom: 10px;
