@@ -2,7 +2,7 @@
 
 ## Scope and evidence
 
-This is an application-schema assessment, not a production migration approval. The configured `u713143537_crm` database is hosted. The audit was limited to `information_schema`/server metadata; no business rows, credentials, or user data were read, and no live DDL or DML was run.
+The configured `u713143537_crm` database is hosted. The architecture audit used `information_schema`/server metadata only. After explicit authorization to apply changes to the hosted database, a consistent full backup was created before schema changes. Migrations 044 and 045 were then applied; they changed schema only, not existing business rows. The live application smoke tests read existing records only.
 
 The metadata snapshot reported 79 base tables, all using InnoDB; no views, stored procedures, functions, or triggers; one check constraint; `REPEATABLE READ`; autocommit enabled; `innodb_flush_log_at_trx_commit=1`; and `sync_binlog=1`. The reported server version was `26.10.0`. Re-run `mysql/validate_integrity.sql` against an approved test copy before rollout because schema metadata can change.
 
@@ -32,23 +32,24 @@ The change does not claim that every endpoint in the application is transactiona
 ## Schema findings and migration
 
 * `Invoices` has two unique indexes over `InvoiceNumber` in the audited metadata. Keeping one unique index protects the same invariant; the second is a redundant-index candidate. The exact deployed index definitions/names must be rechecked before removal. No index was dropped because no safe reversible change could be tied to verified index names.
-* Project references without apparent foreign keys were found on `Projects.CreatedByUserId`, `ProjectTasks.AssignedToEmployeeId`, `ProjectTeams.ReportingManagerId`, `ProjectDocuments.UploadedByUserId`, and `ProjectActivities.ActorUserId`. Only the nullable task-assignee-to-employee relation has an included guarded migration: `mysql/045_project_task_assignee_fk.sql`. It checks InnoDB, compatible key definitions, nullability, and orphan rows before adding the FK with `ON DELETE SET NULL`. Other candidate references need key-type, orphan, ownership, and delete-policy review before constraints are introduced.
-* The migration has **not** been applied to the hosted database. Test on a separate development copy, take a verified backup, run integrity checks, and obtain deployment approval first. Its reverse is `mysql/045_project_task_assignee_fk_rollback.sql`; this removes only the foreign key and deliberately leaves any supporting index.
+* Project references without apparent foreign keys were found on `Projects.CreatedByUserId`, `ProjectTasks.AssignedToEmployeeId`, `ProjectTeams.ReportingManagerId`, `ProjectDocuments.UploadedByUserId`, and `ProjectActivities.ActorUserId`. Migration `mysql/045_project_task_assignee_fk.sql` was applied after confirming InnoDB, compatible key definitions, nullability, and zero orphan assignees. It adds the FK with `ON DELETE SET NULL`. Its reverse, `mysql/045_project_task_assignee_fk_rollback.sql`, removes only the FK and deliberately leaves any supporting index. Other candidate references need key-type, orphan, ownership, and delete-policy review before constraints are introduced.
+* Migration `mysql/044_job_posting_classification.sql` was absent and was applied after confirming both classification columns, indexes, and FKs were missing and the referenced keys were compatible. It adds nullable Department/Designation columns and their indexes/FKs; existing jobs had no classification values after migration. `mysql/044_job_posting_classification_rollback.sql` refuses to drop the columns if either has been populated.
+* Migrations 037–043 were confirmed present; the database has no migration-history table. The applied migrations were verified from `information_schema` rather than by replaying earlier scripts.
 * No table/column normalization migration is justified without inspecting actual stored values and all dependent API/ORM read-write paths. No duplicate table or API was introduced.
 
 ## Backup, integrity, compatibility, and performance
 
-* `mysql/backup_mysql.ps1` makes a consistent InnoDB dump including routines, triggers, events, and binary values. It requires connection values in environment variables and an existing backup directory; it refuses to overwrite a timestamped backup. A successful dump still needs a restore test before it can be considered a verified backup.
-* `mysql/validate_integrity.sql` is read-only. It reports table engines, foreign keys, orphaned task-assignee count, `InvoiceNumber` unique indexes, and whether a migration-history table exists.
-* The backend test suite passed **113/113** tests, including the project update commit/rollback paths and transaction-helper rollback-error handling. These tests do not certify live API/database compatibility or other modules.
-* No before/after query plans, production row counts, orphan counts, concurrent load, restore, or performance benchmark were run. These require an approved isolated database with representative data. No claim of zero orphans or performance improvement is made.
-* Preserve existing API contracts and historical data. Apply the proposed migration only after its preflight succeeds on a non-production copy, validate record counts and references before/after, run module/API regression tests, and measure query plans before production rollout.
+* A consistent `mysqldump` backup was created in the user-designated private folder before DDL. It contains 79 table definitions and is approximately 1.4 MB. It has not been restored into a separate database; verify restoreability before treating the backup as fully proven.
+* `mysql/backup_mysql.ps1` can create a consistent InnoDB dump including routines, triggers, events, and binary values. It requires connection values in environment variables and `mysqldump.exe` on `PATH`, and refuses to overwrite a timestamped backup.
+* `mysql/validate_integrity.sql` is read-only. Post-migration checks confirmed both job-classification columns/indexes/FKs, the task-assignee FK, zero orphaned assignees, and no temporary migration routines left behind. Existing job rows remained present.
+* The backend test suite passed **113/113** tests. A live Job Management UI smoke test loaded two existing jobs, search narrowed to one, sorting toggled, and the edit form prepopulated; the form was canceled without saving. No live create/update/delete or other write workflow was tested, to avoid test data changes on the hosted database.
+* No separate development database was available for a restore-and-migrate rehearsal. Before/after query plans, performance benchmarks, concurrent load, and live tests for other modules were not run. No claim of a performance improvement or full-module API certification is made.
+* Existing API contracts and historical rows were preserved. The applied DDL was additive and preflighted; run further module/API regression tests and measure query plans on an approved isolated copy before additional schema changes.
 
 ## Rollout checklist
 
-1. Provision an isolated MySQL test database and confirm its schema/migration state.
-2. Run `mysql/backup_mysql.ps1` against the test database and verify a restore.
-3. Run `mysql/validate_integrity.sql`; investigate any orphan candidates and duplicate index definitions.
-4. Apply `mysql/045_project_task_assignee_fk.sql` only if the key/type/orphan preflight succeeds; verify the FK and task assignment flows.
-5. Run the backend/API regression suite and compare representative query plans and timings.
-6. Schedule production rollout only with an approved backup, tested rollback, and a reviewed production maintenance plan.
+1. Restore the verified dump to an isolated MySQL test instance and verify the restore.
+2. Run `mysql/validate_integrity.sql`; investigate candidate orphan relationships and the duplicate `InvoiceNumber` indexes.
+3. Exercise task assignment and job classification on the isolated copy, including rollback scripts.
+4. Run module/API regression tests and compare representative query plans and timings.
+5. Review the remaining legacy multi-value fields and missing project-user FKs before proposing further migrations.
