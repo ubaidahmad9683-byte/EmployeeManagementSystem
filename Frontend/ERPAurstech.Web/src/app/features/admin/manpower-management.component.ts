@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal, TemplateRef, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -8,6 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { finalize } from 'rxjs';
 import { AdminClient } from '../../core/admin-clients.models';
 import { AdminClientsService } from '../../core/admin-clients.service';
+import { DeleteConfirmationDialogComponent } from '../../core/delete-confirmation-dialog.component';
 import { PermissionsService } from '../../core/permissions.service';
 import { NotificationService } from '../../core/notification.service';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
@@ -30,6 +31,7 @@ interface ManpowerRequirement {
   submittedAt: string;
   allocatedCount: number;
   joinedCount: number;
+  assignmentCount?: number;
 }
 
 interface RosterAssignment {
@@ -113,6 +115,16 @@ interface PublishRosterResponse {
   publishedAssignments: number;
 }
 
+function getManpowerErrorMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof HttpErrorResponse)) return fallback;
+  const body: unknown = error.error;
+  if (typeof body === 'object' && body !== null) {
+    const message = (body as Record<string, unknown>)['error'];
+    if (typeof message === 'string' && message.trim()) return message;
+  }
+  return fallback;
+}
+
 @Component({
   selector: 'app-manpower-management',
   imports: [
@@ -128,6 +140,7 @@ interface PublishRosterResponse {
 })
 export class ManpowerManagementComponent {
   @ViewChild('requirementDialog') private requirementDialog!: TemplateRef<unknown>;
+  @ViewChild('requirementDetails') private requirementDetails!: TemplateRef<unknown>;
 
   readonly Math = Math;
   private readonly http = inject(HttpClient);
@@ -138,6 +151,7 @@ export class ManpowerManagementComponent {
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(MatDialog);
   private requirementDialogRef: MatDialogRef<unknown> | null = null;
+  private requirementDetailsRef: MatDialogRef<unknown> | null = null;
 
   readonly activeView = signal<ManpowerView>('roster');
   readonly weekStart = signal(this.toDateInput(this.startOfWeek(new Date())));
@@ -148,6 +162,10 @@ export class ManpowerManagementComponent {
   readonly publishing = signal(false);
   readonly editor = signal<'requirement' | 'assignment' | null>(null);
   readonly selectedRequirement = signal<ManpowerRequirement | null>(null);
+  readonly viewedRequirement = signal<ManpowerRequirement | null>(null);
+  readonly editingRequirementId = signal<string | null>(null);
+  readonly savingRequirement = signal(false);
+  readonly deletingRequirementId = signal<string | null>(null);
   readonly error = signal('');
   readonly searchText = signal('');
   readonly availabilityFilter = signal('All');
@@ -228,6 +246,17 @@ export class ManpowerManagementComponent {
     description: [''],
   });
 
+  readonly requirementEditForm = this.fb.group({
+    clientId: ['', Validators.required],
+    jobRole: ['', [Validators.required, Validators.maxLength(160)]],
+    requiredCount: this.fb.control(1, [Validators.required, Validators.min(1)]),
+    requiredExperienceYears: this.fb.control(0, [Validators.min(0)]),
+    workLocation: ['', [Validators.required, Validators.maxLength(200)]],
+    joiningDate: [''],
+    shiftDetails: [''],
+    description: [''],
+  });
+
   readonly assignmentForm = this.fb.group({
     employeeId: ['', Validators.required],
     startDate: [this.weekStart(), Validators.required],
@@ -294,6 +323,7 @@ export class ManpowerManagementComponent {
   openAssignmentForm(requirement: ManpowerRequirement): void {
     this.error.set('');
     this.selectedRequirement.set(requirement);
+    this.requirementDetailsRef?.close();
     this.assignmentForm.reset({
       employeeId: '',
       startDate: this.weekStart(),
@@ -386,10 +416,143 @@ export class ManpowerManagementComponent {
       status,
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        if (this.viewedRequirement()?.id === requirement.id) {
+          this.viewedRequirement.update(current => current ? { ...current, status } : current);
+        }
         this.notifications.success(status === 'Approved' ? 'Requirement approved.' : 'Requirement rejected.');
         this.loadWeekData();
       },
       error: () => this.error.set(`Unable to ${status.toLowerCase()} this requirement.`),
+    });
+  }
+
+  openRequirementDetails(requirement: ManpowerRequirement): void {
+    this.error.set('');
+    this.editingRequirementId.set(null);
+    this.viewedRequirement.set(requirement);
+    this.requirementDetailsRef = this.dialog.open(this.requirementDetails, {
+      ariaLabelledBy: 'manpower-requirement-details-title',
+      width: 'min(760px, calc(100vw - 32px))',
+      maxWidth: '94vw',
+      maxHeight: '90vh',
+      panelClass: ['app-details-dialog-panel', 'manpower-requirement-details-dialog'],
+    });
+    const detailsRef = this.requirementDetailsRef;
+    detailsRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.requirementDetailsRef === detailsRef) {
+        this.requirementDetailsRef = null;
+        this.viewedRequirement.set(null);
+        this.editingRequirementId.set(null);
+      }
+    });
+  }
+
+  editRequirement(requirement: ManpowerRequirement): void {
+    this.error.set('');
+    this.editingRequirementId.set(requirement.id);
+    this.requirementEditForm.reset({
+      clientId: requirement.clientId,
+      jobRole: requirement.jobRole,
+      requiredCount: requirement.requiredCount,
+      requiredExperienceYears: requirement.requiredExperienceYears ?? 0,
+      workLocation: requirement.workLocation,
+      joiningDate: requirement.joiningDate ?? '',
+      shiftDetails: requirement.shiftDetails ?? '',
+      description: requirement.description ?? '',
+    });
+    if ((requirement.assignmentCount ?? requirement.allocatedCount) > 0) this.requirementEditForm.controls.clientId.disable();
+    else this.requirementEditForm.controls.clientId.enable();
+  }
+
+  cancelRequirementEdit(): void {
+    this.editingRequirementId.set(null);
+    this.error.set('');
+  }
+
+  saveRequirementEdit(requirement: ManpowerRequirement): void {
+    if (this.requirementEditForm.invalid) {
+      this.requirementEditForm.markAllAsTouched();
+      return;
+    }
+    const value = this.requirementEditForm.getRawValue();
+    if (value.requiredCount < requirement.allocatedCount) {
+      this.notifications.error(`Required count cannot be less than the ${requirement.allocatedCount} employees already allocated.`);
+      return;
+    }
+
+    this.error.set('');
+    this.savingRequirement.set(true);
+    this.http.put(`/api/v1/admin/manpower/${encodeURIComponent(requirement.id)}/details`, {
+      clientId: value.clientId,
+      jobRole: value.jobRole,
+      description: value.description || null,
+      requiredCount: value.requiredCount,
+      requiredExperienceYears: value.requiredExperienceYears ?? null,
+      workLocation: value.workLocation,
+      joiningDate: value.joiningDate || null,
+      shiftDetails: value.shiftDetails || null,
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.savingRequirement.set(false)),
+    ).subscribe({
+      next: () => {
+        this.editingRequirementId.set(null);
+        const selectedClient = this.clients().find(client => client.id === value.clientId);
+        this.viewedRequirement.update(current => current?.id === requirement.id ? {
+          ...current,
+          clientId: value.clientId,
+          clientName: selectedClient?.companyName ?? current.clientName,
+          jobRole: value.jobRole,
+          description: value.description || undefined,
+          requiredCount: value.requiredCount,
+          requiredExperienceYears: value.requiredExperienceYears ?? undefined,
+          workLocation: value.workLocation,
+          joiningDate: value.joiningDate || undefined,
+          shiftDetails: value.shiftDetails || undefined,
+        } : current);
+        this.notifications.success('Manpower requirement updated.');
+        this.loadWeekData();
+      },
+      error: error => {
+        const message = getManpowerErrorMessage(error, 'Unable to update the manpower requirement.');
+        this.error.set(message);
+        this.notifications.error(message);
+      },
+    });
+  }
+
+  deleteRequirement(requirement: ManpowerRequirement): void {
+    this.dialog.open(DeleteConfirmationDialogComponent, {
+      width: 'min(440px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      panelClass: 'app-delete-confirmation-panel',
+      data: {
+        title: 'Delete Manpower Requirement?',
+        question: 'Are you sure you want to delete this manpower requirement?',
+        recordName: requirement.jobRole,
+        impact: 'will be removed from Manpower Requirement Details. Requirements with allocations or linked records cannot be deleted.',
+      },
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed !== true) return;
+      this.deletingRequirementId.set(requirement.id);
+      this.http.delete<void>(`/api/v1/admin/manpower/${encodeURIComponent(requirement.id)}`).pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.deletingRequirementId.set(null)),
+      ).subscribe({
+        next: () => {
+          this.notifications.success('Manpower requirement deleted.');
+          if (this.viewedRequirement()?.id === requirement.id) {
+            this.requirementDetailsRef?.close();
+          }
+          this.loadWeekData();
+        },
+        error: error => {
+          const message = getManpowerErrorMessage(error, 'Unable to delete the manpower requirement.');
+          this.error.set(message);
+          this.notifications.error(message);
+        },
+      });
     });
   }
 

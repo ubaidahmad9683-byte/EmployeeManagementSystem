@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of } from 'rxjs';
 import { EmployeeCatalogOption } from '../../core/employee-crm.models';
@@ -6,6 +7,7 @@ import { EmployeeCrmService } from '../../core/employee-crm.service';
 import { EmployeeCatalogManagementComponent } from './employee-catalog-management.component';
 
 describe('EmployeeCatalogManagementComponent', () => {
+  const dialog = { open: vi.fn(() => ({ afterClosed: () => of(true) })) };
   const initialOption: EmployeeCatalogOption = {
     id: 'designation-1',
     name: 'Software Engineer',
@@ -29,6 +31,7 @@ describe('EmployeeCatalogManagementComponent', () => {
       providers: [
         { provide: EmployeeCrmService, useValue: crm },
         { provide: MatSnackBar, useValue: snackBar },
+        { provide: MatDialog, useValue: dialog },
       ],
     }).compileComponents();
 
@@ -38,6 +41,11 @@ describe('EmployeeCatalogManagementComponent', () => {
   }
 
   afterEach(() => TestBed.resetTestingModule());
+
+  beforeEach(() => {
+    dialog.open.mockReset();
+    dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+  });
 
   it('creates a designation option', async () => {
     const { component, crm, fixture } = await createComponent();
@@ -68,14 +76,12 @@ describe('EmployeeCatalogManagementComponent', () => {
     expect(component.editorOpen()).toBe(false);
 
     component.confirmDelete(initialOption);
-    component.deleteOption(initialOption);
     fixture.detectChanges();
 
     expect(crm.deleteEmployeeCatalogOption).toHaveBeenCalledWith(
       'designations',
       initialOption.id,
     );
-    expect(component.pendingDeleteId()).toBeNull();
     expect(component.saving()).toBe(false);
   });
 
@@ -109,11 +115,9 @@ describe('EmployeeCatalogManagementComponent', () => {
     expect(component.editorOpen()).toBe(false);
 
     component.confirmDelete(initialOption);
-    component.deleteOption(initialOption);
     fixture.detectChanges();
 
     expect(crm.deleteEmployeeCatalogOption).toHaveBeenCalledWith('skills', initialOption.id);
-    expect(component.pendingDeleteId()).toBeNull();
   });
 
   it('creates companies with the company catalog limit', async () => {

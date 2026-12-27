@@ -1,0 +1,207 @@
+<section class="project-page">
+  <header class="project-page-header">
+    <div>
+      <p>Administration <span>/</span> Projects</p>
+      <h1>Project Management</h1>
+      <span class="page-subtitle">Plan projects, monitor delivery and manage assigned teams.</span>
+    </div>
+    <button mat-flat-button color="primary" class="create-project-button" type="button" (click)="openCreate()">
+      <mat-icon>add</mat-icon>Create Project
+    </button>
+  </header>
+
+  <section class="project-kpis" aria-label="Project summary">
+    <article class="kpi-total"><span class="kpi-icon"><mat-icon>folder</mat-icon></span><div><span>Total Projects</span><strong>{{ dashboard().totalProjects || 0 }}</strong></div></article>
+    <article class="kpi-active"><span class="kpi-icon"><mat-icon>play_circle</mat-icon></span><div><span>Active Projects</span><strong>{{ dashboard().activeProjects || 0 }}</strong></div></article>
+    <article class="kpi-completed"><span class="kpi-icon"><mat-icon>task_alt</mat-icon></span><div><span>Completed Projects</span><strong>{{ dashboard().completedProjects || 0 }}</strong></div></article>
+    <article class="kpi-hold"><span class="kpi-icon"><mat-icon>pause_circle</mat-icon></span><div><span>Projects On Hold</span><strong>{{ dashboard().onHoldProjects || 0 }}</strong></div></article>
+    <article class="kpi-upcoming"><span class="kpi-icon"><mat-icon>schedule</mat-icon></span><div><span>Upcoming Projects</span><strong>{{ upcomingProjects() }}</strong></div></article>
+    <article class="kpi-team"><span class="kpi-icon"><mat-icon>groups</mat-icon></span><div><span>Assigned Employees</span><strong>{{ dashboard().assignedEmployees || 0 }}</strong></div></article>
+    <article class="kpi-budget"><span class="kpi-icon"><mat-icon>account_balance_wallet</mat-icon></span><div><span>Total Project Budget</span><strong>{{ totalProjectBudget() | number:'1.0-0' }}</strong></div></article>
+    <article class="kpi-deadline"><span class="kpi-icon"><mat-icon>event</mat-icon></span><div><span>Near Deadline</span><strong>{{ nearDeadlineProjects() }}</strong></div></article>
+  </section>
+
+  <section class="project-toolbar" aria-label="Project filters">
+    <mat-form-field appearance="outline" class="project-search">
+      <mat-label>Search projects</mat-label>
+      <input matInput [value]="search()" (input)="setSearch($any($event.target).value)">
+      <mat-icon matSuffix>search</mat-icon>
+    </mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Client</mat-label><mat-select aria-label="Filter projects by client" [value]="clientFilter()" (selectionChange)="setClientFilter($event.value)">
+      <mat-option value="">All clients</mat-option>
+      @for (client of options().clients; track client.id) { <mat-option [value]="client.id">{{ client.name }}</mat-option> }
+    </mat-select></mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Status</mat-label><mat-select [value]="statusFilter()" (selectionChange)="setStatusFilter($event.value)">
+      <mat-option value="">All statuses</mat-option>
+      @for (status of ['Draft','Active','On Hold','Completed','Cancelled']; track status) { <mat-option [value]="status">{{ status }}</mat-option> }
+    </mat-select></mat-form-field>
+    <mat-form-field appearance="outline"><mat-label>Project Manager</mat-label><mat-select [value]="managerFilter()" (selectionChange)="setManagerFilter($event.value)">
+      <mat-option value="">All managers</mat-option>
+      @for (employee of options().employees; track employee.id) { <mat-option [value]="employee.id">{{ employee.name }}</mat-option> }
+    </mat-select></mat-form-field>
+    <button mat-stroked-button class="export-button" type="button" (click)="exportCsv()"><mat-icon>download</mat-icon>Export</button>
+  </section>
+
+  <section class="project-table-card">
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Code</th><th>Project</th><th>Client</th><th>Manager</th><th>Status</th><th>Dates</th><th>Team</th><th>Actions</th></tr></thead>
+        <tbody>
+          @for (project of visibleProjects(); track project.id) {
+              <tr>
+                <td><strong class="project-code">{{ project.projectCode }}</strong></td>
+                <td><strong class="project-name">{{ project.projectName }}</strong></td>
+                <td>{{ project.clientName }}</td>
+                <td>{{ project.projectManagerName || '—' }}</td>
+                <td><span class="project-status {{ project.status.toLowerCase().replace(' ', '-') }}">{{ project.status }}</span></td>
+                <td>{{ project.startDate | appDate }} – {{ project.endDate | appDate }}</td>
+                <td><span class="team-count"><mat-icon>groups</mat-icon>{{ project.teamCount }}</span></td>
+                <td class="project-row-actions">
+                  <button class="btn btn-info" type="button" [attr.aria-label]="'View ' + project.projectName" (click)="viewDetails(project)">
+                    <mat-icon aria-hidden="true">visibility</mat-icon>View
+                  </button>
+                </td>
+              </tr>
+          } @empty { <tr><td colspan="8" class="empty-row">{{ loading() ? 'Loading projects…' : 'No projects found.' }}</td></tr> }
+        </tbody>
+      </table>
+    </div>
+    <div class="submission-paginator" role="group" aria-label="Project pages">
+      <span class="results-range">{{ projectRangeLabel() }}</span>
+      <div class="paginator-controls">
+        <label class="page-size-control">
+          <span>Rows per page:</span>
+          <select [value]="pageSize()" (change)="changePageSize($event)" aria-label="Rows per page">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select>
+        </label>
+        <button
+          mat-icon-button
+          class="page-arrow"
+          type="button"
+          aria-label="Previous page"
+          [disabled]="pageIndex() === 0"
+          (click)="previousPage()">
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+        <span
+          class="current-page"
+          aria-current="page"
+          [attr.aria-label]="'Page ' + (pageIndex() + 1)">
+          {{ pageIndex() + 1 }}
+        </span>
+        <button
+          mat-icon-button
+          class="page-arrow"
+          type="button"
+          aria-label="Next page"
+          [disabled]="pageIndex() + 1 >= projectPageCount()"
+          (click)="nextPage()">
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <ng-template #projectEditor>
+    <section class="project-dialog">
+      <header><div><p>{{ editingId() ? 'Update project' : 'New project' }}</p><h2 id="project-editor-title">{{ editingId() ? 'Edit Project' : 'Create Project' }}</h2></div><button mat-icon-button type="button" aria-label="Close" (click)="editorRef?.close()"><mat-icon>close</mat-icon></button></header>
+      <div class="project-dialog-body">
+        <form [formGroup]="form" class="project-form">
+          <mat-form-field appearance="outline"><mat-label>Project Name</mat-label><input matInput formControlName="projectName" required (input)="projectNameChanged()"></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Client</mat-label><mat-select aria-label="Client" formControlName="clientId" required (selectionChange)="clientChanged($event.value)"><mat-option value="">Select client</mat-option>@for (client of options().clients; track client.id) { <mat-option [value]="client.id">{{ client.name }}</mat-option> }</mat-select></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Project Manager</mat-label><mat-select formControlName="projectManagerId"><mat-option value="">Select manager</mat-option>@for (employee of options().employees; track employee.id) { <mat-option [value]="employee.id">{{ employee.name }}</mat-option> }</mat-select></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Project Type</mat-label><input matInput formControlName="projectType"></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Project Status</mat-label><mat-select formControlName="status"><mat-option value="Draft">Draft</mat-option><mat-option value="Active">Active</mat-option><mat-option value="On Hold">On Hold</mat-option><mat-option value="Completed">Completed</mat-option><mat-option value="Cancelled">Cancelled</mat-option></mat-select></mat-form-field>
+          <app-date-input label="Start Date" formControlName="startDate" />
+          <app-date-input label="End Date" formControlName="endDate" [min]="form.controls.startDate.value || ''" />
+          <mat-form-field appearance="outline"><mat-label>Project Budget</mat-label><input matInput type="number" formControlName="budget"></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Billing Type</mat-label><mat-select formControlName="billingType"><mat-option value="Fixed">Fixed</mat-option><mat-option value="Time & Materials">Time & Materials</mat-option><mat-option value="Milestone">Milestone</mat-option></mat-select></mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Billing Cycle</mat-label><mat-select formControlName="billingCycle"><mat-option value="">Select billing cycle</mat-option><mat-option value="Monthly">Monthly</mat-option><mat-option value="Quarterly">Quarterly</mat-option><mat-option value="Annually">Annually</mat-option><mat-option value="One-time">One-time</mat-option></mat-select></mat-form-field>
+          <mat-form-field appearance="outline" class="project-description"><mat-label>Project Description</mat-label><textarea matInput rows="3" formControlName="description"></textarea></mat-form-field>
+
+        </form>
+      </div>
+      <footer><button mat-stroked-button type="button" (click)="editorRef?.close()">Cancel</button><button mat-flat-button color="primary" type="button" (click)="save()" [disabled]="form.invalid">Save Project</button></footer>
+    </section>
+  </ng-template>
+
+  <ng-template #projectDetails>
+    @if (details(); as project) {
+      <section class="project-details-dialog">
+        <header class="details-header"><div><p>{{ editingId() === project.id ? 'Edit project' : 'Project details' }}</p><h2 id="project-details-title"><mat-icon aria-hidden="true">folder_managed</mat-icon>{{ project.projectName }}</h2></div><button mat-icon-button type="button" aria-label="Close" (click)="detailsRef?.close()"><mat-icon>close</mat-icon></button></header>
+        @if (editingId() === project.id) {
+          <div class="project-details-body">
+            <form [formGroup]="form" class="project-form" (ngSubmit)="save()">
+              <mat-form-field appearance="outline"><mat-label>Project Name</mat-label><input matInput formControlName="projectName" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Project Code</mat-label><input matInput formControlName="projectCode" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Client</mat-label><mat-select aria-label="Client" formControlName="clientId" required><mat-option value="">Select client</mat-option>@for (client of options().clients; track client.id) { <mat-option [value]="client.id">{{ client.name }}</mat-option> }</mat-select></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Project Manager</mat-label><mat-select formControlName="projectManagerId"><mat-option value="">Select manager</mat-option>@for (employee of options().employees; track employee.id) { <mat-option [value]="employee.id">{{ employee.name }}</mat-option> }</mat-select></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Project Type</mat-label><input matInput formControlName="projectType"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Project Status</mat-label><mat-select formControlName="status"><mat-option value="Draft">Draft</mat-option><mat-option value="Active">Active</mat-option><mat-option value="On Hold">On Hold</mat-option><mat-option value="Completed">Completed</mat-option><mat-option value="Cancelled">Cancelled</mat-option></mat-select></mat-form-field>
+              <app-date-input label="Start Date" formControlName="startDate"></app-date-input>
+              <app-date-input label="End Date" formControlName="endDate" [min]="form.controls.startDate.value || ''"></app-date-input>
+              <mat-form-field appearance="outline"><mat-label>Project Budget</mat-label><input matInput type="number" min="0" formControlName="budget"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Billing Type</mat-label><mat-select formControlName="billingType"><mat-option value="Fixed">Fixed</mat-option><mat-option value="Time & Materials">Time &amp; Materials</mat-option><mat-option value="Milestone">Milestone</mat-option></mat-select></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Billing Cycle</mat-label><mat-select formControlName="billingCycle"><mat-option value="">Select billing cycle</mat-option><mat-option value="Monthly">Monthly</mat-option><mat-option value="Quarterly">Quarterly</mat-option><mat-option value="Annually">Annually</mat-option><mat-option value="One-time">One-time</mat-option></mat-select></mat-form-field>
+              <mat-form-field appearance="outline" class="project-description"><mat-label>Project Description</mat-label><textarea matInput rows="3" formControlName="description"></textarea></mat-form-field>
+            </form>
+          </div>
+        } @else {
+        <nav class="project-detail-tabs">
+          @for (tab of ['Overview','Team Members','Job Requirements','Manpower','Tasks','Milestones','Attendance','Billing','Documents','Activity History']; track tab) {
+            <button type="button" [class.active]="activeDetailsTab() === tab" (click)="activeDetailsTab.set(tab)">{{ tab }}</button>
+          }
+        </nav>
+        <div class="project-details-body">
+          @if (activeDetailsTab() === 'Overview') {
+            <div class="project-overview"><article><span>Code</span><strong>{{ project.projectCode }}</strong></article><article><span>Client</span><strong>{{ project.clientName }}</strong></article><article><span>Status</span><strong>{{ project.status }}</strong></article><article><span>Manager</span><strong>{{ project.projectManagerName || '—' }}</strong></article><article class="wide"><span>Description</span><p>{{ project.description || 'No description.' }}</p></article></div>
+          } @else if (activeDetailsTab() === 'Team Members') {
+            <div class="project-team-list">
+              <form [formGroup]="teamForm" class="team-assignment-form">
+                <mat-form-field appearance="outline"><mat-label>Employee</mat-label><mat-select formControlName="employeeId"><mat-option value="">Select employee</mat-option>@for (employee of options().employees; track employee.id) { <mat-option [value]="employee.id">{{ employee.name }} · {{ employee.employeeCode }}</mat-option> }</mat-select></mat-form-field>
+                <mat-form-field appearance="outline"><mat-label>Project Role</mat-label><input matInput formControlName="projectRole"></mat-form-field>
+                <mat-form-field appearance="outline"><mat-label>Allocation %</mat-label><input matInput type="number" formControlName="allocationPercentage"></mat-form-field>
+                <app-date-input label="Start Date" formControlName="startDate"></app-date-input>
+                <app-date-input label="End Date" formControlName="endDate"></app-date-input>
+                <button mat-flat-button color="primary" type="button" (click)="assignTeam()" [disabled]="teamForm.invalid">Assign Employee</button>
+              </form>
+              @for (member of project.team || []; track member.Id || member.id) {
+                <article>
+                  <span class="team-avatar"><mat-icon>person</mat-icon></span>
+                  <div class="team-member-info"><strong>{{ member.employeeName }}</strong><span>{{ member.ProjectRole || member.projectRole || 'Team Member' }} · {{ member.Status || member.status || 'Active' }}</span></div>
+                  @if ((member.Status || member.status || 'Active') === 'Active') {
+                    <button mat-stroked-button type="button" (click)="removeTeam(member.Id || member.id)">Remove</button>
+                  }
+                </article>
+              } @empty { <div class="team-empty"><mat-icon>groups</mat-icon><p>No employees assigned.</p></div> }
+            </div>
+          } @else if (activeDetailsTab() === 'Tasks') {
+            @for (task of project.tasks || []; track task.Id) { <article class="project-record"><strong>{{ task.Title }}</strong><span>{{ task.Status }}</span></article> } @empty { <p>No tasks created.</p> }
+          } @else if (activeDetailsTab() === 'Milestones') {
+            @for (milestone of project.milestones || []; track milestone.Id) { <article class="project-record"><strong>{{ milestone.Title }}</strong><span>{{ milestone.Status }} · {{ milestone.DueDate | appDate }}</span></article> } @empty { <p>No milestones created.</p> }
+          } @else if (activeDetailsTab() === 'Documents') {
+            @for (document of project.documents || []; track document.Id) { <article class="project-record"><strong>{{ document.FileName }}</strong><span>{{ document.UploadedAt | appDate }}</span></article> } @empty { <p>No documents uploaded.</p> }
+          } @else if (activeDetailsTab() === 'Activity History') {
+            @for (activity of project.activities || []; track activity.Id) { <article class="project-record"><strong>{{ activity.Action }}</strong><span>{{ activity.Description }}</span></article> } @empty { <p>No activity history.</p> }
+          } @else {
+            <p class="integration-placeholder">This tab is integrated for project records and will display linked {{ activeDetailsTab() }} data.</p>
+          }
+        </div>
+        }
+        <footer class="project-details-actions">
+          @if (editingId() === project.id) {
+            <button mat-stroked-button type="button" (click)="cancelEdit()">Cancel</button>
+            <button mat-flat-button color="primary" type="button" [disabled]="form.invalid" (click)="save()">Save changes</button>
+          } @else {
+            <button mat-flat-button color="primary" type="button" (click)="openEdit(project)"><mat-icon>edit</mat-icon>Edit</button>
+            <button mat-flat-button color="warn" type="button" (click)="deleteProject(project)"><mat-icon>delete</mat-icon>Delete</button>
+            <button mat-stroked-button type="button" (click)="detailsRef?.close()">Close</button>
+          }
+        </footer>
+      </section>
+    }
+  </ng-template>
+</section>

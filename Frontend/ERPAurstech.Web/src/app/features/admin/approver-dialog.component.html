@@ -1,5 +1,5 @@
-<h2 mat-dialog-title>
-      <span>{{ data.isEditing ? 'Edit approver' : 'Add approver' }}</span>
+<h2 mat-dialog-title class="compact-public-submission-dialog-title">
+      <span>{{ data.isEditing ? 'Edit Approver' : 'Add Approver' }}</span>
       <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
         <mat-icon>close</mat-icon>
       </button>
@@ -7,29 +7,36 @@
     <form [formGroup]="form" (ngSubmit)="save()">
       <mat-dialog-content class="approver-dialog-fields">
         <mat-form-field appearance="outline">
-          <mat-label>Employee code</mat-label>
-          <mat-select formControlName="employeeCode" required>
+          <mat-label>Employee ID</mat-label>
+          <mat-select formControlName="employeeId" required>
             <mat-option value="">Select an employee</mat-option>
-            @for (employee of data.employees; track employee.employeeCode) {
-              <mat-option [value]="employee.employeeCode">
-                {{ employee.employeeCode }}
+            @for (employee of data.employees; track employee.employeeId) {
+              <mat-option [value]="employee.employeeId">
+                {{ employee.employeeCode }} · {{ employee.employeeName }}
               </mat-option>
             }
           </mat-select>
-          @if (data.employees.length === 0) {
-            <mat-hint>No employee records are available.</mat-hint>
+          @if (!hasAvailableEmployees()) {
+            <mat-hint>No available active employees. Remove an existing approver assignment or add an active employee.</mat-hint>
           }
-          @if (form.controls.employeeCode.hasError('required') && form.controls.employeeCode.touched) {
-            <mat-error>Select an employee code.</mat-error>
+          @if (form.controls.employeeId.hasError('required') && form.controls.employeeId.touched) {
+            <mat-error>Select an active employee.</mat-error>
           }
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>Approver name</mat-label>
+          <mat-label>Employee Name</mat-label>
           <input matInput [value]="selectedEmployee()?.employeeName ?? ''" readonly />
           @if (selectedEmployee()?.hasActiveAccount === false) {
             <mat-hint>Filled automatically. Reviewer access will be added when an active account is linked.</mat-hint>
           } @else {
             <mat-hint>Filled automatically from the selected employee.</mat-hint>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Department Name</mat-label>
+          <input matInput [value]="selectedEmployee()?.departmentName ?? ''" readonly />
+          @if (!selectedEmployee()?.departmentName) {
+            <mat-hint>No department assigned to this employee.</mat-hint>
           }
         </mat-form-field>
       </mat-dialog-content>
@@ -39,8 +46,8 @@
           mat-flat-button
           color="primary"
           type="submit"
-          [disabled]="form.invalid || data.employees.length === 0">
-          {{ data.isEditing ? 'Save changes' : 'Add approver' }}
+          [disabled]="!canSave()">
+          {{ data.isEditing ? 'Save changes' : 'Add Approver' }}
         </button>
       </mat-dialog-actions>
     </form>

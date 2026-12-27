@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const pool = require("../config/database");
+const { rollbackAfterFailure } = require("../utils/transaction");
 
 function problem(res, status, title, detail) {
   return res.status(status).json({ status, title, ...(detail ? { detail } : {}) });
@@ -7,6 +8,7 @@ function problem(res, status, title, detail) {
 
 async function submit(req, res, next) {
   const connection = await pool.getConnection();
+  let transactionOpen = false;
   try {
     const b = req.body || {};
     let requirements = [];
@@ -18,6 +20,7 @@ async function submit(req, res, next) {
 
     const id = crypto.randomUUID();
     await connection.beginTransaction();
+    transactionOpen = true;
     await connection.execute(
       `INSERT INTO ClientEnquiries (Id, CompanyType, OtherCompanyType, CompanyName, Location,
        ContactPersonName, ContactPersonPosition, ContactNumber, Email, RequirementAvailable)
@@ -37,11 +40,15 @@ async function submit(req, res, next) {
       );
     }
     await connection.commit();
+    transactionOpen = false;
     res.status(201).json({ id, companyType: b.CompanyType, companyName: b.CompanyName,
       location: b.Location, contactPersonName: b.ContactPersonName, contactPersonPosition: b.ContactPersonPosition,
       contactNumber: b.ContactNumber, email: b.Email, requirementAvailable: b.RequirementAvailable !== "false", requirements });
   } catch (error) {
-    try { await connection.rollback(); } catch {}
+    if (transactionOpen) {
+      const rollbackError = await rollbackAfterFailure(connection, error, "Client enquiry submission");
+      if (rollbackError) return next(rollbackError);
+    }
     if (error.code === "ER_DUP_ENTRY") return problem(res, 409, "Duplicate manpower requirement.", "A duplicate requirement already exists.");
     next(error);
   } finally { connection.release(); }

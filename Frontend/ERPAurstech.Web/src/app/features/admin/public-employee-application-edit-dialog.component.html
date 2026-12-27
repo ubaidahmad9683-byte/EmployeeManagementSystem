@@ -1,11 +1,4 @@
-<h2 mat-dialog-title>
-  <span>Edit employee application</span>
-  <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
-    <mat-icon>close</mat-icon>
-  </button>
-</h2>
-    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
-      <mat-dialog-content class="application-edit-content">
+<form [formGroup]="form" class="application-edit-content" (ngSubmit)="save()" novalidate>
         @if (error()) {
           <div class="application-edit-error" role="alert">{{ error() }}</div>
         }
@@ -119,11 +112,10 @@
             </label>
           }
         </section>
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close [disabled]="saving()">Cancel</button>
+      <div class="application-edit-actions">
+        <button mat-button type="button" [disabled]="saving()" (click)="cancelled.emit()">Cancel</button>
         <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || saving()">
           {{ saving() ? 'Saving…' : 'Save changes' }}
         </button>
-      </mat-dialog-actions>
-    </form>
+      </div>
+</form>

@@ -19,6 +19,7 @@ import {
 } from '../../core/admin-clients.models';
 import { AdminClientsService } from '../../core/admin-clients.service';
 import { AppDatePipe } from '../../core/app-date.pipe';
+import { DeleteConfirmationDialogComponent } from '../../core/delete-confirmation-dialog.component';
 import { EmployeeCrmService } from '../../core/employee-crm.service';
 import { CountryOption, DistrictOption, StateOption } from '../../core/employee-crm.models';
 import { NotificationService } from '../../core/notification.service';
@@ -29,12 +30,15 @@ const otherDocumentMaxSize = 5 * 1024 * 1024;
 const maxTotalDocumentSize = 25 * 1024 * 1024;
 const allowedDocumentExtensions = new Set(['.pdf', '.png', '.jpg', '.jpeg']);
 
-function getCreateErrorMessage(error: unknown): string {
-  const fallback = 'Unable to create the client.';
+function getClientOperationErrorMessage(
+  error: unknown,
+  operation: 'create' | 'update' | 'delete',
+): string {
+  const fallback = `Unable to ${operation} the client.`;
   if (!(error instanceof HttpErrorResponse)) return fallback;
   if (error.status === 0) return 'Cannot reach the server. Check your connection and try again.';
   if (error.status === 401) return 'Your session has expired. Sign in again, then retry.';
-  if (error.status === 403) return 'You do not have permission to create clients.';
+  if (error.status === 403) return `You do not have permission to ${operation} clients.`;
   if (error.status >= 500) return fallback;
 
   const body: unknown = error.error;
@@ -42,6 +46,9 @@ function getCreateErrorMessage(error: unknown): string {
   const problem = body as Record<string, unknown>;
   if (typeof problem['detail'] === 'string' && problem['detail'].trim()) {
     return problem['detail'];
+  }
+  if (typeof problem['error'] === 'string' && problem['error'].trim()) {
+    return problem['error'];
   }
 
   const validationErrors = problem['errors'];
@@ -79,6 +86,7 @@ function getCreateErrorMessage(error: unknown): string {
 export class ClientManagementComponent {
   @ViewChild('clientEditorDialog') private clientEditorDialog!: TemplateRef<unknown>;
   @ViewChild('clientHistoryDialog') private clientHistoryDialog!: TemplateRef<unknown>;
+  @ViewChild('clientDetailsDialog') private clientDetailsDialog!: TemplateRef<unknown>;
 
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly service = inject(AdminClientsService);
@@ -93,6 +101,8 @@ export class ClientManagementComponent {
   protected readonly view = signal<'overview' | 'onboarding' | 'portfolio'>('overview');
   protected readonly search = signal('');
   protected readonly editingId = signal<string | null>(null);
+  protected readonly selectedClient = signal<AdminClient | null>(null);
+  protected readonly deletingClientId = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly message = signal('');
   protected readonly error = signal('');
@@ -109,6 +119,10 @@ export class ClientManagementComponent {
   protected readonly otherDocuments = signal<File[]>([]);
   protected readonly uploadError = signal('');
   protected readonly columns = ['company', 'contact', 'email', 'status', 'actions'];
+  protected readonly isClientEditRow = (_index: number, client: AdminClient): boolean =>
+    this.editingId() === client.id;
+  protected readonly isClientDataRow = (_index: number, client: AdminClient): boolean =>
+    this.editingId() !== client.id;
   protected readonly onboardingStages = [
     { title: 'New client request', description: 'Capture the request and verify submitted details.', icon: 'inbox', statuses: ['Draft', 'Submitted'] },
     { title: 'Classifications', description: 'Review the client profile and registration information.', icon: 'fact_check', statuses: ['Under Review'] },
@@ -262,6 +276,7 @@ export class ClientManagementComponent {
 
   openEdit(client: AdminClient): void {
     this.error.set('');
+    this.view.set('portfolio');
     this.locationError.set('');
     this.clearDocuments();
     this.uploadError.set('');
@@ -285,7 +300,12 @@ export class ClientManagementComponent {
     if (client.countryId) {
       this.loadStates(client.countryId, client.stateId ?? '', client.districtId ?? '');
     }
-    this.openEditorDialog();
+  }
+
+  cancelInlineEdit(): void {
+    this.editingId.set(null);
+    this.error.set('');
+    this.clearDocuments();
   }
 
   private loadCountries(): void {
@@ -500,13 +520,21 @@ export class ClientManagementComponent {
       businessCategory: values.businessCategory,
     };
     if (this.editingId()) {
-      this.service.update(this.editingId()!, request).pipe(finalize(() => this.loading.set(false))).subscribe({
-        next: () => {
+      const clientId = this.editingId()!;
+      this.service.update(clientId, request).pipe(finalize(() => this.loading.set(false))).subscribe({
+        next: updatedClient => {
           this.notifications.success('Client details updated.');
-          this.clientEditorDialogRef?.close();
-          this.load();
+          this.clients.update(clients => clients.map(client =>
+            client.id === clientId ? updatedClient : client,
+          ));
+          this.editingId.set(null);
+          this.error.set('');
         },
-        error: () => this.error.set('Unable to update the client.'),
+        error: error => {
+          const message = getClientOperationErrorMessage(error, 'update');
+          this.error.set(message);
+          this.notifications.error(message);
+        },
       });
     } else {
       this.service.create(request, this.selectedDocuments()).pipe(finalize(() => this.loading.set(false))).subscribe({
@@ -516,9 +544,45 @@ export class ClientManagementComponent {
           this.clientEditorDialogRef?.close();
           if (!this.createOnly) this.load();
         },
-        error: error => this.error.set(getCreateErrorMessage(error)),
+        error: error => this.error.set(getClientOperationErrorMessage(error, 'create')),
       });
     }
+  }
+
+  viewClientDetails(client: AdminClient): void {
+    this.selectedClient.set(client);
+    this.dialog.open(this.clientDetailsDialog, {
+      ariaLabelledBy: 'client-details-title',
+      width: 'min(900px, calc(100vw - 32px))',
+      maxWidth: '94vw',
+      maxHeight: '90vh',
+      panelClass: ['app-details-dialog-panel', 'client-details-dialog'],
+    });
+  }
+
+  deleteClient(client: AdminClient): void {
+    this.dialog.open(DeleteConfirmationDialogComponent, {
+      width: 'min(440px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      panelClass: 'app-delete-confirmation-panel',
+      data: {
+        title: 'Delete Client?',
+        question: 'Are you sure you want to delete this client?',
+        recordName: client.companyName,
+        impact: 'will be removed from Client Management. Deletion is blocked when an account or linked records exist.',
+      },
+    }).afterClosed().subscribe(confirmed => {
+      if (confirmed !== true) return;
+      this.deletingClientId.set(client.id);
+      this.service.delete(client.id).pipe(finalize(() => this.deletingClientId.set(null))).subscribe({
+        next: () => {
+          this.notifications.success('Client deleted.');
+          this.load();
+        },
+        error: error => this.notifications.error(getClientOperationErrorMessage(error, 'delete')),
+      });
+    });
   }
 
   toggleActive(client: AdminClient): void {
@@ -544,7 +608,7 @@ export class ClientManagementComponent {
       width: 'min(780px, calc(100vw - 32px))',
       maxWidth: '94vw',
       maxHeight: '90vh',
-      panelClass: 'client-history-dialog',
+      panelClass: ['app-details-dialog-panel', 'client-history-dialog'],
     });
     this.service.getHistory(client.id).pipe(finalize(() => this.historyLoading.set(false))).subscribe({
       next: history => this.history.set(history),

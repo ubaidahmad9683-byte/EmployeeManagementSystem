@@ -7,8 +7,11 @@ export interface Approver {
 }
 
 export interface ApproverEmployee {
+  employeeId: string;
   employeeCode: string;
   employeeName: string;
+  departmentId: string | null;
+  departmentName: string | null;
   hasLinkedAccount: boolean;
   hasActiveAccount: boolean;
 }

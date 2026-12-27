@@ -1,20 +1,19 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { MatTabsModule } from '@angular/material/tabs';
 import { EMPTY, expand, finalize, forkJoin, reduce } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import {
@@ -25,12 +24,16 @@ import {
   ClientApprovalReviewer,
 } from '../../core/client-approvals.models';
 import { ClientApprovalsService } from '../../core/client-approvals.service';
+import { AdminClientsService } from '../../core/admin-clients.service';
+import { AdminClient } from '../../core/admin-clients.models';
+import { DeleteConfirmationDialogComponent } from '../../core/delete-confirmation-dialog.component';
 import { NotificationService } from '../../core/notification.service';
 import { AppDatePipe } from '../../core/app-date.pipe';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
 import { CustomSearchDropdownComponent } from '../../core/custom-search-dropdown.component';
 
 type ReviewDecision = 'approve' | 'reject';
+type ApplicationDetailSection = 'company' | 'contact' | 'documents' | 'additional' | 'history';
 
 interface ReviewConfirmationData {
   action: ReviewDecision;
@@ -122,13 +125,12 @@ export class ClarificationRequestDialogComponent {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatPaginatorModule,
     MatSelectModule,
     SearchableDropdownModule,
     MatSortModule,
     MatTableModule,
-    MatTabsModule,
     RouterLink,
+    ReactiveFormsModule,
   ],
   templateUrl: './registrations.component.html',
   styleUrl: './registrations.component.scss',
@@ -139,6 +141,8 @@ export class RegistrationsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly approvals = inject(ClientApprovalsService);
+  private readonly clients = inject(AdminClientsService);
+  private readonly fb = inject(FormBuilder).nonNullable;
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
@@ -157,6 +161,8 @@ export class RegistrationsComponent implements OnInit {
   readonly applications = signal<ClientApprovalApplication[]>([]);
   readonly reviewers = signal<ClientApprovalReviewer[]>([]);
   readonly selectedApplication = signal<ClientApprovalApplication | null>(null);
+  readonly editingClientRecord = signal<AdminClient | null>(null);
+  readonly editingApplicationId = signal<string | null>(null);
   readonly history = signal<ClientApprovalHistory[]>([]);
   readonly reviewerSelection = signal('');
   readonly printRows = signal<ClientApprovalApplication[]>([]);
@@ -166,9 +172,20 @@ export class RegistrationsComponent implements OnInit {
   readonly error = signal('');
   readonly totalCount = signal(0);
   readonly page = signal(1);
-  readonly pageSize = signal(20);
+  readonly pageSize = signal(10);
+  readonly approvalPageCount = computed(() =>
+    Math.max(1, Math.ceil(this.totalCount() / this.pageSize())),
+  );
+  readonly approvalRangeLabel = computed(() => {
+    const totalCount = this.totalCount();
+    if (totalCount === 0) return 'Showing 0 of 0 results';
+    const firstItem = (this.page() - 1) * this.pageSize() + 1;
+    const lastItem = Math.min(firstItem + this.pageSize() - 1, totalCount);
+    return `Showing ${firstItem}–${lastItem} of ${totalCount} results`;
+  });
   readonly sortBy = signal('registeredAt');
   readonly sortDescending = signal(true);
+  readonly applicationDetailSection = signal<ApplicationDetailSection>('company');
   readonly search = signal('');
   readonly statusFilter = signal('');
   readonly statusSearch = signal('');
@@ -207,6 +224,16 @@ export class RegistrationsComponent implements OnInit {
     !this.auth.userRoles().includes('Admin') &&
     !this.auth.userRoles().includes('Super Admin'),
   );
+  readonly applicationEditForm = this.fb.group({
+    companyName: ['', [Validators.required, Validators.maxLength(200)]],
+    contactPersonName: ['', [Validators.required, Validators.maxLength(160)]],
+    mobileNumber: ['', [Validators.required, Validators.pattern(/^[+0-9() .-]{7,32}$/)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
+    companyAddress: ['', [Validators.required, Validators.maxLength(500)]],
+    presentAddress: ['', [Validators.required, Validators.maxLength(500)]],
+    gstNumber: ['', Validators.maxLength(32)],
+    businessCategory: ['', [Validators.required, Validators.maxLength(100)]],
+  });
 
   ngOnInit(): void {
     this.loadReviewers();
@@ -274,9 +301,23 @@ export class RegistrationsComponent implements OnInit {
     this.loadApplications();
   }
 
-  pageChanged(event: PageEvent): void {
-    this.page.set(event.pageIndex + 1);
-    this.pageSize.set(event.pageSize);
+  onApprovalPageSizeChange(event: Event): void {
+    const pageSize = Number((event.target as HTMLSelectElement).value);
+    if (![10, 25, 50].includes(pageSize)) return;
+    this.page.set(1);
+    this.pageSize.set(pageSize);
+    this.loadApplications();
+  }
+
+  previousApprovalPage(): void {
+    if (this.page() <= 1) return;
+    this.page.update(page => page - 1);
+    this.loadApplications();
+  }
+
+  nextApprovalPage(): void {
+    if (this.page() >= this.approvalPageCount()) return;
+    this.page.update(page => page + 1);
     this.loadApplications();
   }
 
@@ -293,27 +334,39 @@ export class RegistrationsComponent implements OnInit {
 
   viewDetails(row: ClientApprovalApplication): void {
     this.error.set('');
+    this.applicationDetailSection.set('company');
     forkJoin({
       application: this.approvals.getApplication(row.clientId),
       history: this.approvals.getHistory(row.clientId),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.selectedApplication.set(result.application);
+        this.editingApplicationId.set(null);
+        this.applicationEditForm.reset({
+          companyName: result.application.companyName,
+          contactPersonName: result.application.contactPersonName,
+          mobileNumber: result.application.mobileNumber,
+          email: result.application.email,
+          companyAddress: result.application.companyAddress,
+          gstNumber: result.application.gstNumber ?? '',
+          businessCategory: result.application.businessCategory ?? '',
+        });
         this.history.set(result.history);
         this.reviewerSelection.set(result.application.assignedReviewerUserId || '');
         if (!this.applicationDetailsDialogRef) {
           const dialogRef = this.dialog.open(this.applicationDetailsDialog, {
             ariaLabelledBy: 'application-details-title',
-            maxHeight: '90vh',
-            maxWidth: '640px',
-            panelClass: 'application-details-dialog',
-            width: 'min(640px, calc(100vw - 32px))',
+            maxHeight: 'calc(100vh - 48px)',
+            maxWidth: '95vw',
+            panelClass: 'app-details-dialog-panel',
+            width: '520px',
           });
           this.applicationDetailsDialogRef = dialogRef;
           dialogRef.afterClosed().subscribe(() => {
             if (this.applicationDetailsDialogRef === dialogRef) {
               this.applicationDetailsDialogRef = null;
               this.selectedApplication.set(null);
+              this.editingApplicationId.set(null);
             }
           });
         }
@@ -324,6 +377,165 @@ export class RegistrationsComponent implements OnInit {
 
   closeApplicationDetails(): void {
     this.applicationDetailsDialogRef?.close();
+  }
+
+  selectApplicationDetailSection(section: ApplicationDetailSection): void {
+    this.applicationDetailSection.set(section);
+  }
+
+  isEditingApplication(application: ClientApprovalApplication): boolean {
+    return this.editingApplicationId() === application.clientId;
+  }
+
+  beginApplicationEdit(application: ClientApprovalApplication): void {
+    if (this.busy()) return;
+    this.error.set('');
+    this.busy.set(true);
+    this.clients.get(application.clientId).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.busy.set(false)),
+    ).subscribe({
+      next: client => {
+        this.editingClientRecord.set(client);
+        this.applicationEditForm.reset({
+          companyName: client.companyName,
+          contactPersonName: client.contactPersonName,
+          mobileNumber: client.mobileNumber,
+          email: client.email,
+          companyAddress: client.companyAddress,
+          presentAddress: client.presentAddress ?? '',
+          gstNumber: client.gstNumber ?? '',
+          businessCategory: client.businessCategory ?? '',
+        });
+        this.editingApplicationId.set(application.clientId);
+      },
+      error: error => {
+        const message = this.clientMutationError(error, 'The client application could not be opened for editing.');
+        this.error.set(message);
+        this.notifications.error(message);
+      },
+    });
+  }
+
+  cancelApplicationEdit(): void {
+    this.editingApplicationId.set(null);
+    this.editingClientRecord.set(null);
+    this.error.set('');
+  }
+
+  saveApplicationEdit(application: ClientApprovalApplication): void {
+    if (this.busy()) return;
+    const client = this.editingClientRecord();
+    if (!client || client.id !== application.clientId) {
+      this.error.set('The full client record is unavailable. Close and reopen this application before editing.');
+      return;
+    }
+    if (!client.countryId || !client.stateId || !client.districtId) {
+      this.error.set('This client has no complete registered location. Update its location in Client Management before editing.');
+      return;
+    }
+    if (this.applicationEditForm.invalid) {
+      this.applicationEditForm.markAllAsTouched();
+      return;
+    }
+
+    const values = this.applicationEditForm.getRawValue();
+    this.busy.set(true);
+    this.error.set('');
+    this.clients.update(application.clientId, {
+      companyName: values.companyName.trim(),
+      contactPersonName: values.contactPersonName.trim(),
+      mobileNumber: values.mobileNumber.trim(),
+      email: values.email.trim(),
+      companyAddress: values.companyAddress.trim(),
+      presentAddress: values.presentAddress.trim(),
+      countryId: client.countryId ?? '',
+      stateId: client.stateId ?? '',
+      districtId: client.districtId ?? '',
+      gstNumber: values.gstNumber.trim(),
+      businessCategory: values.businessCategory.trim(),
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.busy.set(false)),
+    ).subscribe({
+      next: (updated: AdminClient) => {
+        const updatedApplication: ClientApprovalApplication = {
+          ...application,
+          companyName: updated.companyName,
+          contactPersonName: updated.contactPersonName,
+          mobileNumber: updated.mobileNumber,
+          email: updated.email,
+          companyAddress: updated.companyAddress,
+          gstNumber: updated.gstNumber ?? null,
+          businessCategory: updated.businessCategory ?? null,
+          updatedAt: updated.updatedAt ?? application.updatedAt,
+        };
+        this.selectedApplication.set(updatedApplication);
+        this.applications.update(items => items.map(item =>
+          item.clientId === updatedApplication.clientId ? updatedApplication : item,
+        ));
+        this.editingApplicationId.set(null);
+        this.editingClientRecord.set(null);
+        this.notifications.success('Client application updated.');
+        this.reload();
+      },
+      error: error => {
+        const message = this.clientMutationError(error, 'The client application could not be updated.');
+        this.error.set(message);
+        this.notifications.error(message);
+      },
+    });
+  }
+
+  deleteApplication(application: ClientApprovalApplication): void {
+    if (this.busy()) return;
+    this.dialog.open(DeleteConfirmationDialogComponent, {
+      width: 'min(440px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      panelClass: 'app-delete-confirmation-panel',
+      data: {
+        title: 'Delete Client Application?',
+        question: 'Are you sure you want to delete this client application?',
+        recordName: application.companyName,
+        impact: 'will be removed from Client Approvals. Related records are protected by existing deletion rules.',
+      },
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed !== true || this.busy()) return;
+      this.busy.set(true);
+      this.error.set('');
+      this.clients.delete(application.clientId).pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.busy.set(false)),
+      ).subscribe({
+        next: () => {
+          this.notifications.success('Client application deleted.');
+          this.closeApplicationDetails();
+          this.reload();
+        },
+        error: error => {
+          const message = this.clientMutationError(error, 'The client application could not be deleted.', true);
+          this.error.set(message);
+          this.notifications.error(message);
+        },
+      });
+    });
+  }
+
+  private clientMutationError(error: unknown, fallback: string, deleting = false): string {
+    if (!(error instanceof HttpErrorResponse)) return fallback;
+    if (error.status === 409) {
+      return deleting
+        ? 'This client has related records and cannot be deleted until those records are resolved.'
+        : 'The client details conflict with current data. Refresh the record and try again.';
+    }
+    const body: unknown = error.error;
+    if (typeof body === 'object' && body !== null) {
+      const details = body as Record<string, unknown>;
+      if (typeof details['detail'] === 'string' && details['detail'].trim()) return details['detail'];
+      if (typeof details['title'] === 'string' && details['title'].trim()) return details['title'];
+    }
+    return fallback;
   }
 
   canAssign(application: ClientApprovalApplication): boolean {

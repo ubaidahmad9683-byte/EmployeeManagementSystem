@@ -50,4 +50,16 @@ describe('apiErrorInterceptor', () => {
     expect(notifications.error).toHaveBeenCalledExactlyOnceWith(detail);
     expect(notifications.warning).not.toHaveBeenCalled();
   });
+
+  it('shows an API error message for service-unavailable responses', () => {
+    const message = 'Run the job posting classification migration before using job management.';
+    http.get('/api/v1/admin/jobs').subscribe({ error: () => undefined });
+
+    httpTesting.expectOne('/api/v1/admin/jobs').flush(
+      { error: message },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+
+    expect(notifications.error).toHaveBeenCalledExactlyOnceWith(message);
+  });
 });

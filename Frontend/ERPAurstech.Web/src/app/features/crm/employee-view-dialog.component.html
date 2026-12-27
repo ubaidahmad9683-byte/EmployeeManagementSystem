@@ -1,0 +1,114 @@
+<section class="employee-view-dialog" aria-labelledby="employee-view-title">
+  <header class="dialog-header">
+    <div>
+      <h2 id="employee-view-title"><mat-icon aria-hidden="true">badge</mat-icon>Employee Details</h2>
+      <p>Read-only information from the employee record.</p>
+    </div>
+    <button mat-icon-button type="button" aria-label="Close employee details" (click)="close()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
+
+  @if (loading()) {
+    <div class="dialog-message" role="status">Loading employee details...</div>
+  } @else if (loadError()) {
+    <div class="dialog-message dialog-error" role="alert">
+      Employee details could not be loaded.
+      <button mat-button type="button" (click)="load()">Try again</button>
+    </div>
+  } @else {
+    @if (details(); as data) {
+      <div class="dialog-body">
+      <section class="detail-section" aria-label="Employee information">
+        <h3>Employee Information</h3>
+        <dl class="detail-grid">
+          <div><dt>Employee ID</dt><dd>{{ data.employee.employeeCode || data.employee.id }}</dd></div>
+          <div><dt>First Name</dt><dd>{{ data.employee.firstName || '—' }}</dd></div>
+          <div><dt>Last Name</dt><dd>{{ data.employee.lastName || '—' }}</dd></div>
+          <div><dt>Email ID</dt><dd>{{ data.employee.email || '—' }}</dd></div>
+          <div><dt>Mobile Number</dt><dd>{{ data.employee.mobileNumber || '—' }}</dd></div>
+          <div><dt>Date of Birth</dt><dd>{{ data.employee.dateOfBirth ? (data.employee.dateOfBirth | date:'mediumDate') : '—' }}</dd></div>
+          <div><dt>Gender</dt><dd>{{ data.employee.gender || '—' }}</dd></div>
+          <div><dt>Position</dt><dd>{{ data.employee.positionName || '—' }}</dd></div>
+          <div><dt>Department</dt><dd>{{ data.employee.department || '—' }}</dd></div>
+          <div><dt>Designation</dt><dd>{{ data.employee.designation || '—' }}</dd></div>
+          <div><dt>Qualification</dt><dd>{{ data.employee.highestQualification || '—' }}</dd></div>
+          <div><dt>Joining Date</dt><dd>{{ data.employee.joiningDate ? (data.employee.joiningDate | date:'mediumDate') : '—' }}</dd></div>
+          <div><dt>Employee Status</dt><dd><span class="details-status-badge" [class.status-active]="data.employee.employmentStatus.toLowerCase() === 'active'">{{ data.employee.employmentStatus || '—' }}</span></dd></div>
+          <div><dt>Registration Status</dt><dd><span class="details-status-badge" [class.status-approved]="data.employee.registrationStatus.toLowerCase() === 'approved'">{{ data.employee.registrationStatus || '—' }}</span></dd></div>
+          <div><dt>Total Experience</dt><dd>{{ data.employee.totalExperienceYears ?? '—' }}</dd></div>
+          <div><dt>City</dt><dd>{{ data.employee.cityLocation || '—' }}</dd></div>
+          <div><dt>Employee Source</dt><dd>{{ data.employee.employeeSource || '—' }}</dd></div>
+          <div><dt>Account</dt><dd>{{ data.employee.hasLinkedAccount ? 'Linked' : 'Not linked' }}</dd></div>
+          <div><dt>PAN</dt><dd>{{ data.panLastFour ? '•••• ' + data.panLastFour : '—' }}</dd></div>
+          <div><dt>Aadhaar</dt><dd>{{ data.aadhaarLastFour ? '•••• ' + data.aadhaarLastFour : '—' }}</dd></div>
+          <div class="detail-wide"><dt>Permanent Address</dt><dd>{{ data.employee.permanentAddress || '—' }}</dd></div>
+          <div class="detail-wide"><dt>Present Address</dt><dd>{{ data.employee.currentAddress || '—' }}</dd></div>
+          <div class="detail-wide"><dt>Skills</dt><dd>{{ data.employee.skills || '—' }}</dd></div>
+        </dl>
+      </section>
+
+      @if (data.workExperiences.length) {
+        <section class="detail-section" aria-label="Work experience">
+          <h3>Work Experience</h3>
+          <div class="detail-list">
+            @for (experience of data.workExperiences; track experience.id) {
+              <article>
+                <strong>{{ experience.companyName }}</strong>
+                <span>{{ experience.jobTitle || '—' }} · {{ experience.employmentType || '—' }}</span>
+                <small>
+                  {{ experience.startDate ? (experience.startDate | date:'mediumDate') : '—' }}
+                  –
+                  {{ experience.currentlyWorkingHere ? 'Present' : (experience.endDate ? (experience.endDate | date:'mediumDate') : '—') }}
+                  @if (experience.workLocation) { · {{ experience.workLocation }} }
+                </small>
+                @if (experience.jobResponsibilities) { <p>{{ experience.jobResponsibilities }}</p> }
+              </article>
+            }
+          </div>
+        </section>
+      }
+
+      @if (data.emergencyContacts.length) {
+        <section class="detail-section" aria-label="Emergency contacts">
+          <h3>Emergency Contacts</h3>
+          <div class="detail-list">
+            @for (contact of data.emergencyContacts; track contact.id) {
+              <article>
+                <strong>{{ contact.contactName }}</strong>
+                <span>{{ contact.relationship || 'Relationship not specified' }} · {{ contact.mobileNumber }}</span>
+              </article>
+            }
+          </div>
+        </section>
+      }
+
+      @if (data.employee.documents.length) {
+        <section class="detail-section" aria-label="Employee documents">
+          <h3>Documents</h3>
+          <div class="detail-list">
+            @for (document of data.employee.documents; track document.id) {
+              <article>
+                <strong>{{ document.documentType }}</strong>
+                <span>{{ document.originalFileName }} · {{ document.verificationStatus }}</span>
+              </article>
+            }
+          </div>
+        </section>
+      }
+      </div>
+    }
+  }
+
+  <footer class="dialog-footer">
+    @if (details()) {
+      <button mat-flat-button color="primary" type="button" (click)="edit()">
+        <mat-icon aria-hidden="true">edit</mat-icon>Edit
+      </button>
+      <button mat-flat-button color="warn" type="button" (click)="delete()">
+        <mat-icon aria-hidden="true">delete</mat-icon>Delete
+      </button>
+    }
+    <button mat-stroked-button type="button" (click)="close()">Close</button>
+  </footer>
+</section>

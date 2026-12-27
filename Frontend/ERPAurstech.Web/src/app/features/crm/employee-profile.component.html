@@ -82,9 +82,14 @@
                 >
                 <div class="form-grid">
                   <mat-form-field floatLabel="always" appearance="outline">
-                    <mat-label>Full name</mat-label>
-                    <input matInput formControlName="fullName" autocomplete="name" required />
-                    @if (form.controls.fullName.hasError('required') && form.controls.fullName.touched) { <mat-error>Name is required.</mat-error> }
+                    <mat-label>First Name</mat-label>
+                    <input matInput formControlName="firstName" autocomplete="given-name" required />
+                    @if (form.controls.firstName.hasError('required') && form.controls.firstName.touched) { <mat-error>First name is required.</mat-error> }
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Last Name</mat-label>
+                    <input matInput formControlName="lastName" autocomplete="family-name" />
+                    @if (form.hasError('employeeNameTooLong') && (form.controls.firstName.touched || form.controls.lastName.touched)) { <mat-error>First and last name must be 160 characters or fewer.</mat-error> }
                   </mat-form-field>
                   <mat-form-field floatLabel="always" appearance="outline">
                     <mat-label>Email address</mat-label>
@@ -119,6 +124,21 @@
                         <mat-option disabled>No qualifications configured</mat-option>
                       }
                     </mat-select>
+                  </mat-form-field>
+                  <mat-form-field floatLabel="always" appearance="outline">
+                    <mat-label>Position</mat-label>
+                    <mat-select formControlName="positionId" required>
+                      <mat-option value="">Select position</mat-option>
+                      @for (option of positionOptions(); track option.id) {
+                        <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                      }
+                      @if (!positionOptions().length && !catalogsLoading()) {
+                        <mat-option disabled>No active positions configured</mat-option>
+                      }
+                    </mat-select>
+                    @if (form.controls.positionId.hasError('required') && form.controls.positionId.touched) {
+                      <mat-error>Select an employee position.</mat-error>
+                    }
                   </mat-form-field>
                   <mat-form-field floatLabel="always" appearance="outline">
                     <mat-label>Designation</mat-label>

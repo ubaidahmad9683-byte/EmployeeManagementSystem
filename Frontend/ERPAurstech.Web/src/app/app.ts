@@ -48,6 +48,7 @@ export class App {
       ['/user-role-management', 'User & Role Management'],
       ['/job-management', 'Job Management'],
       ['/manpower-management', 'Manpower Management'],
+      ['/project-management', 'Project Management'],
       ['/billing-invoicing', 'Billing & Invoicing'],
       ['/safety-slip-management', 'Safety Slip Management'],
       ['/performance-management', 'Performance Management'],

@@ -1225,6 +1225,18 @@ h1 {
   font-size: var(--font-size-sm);
 }
 
+.applications-panel > .section-title .applications-heading-actions {
+  border: 1px solid var(--brand-border);
+  border-radius: var(--radius-card);
+  padding: 0.35rem 0.55rem;
+  background: linear-gradient(118deg, var(--brand-deep) 0%, var(--brand-primary) 100%);
+  color: var(--text-on-brand);
+}
+
+.applications-panel > .section-title .applications-heading-actions .result-count {
+  color: var(--text-on-brand);
+}
+
 .activity-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
@@ -1672,10 +1684,6 @@ td[mat-cell] small,
 .status-badge.attention { background: var(--warning-bg); color: var(--warning-text); }
 .status-badge.pending { background: var(--info-soft); color: var(--info); }
 
-.applications-panel mat-paginator {
-  border-top: 1px solid var(--app-border);
-}
-
 .loading-panel,
 .empty-state {
   display: grid;
@@ -1811,10 +1819,6 @@ td[mat-cell] small,
 .status-badge.reviewing { background: var(--brand-soft); color: var(--brand-primary); }
 .status-badge.attention { background: var(--warning-bg); color: var(--warning-text); }
 .status-badge.pending { background: var(--info-soft); color: var(--info); }
-
-.applications-panel mat-paginator {
-  border-top: 1px solid var(--app-border);
-}
 
 .loading-panel,
 .empty-state {
@@ -2171,101 +2175,19 @@ td[mat-cell] small,
   padding: 1rem;
 }
 
-.details-panel {
-  max-height: 88vh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0;
-  background: var(--surface);
+.registrations .client-approval-view-button {
+  border-color: #0f766e !important;
+  background-color: #0f766e !important;
+  color: #fff !important;
 }
 
-.details-heading {
-  display: flex;
-  min-height: 104px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 0;
-  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
-  padding: 0.9rem 1rem;
-  background: linear-gradient(112deg, var(--brand-hover), var(--brand-primary) 58%, var(--brand-accent));
-  color: var(--text-on-brand);
+.registrations .client-approval-view-button .mat-icon {
+  color: #fff !important;
 }
 
-.details-heading-main {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 1rem;
-}
-
-.details-heading-icon {
-  display: grid;
-  width: 48px;
-  height: 48px;
-  flex: 0 0 auto;
-  place-items: center;
-  color: var(--text-on-brand);
-}
-
-.details-heading-icon mat-icon {
-  width: 38px;
-  height: 38px;
-  font-size: 38px;
-}
-
-.details-heading-divider {
-  width: 1px;
-  height: 56px;
-  flex: 0 0 auto;
-  background: rgb(255 255 255 / 45%);
-}
-
-.details-heading-copy {
-  min-width: 0;
-}
-
-.details-heading-copy h2 {
-  display: block !important;
-  min-height: 0;
-  margin: 0;
-  padding: 0 !important;
-  background: transparent !important;
-  color: var(--text-on-brand) !important;
-  font-size: clamp(0.95rem, 1.6vw, 1.2rem) !important;
-  font-weight: 750 !important;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.details-heading-copy p {
-  margin: 0.15rem 0 0;
-  color: rgb(255 255 255 / 90%);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-}
-
-.details-heading-trailing {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.details-heading .status-badge {
-  margin: 0;
-  border: 1px solid rgb(255 255 255 / 40%) !important;
-  background: rgb(255 255 255 / 18%) !important;
-  color: var(--text-on-brand) !important;
-  white-space: nowrap;
-}
-
-.details-heading .details-close {
-  color: var(--text-on-brand);
-}
-
-.details-body {
-  padding: 1rem;
+.registrations .client-approval-view-button:not(:disabled):hover {
+  border-color: #115e59 !important;
+  background-color: #115e59 !important;
 }
 
 .workflow-actions {
@@ -2396,56 +2318,127 @@ td[mat-cell] small,
   font-size: 24px;
 }
 
-.application-detail-tabs .mat-mdc-tab .mdc-tab__text-label {
-  gap: 0.45rem;
-}
-
-.application-detail-tabs .mat-mdc-tab .mdc-tab__text-label mat-icon {
-  width: 19px;
-  height: 19px;
-  font-size: 19px;
+.application-section-dropdown {
+  width: min(100%, 360px);
+  margin-bottom: 0.5rem;
 }
 
 .details-table-wrap {
-  overflow: hidden;
-  margin: 1rem 0;
-  border: 1px solid var(--brand-border);
-  border-radius: var(--radius-card);
-  padding: 0;
-  background: var(--surface);
+  overflow: visible;
+  margin: 0 0 1rem;
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none;
 }
 
 .details-section-heading {
   display: flex;
-  min-height: 56px;
+  min-height: 0;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.75rem 1rem;
-  background: linear-gradient(105deg, var(--brand-primary), var(--brand-accent));
-  color: var(--text-on-brand);
+  gap: 0.45rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  background: transparent;
+  color: var(--brand-hover);
 }
 
 .details-section-heading mat-icon {
-  width: 24px;
-  height: 24px;
-  font-size: 24px;
+  width: 20px;
+  height: 20px;
+  color: var(--brand-primary);
+  font-size: 20px;
 }
 
 .details-section-heading h3 {
   margin: 0;
-  color: var(--text-on-brand);
-  font-size: var(--font-size-heading);
-  font-weight: 750;
+  color: var(--brand-hover);
+  font-size: var(--font-lg);
+  font-weight: 600;
 }
 
-.details-table th {
-  border-color: var(--brand-border);
-  background: var(--brand-soft) !important;
-  color: var(--brand-primary) !important;
+.application-details-content .application-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin: 0 0 16px;
 }
 
-.details-table td {
-  border-color: var(--brand-border);
+.application-details-content .application-detail-grid .detail-field {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  align-content: start;
+  gap: 0.3rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.application-details-content .application-detail-grid .detail-field small {
+  padding-left: 0.2rem;
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.application-details-content .application-detail-grid .detail-field strong {
+  display: flex;
+  min-width: 0;
+  min-height: 40px;
+  align-items: center;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-button);
+  padding: 0.65rem 0.75rem;
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  font-size: var(--font-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.application-details-content .application-detail-grid .detail-field.wide {
+  grid-column: 1 / -1;
+}
+
+.application-details-content .approval-summary {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+  border-color: var(--app-border);
+  padding: 0.65rem 0.75rem;
+  background: var(--surface-soft);
+  box-shadow: none;
+}
+
+.approval-summary > mat-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--brand-primary);
+  font-size: 24px;
+}
+
+.approval-summary > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+
+.approval-summary strong {
+  color: var(--text-primary);
+  font-size: var(--font-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.approval-summary small {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
 }
 
 .print-export {
@@ -2476,19 +2469,17 @@ td[mat-cell] small,
   .activity-panel,
   .applications-panel { padding: 0.8rem; }
   .details-panel { padding: 0; }
-  .details-heading { gap: 0.5rem; padding: 0.75rem; }
-  .details-heading-main { gap: 0.5rem; }
-  .details-heading-icon { width: 36px; height: 36px; }
-  .details-heading-icon mat-icon { width: 30px; height: 30px; font-size: 30px; }
-  .details-heading-divider { height: 44px; }
-  .details-heading-trailing { gap: 0.25rem; }
-  .details-heading .status-badge { font-size: var(--font-size-xs); }
-  .details-body { padding: 0.75rem; }
   .workflow-actions { padding: 0.75rem; }
   .reviewer-controls { flex-basis: 100%; }
   .workflow-actions mat-form-field { min-width: 100%; }
   .workflow-actions .workflow-action-button { flex: 1 1 42%; padding-inline: 0.5rem; }
   .section-title { align-items: flex-start; }
+}
+
+@media (max-width: 640px) {
+  .application-details-content .application-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media print {
@@ -2502,6 +2493,26 @@ td[mat-cell] small,
     width: 100%;
     color: var(--text-primary);
     background: white;
+  }
+
+  .approval-edit-field {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .application-details-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.55rem;
+    border-top: 1px solid var(--app-border);
+    padding: 0.75rem 1rem;
+  }
+
+  @media (max-width: 480px) {
+    .application-details-actions > button {
+      flex: 1 1 auto;
+    }
   }
   #approval-print-export table { width: 100%; border-collapse: collapse; font-size: 8pt; }
   #approval-print-export th,

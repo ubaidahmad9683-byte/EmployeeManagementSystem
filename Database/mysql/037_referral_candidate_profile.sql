@@ -1,0 +1,23 @@
+ALTER TABLE `Referrals`
+    ADD COLUMN `CandidateEmail` varchar(256) NULL AFTER `ReferredContact`,
+    ADD COLUMN `AlternativeMobile` varchar(32) NULL AFTER `CandidateEmail`,
+    ADD COLUMN `Gender` varchar(24) NULL AFTER `AlternativeMobile`,
+    ADD COLUMN `DateOfBirth` date NULL AFTER `Gender`,
+    ADD COLUMN `CurrentLocation` varchar(200) NULL AFTER `DateOfBirth`,
+    ADD COLUMN `PreferredLocation` varchar(200) NULL AFTER `CurrentLocation`,
+    ADD COLUMN `HighestQualification` varchar(200) NULL AFTER `PreferredLocation`,
+    ADD COLUMN `TotalExperience` varchar(32) NULL AFTER `HighestQualification`,
+    ADD COLUMN `RelevantExperience` varchar(32) NULL AFTER `TotalExperience`,
+    ADD COLUMN `CurrentCompany` varchar(200) NULL AFTER `RelevantExperience`,
+    ADD COLUMN `CurrentCTC` varchar(32) NULL AFTER `CurrentCompany`,
+    ADD COLUMN `ExpectedCTC` varchar(32) NULL AFTER `CurrentCTC`,
+    ADD COLUMN `NoticePeriod` varchar(32) NULL AFTER `ExpectedCTC`,
+    ADD COLUMN `Skills` varchar(2000) NULL AFTER `NoticePeriod`,
+    ADD COLUMN `DesignationAppliedFor` varchar(200) NULL AFTER `Skills`,
+    ADD COLUMN `JobPosition` varchar(200) NULL AFTER `DesignationAppliedFor`,
+    ADD COLUMN `AdditionalComments` varchar(4000) NULL AFTER `JobPosition`,
+    ADD COLUMN `Stage` varchar(32) NOT NULL DEFAULT 'Submitted' AFTER `Status`,
+    ADD COLUMN `ResumeAttachmentId` char(36) NULL AFTER `Stage`,
+    ADD KEY `IX_Referrals_Stage_SubmittedAt` (`Stage`, `SubmittedAt`),
+    ADD CONSTRAINT `FK_Referrals_ResumeAttachment`
+        FOREIGN KEY (`ResumeAttachmentId`) REFERENCES `FileAttachments` (`Id`);

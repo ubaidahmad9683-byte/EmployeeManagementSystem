@@ -4,6 +4,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const database = require("../config/database");
 const passwordResetEmailSender = require("../services/passwordResetEmailSender");
+const { withTransaction: runTransaction } = require("../utils/transaction");
 
 const pbkdf2 = promisify(crypto.pbkdf2);
 const REFRESH_TOKEN_PROVIDER = "ERPAurstech.Refresh";
@@ -84,28 +85,7 @@ async function execute(executor, statement, parameters = []) {
 }
 
 async function withTransaction(work) {
-  const connection = await database.getConnection();
-  try {
-    await connection.beginTransaction();
-    try {
-      const result = await work(connection);
-      await connection.commit();
-      return result;
-    } catch (error) {
-      try {
-        await connection.rollback();
-      } catch (rollbackError) {
-        throw new AggregateError(
-          [error, rollbackError],
-          "MySQL transaction failed and could not be rolled back",
-          { cause: error },
-        );
-      }
-      throw error;
-    }
-  } finally {
-    connection.release();
-  }
+  return runTransaction(database, work);
 }
 
 function isDatabaseUnavailable(error) {

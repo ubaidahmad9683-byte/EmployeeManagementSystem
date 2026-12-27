@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal, TemplateRef, ViewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -16,11 +16,15 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
+import { forkJoin } from 'rxjs';
 import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 import { PermissionsService } from '../../core/permissions.service';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
 import { AppDatePipe } from '../../core/app-date.pipe';
 import { NotificationService } from '../../core/notification.service';
+import { DeleteConfirmationDialogComponent } from '../../core/delete-confirmation-dialog.component';
+import type { EmployeeCatalogOption } from '../../core/employee-crm.models';
+import { EmployeeCrmService } from '../../core/employee-crm.service';
 import {
   AttendanceDashboard,
   AttendanceReportPage,
@@ -38,6 +42,35 @@ interface ReportMetricStyle {
   label: string;
   icon: string;
   tone: 'blue' | 'violet' | 'green' | 'cyan' | 'indigo' | 'amber' | 'teal' | 'red' | 'pink';
+}
+
+interface ReportDetailRow {
+  record?: string | null;
+  details?: string | null;
+  status?: string | null;
+  date?: string | null;
+  amount?: number | string | null;
+  currency?: string | null;
+}
+
+type ReportDetailSortColumn = 'record' | 'details' | 'status' | 'date' | 'amount';
+type JobSortColumn =
+  | 'jobCode'
+  | 'jobTitle'
+  | 'departmentName'
+  | 'designationName'
+  | 'location'
+  | 'employmentType'
+  | 'status'
+  | 'vacancyCount';
+
+function jobApiErrorMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof HttpErrorResponse)) return fallback;
+  const body: unknown = error.error;
+  if (typeof body !== 'object' || body === null) return fallback;
+  const detail = (body as Record<string, unknown>)['error'];
+  if (typeof detail === 'string' && detail.trim()) return detail;
+  return fallback;
 }
 
 const REPORT_METRIC_STYLES: Record<string, ReportMetricStyle> = {
@@ -78,21 +111,39 @@ const REPORT_METRIC_STYLES: Record<string, ReportMetricStyle> = {
 })
 export class OperationsManagementComponent {
   @ViewChild('editorForm') private editorForm!: TemplateRef<unknown>;
-  @ViewChild('reportInvoiceDialog') private reportInvoiceDialog!: TemplateRef<unknown>;
+  @ViewChild('jobDetailsDialog') private jobDetailsDialog!: TemplateRef<unknown>;
+  @ViewChild('reportMetricDialog') private reportMetricDialog!: TemplateRef<unknown>;
 
   private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly permissions = inject(PermissionsService);
   private readonly notifications = inject(NotificationService);
+  private readonly employeeCrm = inject(EmployeeCrmService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private editorDialogRef: MatDialogRef<unknown> | null = null;
-  private reportInvoiceDialogRef: MatDialogRef<unknown> | null = null;
+  private jobDetailsDialogRef: MatDialogRef<unknown> | null = null;
+  private reportMetricDialogRef: MatDialogRef<unknown> | null = null;
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly editorOpen = signal(false);
   protected readonly records = signal<any[]>([]);
+  protected readonly jobRecordsLoadError = signal('');
+  protected readonly departmentOptions = signal<EmployeeCatalogOption[]>([]);
+  protected readonly designationOptions = signal<EmployeeCatalogOption[]>([]);
+  protected readonly jobSearch = signal('');
+  protected readonly jobDepartmentFilter = signal('');
+  protected readonly jobDesignationFilter = signal('');
+  protected readonly jobLocationFilter = signal('');
+  protected readonly jobEmploymentTypeFilter = signal('');
+  protected readonly jobStatusFilter = signal('');
+  protected readonly jobSortColumn = signal<JobSortColumn>('jobTitle');
+  protected readonly jobSortDirection = signal<'asc' | 'desc'>('asc');
+  protected readonly jobPageIndex = signal(0);
+  protected readonly jobPageSize = signal(10);
+  protected readonly jobEditingId = signal<string | null>(null);
+  protected readonly jobDetailsRecord = signal<any | null>(null);
   protected readonly attendanceDashboard = signal<AttendanceDashboard | null>(null);
   protected readonly dashboardLoading = signal(false);
   protected readonly attendanceEmployees = signal<AttendanceEmployeeOption[]>([]);
@@ -120,6 +171,109 @@ export class OperationsManagementComponent {
         item.employeeName.toLowerCase().includes(search) ||
         item.employeeCode.toLowerCase().includes(search)),
     );
+  });
+  protected readonly jobDepartmentFilterOptions = computed(() => {
+    const options = new Map(this.departmentOptions().map(option => [option.id, option]));
+    for (const record of this.records()) {
+      const id = String(record.departmentId ?? '');
+      const name = String(record.departmentName ?? '');
+      if (id && name && !options.has(id)) options.set(id, { id, name });
+      if (!id && name && !options.has(name)) options.set(name, { id: name, name });
+    }
+    return [...options.values()].sort((left, right) => left.name.localeCompare(right.name));
+  });
+  protected readonly jobDesignationFilterOptions = computed(() => {
+    const options = new Map(this.designationOptions().map(option => [option.id, option]));
+    for (const record of this.records()) {
+      const id = String(record.designationId ?? '');
+      const name = String(record.designationName ?? '');
+      if (id && name && !options.has(id)) options.set(id, { id, name });
+      if (!id && name && !options.has(name)) options.set(name, { id: name, name });
+    }
+    return [...options.values()].sort((left, right) => left.name.localeCompare(right.name));
+  });
+  protected readonly jobLocationFilterOptions = computed(() =>
+    [...new Set(this.records().map(record => String(record.location ?? '').trim()).filter(Boolean))]
+      .sort((left, right) => left.localeCompare(right)),
+  );
+  protected readonly jobEmploymentTypeFilterOptions = computed(() =>
+    [...new Set(this.records().map(record => String(record.employmentType ?? '').trim()).filter(Boolean))]
+      .sort((left, right) => left.localeCompare(right)),
+  );
+  protected readonly jobStatusFilterOptions = computed(() =>
+    [...new Set(this.records().map(record => String(record.status ?? '').trim()).filter(Boolean))]
+      .sort((left, right) => left.localeCompare(right)),
+  );
+  protected readonly filteredJobRecords = computed(() => {
+    const query = this.jobSearch().trim().toLowerCase();
+    const department = this.jobDepartmentFilter();
+    const designation = this.jobDesignationFilter();
+    const location = this.jobLocationFilter();
+    const employmentType = this.jobEmploymentTypeFilter();
+    const status = this.jobStatusFilter();
+    return this.records().filter(record => {
+      const recordDepartment = String(record.departmentId || record.departmentName || '');
+      const recordDesignation = String(record.designationId || record.designationName || '');
+      const recordStatus = String(record.status ?? '');
+      const normalizedStatus = recordStatus.toLowerCase();
+      const statusSearch = normalizedStatus === 'published' ? 'active' : 'inactive';
+      const searchValues = [
+        record.jobTitle,
+        record.jobCode,
+        record.id,
+        recordDepartment,
+        record.departmentName,
+        recordDesignation,
+        record.designationName,
+        record.location,
+        record.employmentType,
+        recordStatus,
+        statusSearch,
+      ];
+      const matchesStatus = !status ||
+        (status === '__active' && normalizedStatus === 'published') ||
+        (status === '__inactive' && normalizedStatus !== 'published') ||
+        recordStatus === status;
+      return (!query || searchValues.some(value => String(value ?? '').toLowerCase().includes(query))) &&
+        (!department || recordDepartment === department) &&
+        (!designation || recordDesignation === designation) &&
+        (!location || record.location === location) &&
+        (!employmentType || record.employmentType === employmentType) &&
+        matchesStatus;
+    });
+  });
+  protected readonly sortedJobRecords = computed(() => {
+    const direction = this.jobSortDirection() === 'asc' ? 1 : -1;
+    const column = this.jobSortColumn();
+    return [...this.filteredJobRecords()].sort((left, right) => {
+      const leftValue = column === 'jobCode'
+        ? left.jobCode || left.id
+        : left[column];
+      const rightValue = column === 'jobCode'
+        ? right.jobCode || right.id
+        : right[column];
+      if (column === 'vacancyCount') {
+        return (Number(leftValue || 0) - Number(rightValue || 0)) * direction;
+      }
+      return String(leftValue ?? '').localeCompare(String(rightValue ?? ''), undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      }) * direction;
+    });
+  });
+  protected readonly visibleJobRecords = computed(() => {
+    const start = this.jobPageIndex() * this.jobPageSize();
+    return this.sortedJobRecords().slice(start, start + this.jobPageSize());
+  });
+  protected readonly jobPageCount = computed(() =>
+    Math.max(1, Math.ceil(this.filteredJobRecords().length / this.jobPageSize())),
+  );
+  protected readonly jobRangeLabel = computed(() => {
+    const total = this.filteredJobRecords().length;
+    if (total === 0) return 'Showing 0 of 0 results';
+    const first = this.jobPageIndex() * this.jobPageSize() + 1;
+    const last = Math.min(first + this.jobPageSize() - 1, total);
+    return `Showing ${first}–${last} of ${total} results`;
   });
   protected readonly calendarMonthLabel = computed(() =>
     new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' })
@@ -153,6 +307,81 @@ export class OperationsManagementComponent {
   protected readonly relatedRecords = signal<any[]>([]);
   protected readonly relatedKind = signal('');
   protected readonly relatedTitle = signal('');
+  protected readonly reportDetailRows = signal<ReportDetailRow[]>([]);
+  protected readonly reportDetailTitle = signal('');
+  protected readonly reportDetailLoading = signal(false);
+  protected readonly reportDetailError = signal('');
+  protected readonly reportDetailSearch = signal('');
+  protected readonly reportDetailStatusFilter = signal('');
+  protected readonly reportDetailSortColumn = signal<ReportDetailSortColumn>('date');
+  protected readonly reportDetailSortDirection = signal<'asc' | 'desc'>('desc');
+  protected readonly reportDetailPageIndex = signal(0);
+  protected readonly reportDetailPageSize = signal(10);
+  protected readonly reportDetailStatuses = computed(() =>
+    [...new Set(this.reportDetailRows()
+      .map(row => String(row.status ?? '').trim())
+      .filter(Boolean))]
+      .sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' })),
+  );
+  protected readonly filteredReportDetailRows = computed(() => {
+    const query = this.reportDetailSearch().trim().toLocaleLowerCase();
+    const status = this.reportDetailStatusFilter();
+    return this.reportDetailRows().filter(row =>
+      (!status || String(row.status ?? '').trim() === status) &&
+      (!query || [
+        row.record,
+        row.details,
+        row.status,
+        row.date,
+        row.amount,
+        row.currency,
+      ].some(value => String(value ?? '').toLocaleLowerCase().includes(query))),
+    );
+  });
+  protected readonly sortedReportDetailRows = computed(() => {
+    const column = this.reportDetailSortColumn();
+    const direction = this.reportDetailSortDirection() === 'asc' ? 1 : -1;
+    return this.filteredReportDetailRows()
+      .map((row, index) => ({ row, index }))
+      .sort((left, right) => {
+        const leftValue = String(left.row[column] ?? '').trim();
+        const rightValue = String(right.row[column] ?? '').trim();
+        if (!leftValue || !rightValue) {
+          if (!leftValue && !rightValue) return left.index - right.index;
+          return leftValue ? -1 : 1;
+        }
+
+        let comparison: number;
+        if (column === 'amount') {
+          const leftAmount = Number(leftValue);
+          const rightAmount = Number(rightValue);
+          comparison = Number.isFinite(leftAmount) && Number.isFinite(rightAmount)
+            ? leftAmount - rightAmount
+            : leftValue.localeCompare(rightValue, undefined, { numeric: true, sensitivity: 'base' });
+        } else if (column === 'date') {
+          const leftDate = Date.parse(leftValue);
+          const rightDate = Date.parse(rightValue);
+          comparison = Number.isNaN(leftDate) || Number.isNaN(rightDate)
+            ? leftValue.localeCompare(rightValue, undefined, { numeric: true, sensitivity: 'base' })
+            : leftDate - rightDate;
+        } else {
+          comparison = leftValue.localeCompare(
+            rightValue,
+            undefined,
+            { numeric: true, sensitivity: 'base' },
+          );
+        }
+        return comparison * direction || left.index - right.index;
+      })
+      .map(item => item.row);
+  });
+  protected readonly visibleReportDetailRows = computed(() => {
+    const start = this.reportDetailPageIndex() * this.reportDetailPageSize();
+    return this.sortedReportDetailRows().slice(start, start + this.reportDetailPageSize());
+  });
+  protected readonly reportDetailHasAmount = computed(() =>
+    this.reportDetailRows().some(row => row.amount != null),
+  );
   protected readonly correctionSearch = signal('');
   protected readonly correctionStatusFilter = signal<'All' | 'Pending' | 'Approved' | 'Rejected'>('All');
   protected readonly correctionPageIndex = signal(0);
@@ -189,6 +418,11 @@ export class OperationsManagementComponent {
     location: [''],
     vacancyCount: [1, Validators.required],
     employmentType: ['Full-Time'],
+    departmentId: [''],
+    designationId: [''],
+    requiredExperienceYears: [''],
+    compensationDescription: [''],
+    requiredJoiningDate: [''],
     employeeId: [''],
     attendanceDate: [''],
     checkInTime: [''],
@@ -233,6 +467,7 @@ export class OperationsManagementComponent {
       const key = params.get('moduleKey') ?? 'job-management';
       this.moduleKey.set(key);
       this.configure(key);
+      if (key === 'job-management') this.loadJobCatalogOptions();
       this.load();
     });
   }
@@ -245,7 +480,8 @@ export class OperationsManagementComponent {
   }
 
   editorTitle(): string {
-    return this.editorMode() === 'invoice' ? 'Create invoice'
+    return this.moduleKey() === 'job-management' && this.jobEditingId() ? 'Edit job posting'
+      : this.editorMode() === 'invoice' ? 'Create invoice'
       : this.editorMode() === 'payment' ? 'Record invoice payment'
       : this.editorMode() === 'assignment' ? 'Assign employee'
       : this.createLabel();
@@ -262,6 +498,119 @@ export class OperationsManagementComponent {
       : this.moduleKey() === 'billing-invoicing' ? 'Billing.Create'
       : '';
     return !!permission && this.can(permission);
+  }
+
+  protected setJobSearch(event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    this.jobSearch.set(event.target.value);
+    this.jobPageIndex.set(0);
+  }
+
+  protected setJobDepartmentFilter(value: string): void {
+    this.jobDepartmentFilter.set(value);
+    this.jobPageIndex.set(0);
+  }
+
+  protected setJobDesignationFilter(value: string): void {
+    this.jobDesignationFilter.set(value);
+    this.jobPageIndex.set(0);
+  }
+
+  protected setJobLocationFilter(value: string): void {
+    this.jobLocationFilter.set(value);
+    this.jobPageIndex.set(0);
+  }
+
+  protected setJobEmploymentTypeFilter(value: string): void {
+    this.jobEmploymentTypeFilter.set(value);
+    this.jobPageIndex.set(0);
+  }
+
+  protected setJobStatusFilter(value: string): void {
+    this.jobStatusFilter.set(value);
+    this.jobPageIndex.set(0);
+  }
+
+  protected changeJobPageSize(event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    const size = Number(event.target.value);
+    if (![10, 25, 50].includes(size)) return;
+    this.jobPageSize.set(size);
+    this.jobPageIndex.set(0);
+  }
+
+  protected previousJobPage(): void {
+    if (this.jobPageIndex() > 0) this.jobPageIndex.update(index => index - 1);
+  }
+
+  protected nextJobPage(): void {
+    if (this.jobPageIndex() + 1 < this.jobPageCount()) {
+      this.jobPageIndex.update(index => index + 1);
+    }
+  }
+
+  protected sortJobs(column: JobSortColumn): void {
+    if (this.jobSortColumn() === column) {
+      this.jobSortDirection.update(direction => direction === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.jobSortColumn.set(column);
+      this.jobSortDirection.set('asc');
+    }
+    this.jobPageIndex.set(0);
+  }
+
+  protected jobSortIcon(column: JobSortColumn): string {
+    if (this.jobSortColumn() !== column) return 'unfold_more';
+    return this.jobSortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward';
+  }
+
+  protected jobSortAria(column: JobSortColumn): 'ascending' | 'descending' | 'none' {
+    if (this.jobSortColumn() !== column) return 'none';
+    return this.jobSortDirection() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  protected jobDepartmentName(record: any): string {
+    return record.departmentName ||
+      this.departmentOptions().find(option => option.id === record.departmentId)?.name ||
+      '—';
+  }
+
+  protected jobDesignationName(record: any): string {
+    return record.designationName ||
+      this.designationOptions().find(option => option.id === record.designationId)?.name ||
+      '—';
+  }
+
+  protected jobCode(record: any): string {
+    return record.jobCode || record.id || '—';
+  }
+
+  protected jobDateInputValue(value: string | Date | null | undefined): string {
+    if (!value) return '';
+    if (value instanceof Date) {
+      const year = value.getFullYear();
+      const month = String(value.getMonth() + 1).padStart(2, '0');
+      const day = String(value.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+    return value.slice(0, 10);
+  }
+
+  private loadJobCatalogOptions(): void {
+    forkJoin({
+      departments: this.employeeCrm.getEmployeeCatalog('departments'),
+      designations: this.employeeCrm.getEmployeeCatalog('designations'),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: catalogs => {
+        this.departmentOptions.set(catalogs.departments);
+        this.designationOptions.set(catalogs.designations);
+      },
+      error: error => {
+        const message = jobApiErrorMessage(error, 'Job department and designation options could not be loaded.');
+        this.error.set(message);
+        this.notifications.error(message);
+      },
+    });
   }
 
   protected attendanceEmployeeName(): string {
@@ -295,21 +644,102 @@ export class OperationsManagementComponent {
     this.loadRelated('/api/v1/admin/invoices');
   }
 
-  openReportInvoiceDialog(record: any): void {
-    if (record?.id !== 'invoices' || this.reportInvoiceDialogRef) return;
-    this.showInvoices();
-    this.reportInvoiceDialogRef = this.dialog.open(this.reportInvoiceDialog, {
-      ariaLabelledBy: 'report-invoice-dialog-title',
-      width: 'min(960px, 94vw)',
-      maxWidth: '94vw',
+  openReportMetricDialog(record: any): void {
+    if (!REPORT_METRIC_STYLES[record?.id] || this.reportMetricDialogRef) return;
+    this.reportDetailTitle.set(record.metricLabel);
+    this.reportDetailRows.set([]);
+    this.reportDetailError.set('');
+    this.reportDetailLoading.set(true);
+    this.reportDetailSearch.set('');
+    this.reportDetailStatusFilter.set('');
+    this.reportDetailSortColumn.set('date');
+    this.reportDetailSortDirection.set('desc');
+    this.reportDetailPageIndex.set(0);
+    this.reportDetailPageSize.set(10);
+    this.http.get<ReportDetailRow[]>(`/api/v1/admin/reports/details/${encodeURIComponent(record.id)}`)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: rows => {
+          this.reportDetailRows.set(rows);
+          this.reportDetailLoading.set(false);
+        },
+        error: () => {
+          this.reportDetailError.set(`Unable to load ${record.metricLabel.toLowerCase()} records.`);
+          this.reportDetailLoading.set(false);
+        },
+      });
+    this.reportMetricDialogRef = this.dialog.open(this.reportMetricDialog, {
+      ariaLabelledBy: 'report-metric-dialog-title',
+      panelClass: ['app-details-dialog-panel', 'report-metric-dialog-panel'],
+      width: 'min(1040px, 94vw)',
+      maxWidth: 'calc(100vw - 32px)',
     });
-    const dialogRef = this.reportInvoiceDialogRef;
+    const dialogRef = this.reportMetricDialogRef;
     dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      if (this.reportInvoiceDialogRef === dialogRef) {
-        this.reportInvoiceDialogRef = null;
-        this.relatedKind.set('');
+      if (this.reportMetricDialogRef === dialogRef) {
+        this.reportMetricDialogRef = null;
       }
     });
+  }
+
+  protected updateReportDetailSearch(event: Event): void {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    this.reportDetailSearch.set(event.target.value);
+    this.reportDetailPageIndex.set(0);
+  }
+
+  protected clearReportDetailSearch(): void {
+    this.reportDetailSearch.set('');
+    this.reportDetailPageIndex.set(0);
+  }
+
+  protected setReportDetailStatusFilter(status: string): void {
+    this.reportDetailStatusFilter.set(status);
+    this.reportDetailPageIndex.set(0);
+  }
+
+  protected sortReportDetails(column: ReportDetailSortColumn): void {
+    if (this.reportDetailSortColumn() === column) {
+      this.reportDetailSortDirection.set(
+        this.reportDetailSortDirection() === 'asc' ? 'desc' : 'asc',
+      );
+    } else {
+      this.reportDetailSortColumn.set(column);
+      this.reportDetailSortDirection.set('asc');
+    }
+    this.reportDetailPageIndex.set(0);
+  }
+
+  protected reportDetailAriaSort(column: ReportDetailSortColumn): 'ascending' | 'descending' | 'none' {
+    if (this.reportDetailSortColumn() !== column) return 'none';
+    return this.reportDetailSortDirection() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  protected reportDetailSortIcon(column: ReportDetailSortColumn): string {
+    if (this.reportDetailSortColumn() !== column) return 'unfold_more';
+    return this.reportDetailSortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward';
+  }
+
+  protected changeReportDetailPage(event: PageEvent): void {
+    this.reportDetailPageIndex.set(event.pageIndex);
+    this.reportDetailPageSize.set(event.pageSize);
+  }
+
+  reportStatusTone(status: unknown): string {
+    const value = String(status ?? '').trim().toLowerCase();
+    if (['approved', 'fulfilled', 'active', 'paid', 'joined', 'completed'].includes(value)) {
+      return 'success';
+    }
+    if (['new', 'pending', 'submitted', 'draft', 'reward pending'].includes(value)) {
+      return 'warning';
+    }
+    if (['rejected', 'cancelled', 'overdue', 'inactive'].includes(value)) {
+      return 'danger';
+    }
+    if (['in progress', 'partially fulfilled', 'under review', 'generated', 'sent', 'partially paid'].includes(value)) {
+      return 'info';
+    }
+    return 'neutral';
   }
 
   showPayments(invoice: any): void {
@@ -514,7 +944,7 @@ export class OperationsManagementComponent {
       vacancyCount: record.vacancyCount,
       compensationDescription: record.compensationDescription,
       employmentType: record.employmentType,
-      requiredJoiningDate: record.requiredJoiningDate,
+      requiredJoiningDate: this.jobDateInputValue(record.requiredJoiningDate) || null,
       status,
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => { this.notifications.success('Job posting published.'); this.load(); },
@@ -622,16 +1052,18 @@ export class OperationsManagementComponent {
   }
 
   openCreate(): void {
+    this.jobEditingId.set(null);
     this.editorMode.set('create');
     this.resetForm();
     this.form.controls.status.setValue(
       this.moduleKey() === 'attendance-management' ? 'Present' : 'Draft',
     );
-    const required: Array<keyof typeof this.form.controls> = this.moduleKey() === 'job-management' ? ['jobTitle', 'description', 'location']
+    const required: Array<keyof typeof this.form.controls> = this.moduleKey() === 'job-management' ? ['jobTitle', 'description', 'location', 'vacancyCount']
       : this.moduleKey() === 'attendance-management' ? ['employeeId', 'attendanceDate']
       : this.moduleKey() === 'manpower-management' ? ['clientId', 'jobRole', 'workLocation']
       : ['clientId', 'periodStart', 'periodEnd'];
     this.setRequiredControls(required);
+    if (this.moduleKey() === 'job-management') this.addJobFormValidators();
     if (this.moduleKey() === 'attendance-management') {
       this.loadAttendanceEmployees();
     }
@@ -645,7 +1077,53 @@ export class OperationsManagementComponent {
     }
   }
 
+  protected editJob(record: any): void {
+    if (!this.can('JobPosting.Update') || !record?.id || this.editorDialogRef) return;
+    this.editorMode.set('create');
+    this.jobEditingId.set(record.id);
+    this.resetForm();
+    this.form.reset({
+      jobTitle: record.jobTitle ?? '',
+      description: record.description ?? '',
+      location: record.location ?? '',
+      vacancyCount: Number(record.vacancyCount ?? 1),
+      employmentType: record.employmentType ?? '',
+      departmentId: record.departmentId ?? '',
+      designationId: record.designationId ?? '',
+      requiredExperienceYears: record.requiredExperienceYears == null
+        ? ''
+        : String(record.requiredExperienceYears),
+      compensationDescription: record.compensationDescription ?? '',
+      requiredJoiningDate: this.jobDateInputValue(record.requiredJoiningDate),
+    });
+    this.setRequiredControls(['jobTitle', 'description', 'location', 'vacancyCount']);
+    this.addJobFormValidators();
+    this.error.set('');
+    this.editorOpen.set(true);
+    this.openEditorDialog({
+      ariaLabelledBy: 'operations-editor-title',
+      width: 'min(960px, 94vw)',
+      maxWidth: '94vw',
+    });
+  }
+
+  private addJobFormValidators(): void {
+    this.form.controls.jobTitle.addValidators(Validators.maxLength(180));
+    this.form.controls.location.addValidators(Validators.maxLength(200));
+    this.form.controls.vacancyCount.addValidators(Validators.min(1));
+    this.form.controls.requiredExperienceYears.addValidators([
+      Validators.min(0),
+      Validators.max(999.99),
+    ]);
+    this.form.controls.compensationDescription.addValidators(Validators.maxLength(250));
+    this.form.controls.employmentType.addValidators(Validators.maxLength(40));
+    Object.values(this.form.controls).forEach(control =>
+      control.updateValueAndValidity({ emitEvent: false }),
+    );
+  }
+
   closeEditor(): void {
+    this.jobEditingId.set(null);
     this.editorOpen.set(false);
     this.editorDialogRef?.close();
   }
@@ -678,7 +1156,9 @@ export class OperationsManagementComponent {
   private resetForm(): void {
     this.form.reset({
       jobTitle: '', description: '', location: '', vacancyCount: 1,
-      employmentType: 'Full-Time', employeeId: '', attendanceDate: '',
+      employmentType: 'Full-Time', departmentId: '', designationId: '',
+      requiredExperienceYears: '', compensationDescription: '', requiredJoiningDate: '',
+      employeeId: '', attendanceDate: '',
       checkInTime: '', checkOutTime: '', workingHours: '',
       status: 'Draft', remarks: '', clientId: '', jobRole: '',
       requiredCount: 1, workLocation: '', shiftDetails: '',
@@ -705,6 +1185,11 @@ export class OperationsManagementComponent {
 
   load(): void {
     const key = this.moduleKey();
+    this.error.set('');
+    if (key === 'job-management') {
+      this.jobPageIndex.set(0);
+      this.jobRecordsLoadError.set('');
+    }
     if (key === 'attendance-management') {
       this.loadAttendanceDashboard();
       this.loadAttendanceReport();
@@ -765,9 +1250,17 @@ export class OperationsManagementComponent {
     this.http.get<any[]>(url).subscribe({
       next: data => {
         this.records.set(data);
+        if (key === 'job-management') this.jobRecordsLoadError.set('');
         this.loading.set(false);
       },
-      error: () => { this.error.set('Unable to load records.'); this.loading.set(false); },
+      error: error => {
+        const message = key === 'job-management'
+          ? jobApiErrorMessage(error, 'Job postings could not be loaded.')
+          : 'Unable to load records.';
+        if (key === 'job-management') this.jobRecordsLoadError.set(message);
+        else this.error.set(message);
+        this.loading.set(false);
+      },
     });
   }
 
@@ -886,6 +1379,8 @@ export class OperationsManagementComponent {
   save(): void {
     const value = this.form.getRawValue();
     const key = this.moduleKey();
+    const jobEditingId = this.jobEditingId();
+    const isJobEdit = key === 'job-management' && jobEditingId !== null;
     let url = '';
     let body: any = {};
     if (this.editorMode() === 'payment') {
@@ -921,10 +1416,23 @@ export class OperationsManagementComponent {
         discountTotal: value.discountTotal,
       };
     } else if (key === 'job-management') {
-      url = '/api/v1/admin/jobs';
-      body = { jobTitle: value.jobTitle, description: value.description, requiredExperienceYears: null,
-        location: value.location, vacancyCount: value.vacancyCount,
-        compensationDescription: null, employmentType: value.employmentType, requiredJoiningDate: null };
+      url = jobEditingId
+        ? `/api/v1/admin/jobs/${encodeURIComponent(jobEditingId)}`
+        : '/api/v1/admin/jobs';
+      body = {
+        jobTitle: value.jobTitle,
+        description: value.description,
+        requiredExperienceYears: value.requiredExperienceYears === ''
+          ? null
+          : Number(value.requiredExperienceYears),
+        location: value.location,
+        departmentId: value.departmentId || null,
+        designationId: value.designationId || null,
+        vacancyCount: value.vacancyCount,
+        compensationDescription: value.compensationDescription || null,
+        employmentType: value.employmentType || null,
+        requiredJoiningDate: value.requiredJoiningDate || null,
+      };
     } else if (key === 'attendance-management') {
       const workingHours = this.calculateWorkingHours(value.checkInTime, value.checkOutTime);
       if (this.parseAttendanceTime(value.checkInTime) !== null &&
@@ -948,9 +1456,12 @@ export class OperationsManagementComponent {
       body = { clientId: value.clientId, periodStart: value.periodStart, periodEnd: value.periodEnd };
     }
     this.loading.set(true);
-    this.http.post(url, body).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const request = isJobEdit ? this.http.put(url, body) : this.http.post(url, body);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        this.notifications.success(this.editorMode() === 'payment' ? 'Payment recorded.'
+        this.notifications.success(isJobEdit ? 'Job posting updated.'
+          : key === 'job-management' ? 'Job posting created.'
+          : this.editorMode() === 'payment' ? 'Payment recorded.'
           : this.editorMode() === 'assignment' ? 'Employee assigned.'
           : 'Record created successfully.');
         this.closeEditor();
@@ -958,9 +1469,12 @@ export class OperationsManagementComponent {
         else if (this.moduleKey() === 'manpower-management' && this.selectedRecord()) this.showAssignments(this.selectedRecord());
         else this.load();
       },
-      error: () => {
-        this.error.set('Unable to complete the operation.');
-        this.notifications.error('Unable to complete the operation.');
+      error: error => {
+        const message = key === 'job-management'
+          ? jobApiErrorMessage(error, isJobEdit ? 'Job posting could not be updated.' : 'Job posting could not be created.')
+          : 'Unable to complete the operation.';
+        this.error.set(message);
+        this.notifications.error(message);
         this.loading.set(false);
       },
     });
@@ -978,6 +1492,61 @@ export class OperationsManagementComponent {
         this.notifications.error('Unable to cancel the job posting.');
       },
     });
+  }
+
+  protected viewJob(record: any): void {
+    if (!this.can('JobPosting.Read') || this.jobDetailsDialogRef) return;
+    this.jobDetailsRecord.set(record);
+    this.jobDetailsDialogRef = this.dialog.open(this.jobDetailsDialog, {
+      ariaLabelledBy: 'job-details-title',
+      width: 'min(760px, 94vw)',
+      maxWidth: 'calc(100vw - 32px)',
+      panelClass: ['app-details-dialog-panel', 'job-details-dialog-panel'],
+    });
+    const dialogRef = this.jobDetailsDialogRef;
+    dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.jobDetailsDialogRef === dialogRef) {
+        this.jobDetailsDialogRef = null;
+        this.jobDetailsRecord.set(null);
+      }
+    });
+  }
+
+  protected deleteJob(record: any): void {
+    if (!this.can('JobPosting.Delete') || this.loading()) return;
+    this.dialog.open(DeleteConfirmationDialogComponent, {
+      width: 'min(440px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      panelClass: 'app-delete-confirmation-panel',
+      data: {
+        title: 'Delete Job Posting?',
+        question: 'Are you sure you want to delete this job posting?',
+        recordName: record.jobTitle,
+        impact: 'will be removed from Job Management. Postings with linked applications cannot be deleted.',
+      },
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed === true) this.performJobDelete(record);
+    });
+  }
+
+  private performJobDelete(record: any): void {
+    this.error.set('');
+    this.loading.set(true);
+    this.http.delete<void>(`/api/v1/admin/jobs/${encodeURIComponent(record.id)}`)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.notifications.success('Job posting deleted.');
+          this.load();
+        },
+        error: error => {
+          const message = jobApiErrorMessage(error, 'Job posting could not be deleted.');
+          this.error.set(message);
+          this.notifications.error(message);
+          this.loading.set(false);
+        },
+      });
   }
 
   private configure(key: string): void {

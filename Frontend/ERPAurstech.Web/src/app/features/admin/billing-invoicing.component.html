@@ -11,6 +11,29 @@
     </div>
   </header>
 
+  <section class="summary-grid" aria-label="Billing and invoicing summary">
+    <article class="summary-card">
+      <span class="summary-icon issued"><mat-icon>account_balance_wallet</mat-icon></span>
+      <div><span>Total Billing</span><strong>{{ money(totalBillingAmount()) }}</strong></div>
+    </article>
+    <article class="summary-card">
+      <span class="summary-icon issued"><mat-icon>description</mat-icon></span>
+      <div><span>Total Invoices</span><strong>{{ dashboard()?.issuedInvoices ?? 0 }}</strong></div>
+    </article>
+    <article class="summary-card">
+      <span class="summary-icon paid"><mat-icon>check_circle</mat-icon></span>
+      <div><span>Paid Amount</span><strong>{{ money(paidInvoiceAmount()) }}</strong></div>
+    </article>
+    <article class="summary-card">
+      <span class="summary-icon pending"><mat-icon>schedule</mat-icon></span>
+      <div><span>Pending Amount</span><strong>{{ money(pendingInvoiceAmount()) }}</strong></div>
+    </article>
+    <article class="summary-card">
+      <span class="summary-icon overdue"><mat-icon>error_outline</mat-icon></span>
+      <div><span>Overdue Amount</span><strong>{{ money(overdueInvoiceAmount()) }}</strong></div>
+    </article>
+  </section>
+
   @if (error()) {
     <div class="notice error" role="alert">{{ error() }}</div>
   }
@@ -31,8 +54,8 @@
         <option>Draft</option><option>Generated</option><option>Sent</option><option>Partially Paid</option>
       </select>
     </label>
-    <app-date-input class="filter-from-date" label="From Date" [(ngModel)]="fromDate" />
-    <app-date-input class="filter-to-date" label="To Date" [(ngModel)]="toDate" [min]="fromDate" />
+    <app-date-input class="filter-from-date" label="From Date" labelAbove subscriptSizing="dynamic" [(ngModel)]="fromDate" />
+    <app-date-input class="filter-to-date" label="To Date" labelAbove subscriptSizing="dynamic" [(ngModel)]="toDate" [min]="fromDate" />
     <div class="filter-actions">
       <button mat-flat-button color="primary" type="button" (click)="loadInvoices(1)">
         <mat-icon>search</mat-icon>Search
@@ -45,21 +68,21 @@
 
   <div class="workspace-grid" [class.with-detail]="!!selectedInvoice()">
     <div class="invoice-workspace">
-      @if (showCreateBilling()) {
-        <section class="billing-editor panel">
-          <div class="editor-heading">
+      <ng-template #createBillingDialog>
+        <section class="billing-editor panel create-billing-dialog-shell">
+          <header class="editor-heading create-billing-dialog-header">
             <div>
-              <h2>Create Billing</h2>
-              <p>Create a billing record with client, project, manpower, billing period, and totals.</p>
+              <h2 id="create-billing-dialog-title">Create Billing</h2>
             </div>
             <button type="button" class="icon-button" aria-label="Close create billing" (click)="closeBillingForms()">
               <mat-icon>close</mat-icon>
             </button>
-          </div>
+          </header>
 
+          <div class="create-billing-dialog-body">
           <div class="form-grid create-billing-grid">
             <label>Client <span class="required">*</span>
-              <select [(ngModel)]="billingClientId">
+              <select [ngModel]="billingClientId" (ngModelChange)="onBillingClientChange($event)">
                 <option value="">Select client</option>
                 @for (client of clients(); track client.id) {
                   <option [value]="client.id">{{ client.companyName }}</option>
@@ -67,11 +90,21 @@
               </select>
             </label>
             <label>Project
-              <input type="text" [(ngModel)]="billingProjectName" placeholder="Enter project name">
+              <select [(ngModel)]="billingProjectId" [disabled]="!billingClientId || loadingBillingProjects() || billingProjectsLoadFailed()">
+                <option value="">{{ loadingBillingProjects() ? 'Loading projects…' : 'Select project (optional)' }}</option>
+                @for (project of billingProjects(); track project.id) {
+                  <option [value]="project.id">{{ project.projectName }} · {{ project.projectCode }}</option>
+                }
+              </select>
+              @if (billingClientId && !loadingBillingProjects() && !billingProjects().length) {
+                <span class="helper-text">
+                  {{ billingProjectsLoadFailed() ? 'Projects could not be loaded.' : 'No projects found for this client. You can continue without linking a project.' }}
+                </span>
+              }
             </label>
-            <app-date-input label="Billing Period Start" [required]="true" [(ngModel)]="billingPeriodStart" />
-            <app-date-input label="Billing Period End" [required]="true" [(ngModel)]="billingPeriodEnd" [min]="billingPeriodStart" />
-            <app-date-input label="Billing Date" [required]="true" [(ngModel)]="billingDate" />
+            <app-date-input label="Billing Period Start" [required]="true" subscriptSizing="dynamic" [(ngModel)]="billingPeriodStart" />
+            <app-date-input label="Billing Period End" [required]="true" subscriptSizing="dynamic" [(ngModel)]="billingPeriodEnd" [min]="billingPeriodStart" />
+            <app-date-input label="Billing Date" [required]="true" labelAbove subscriptSizing="dynamic" [(ngModel)]="billingDate" />
             <label>Currency
               <select [(ngModel)]="billingCurrencyCode">
                 <option value="INR">INR</option>
@@ -144,8 +177,9 @@
             <div><span>Tax</span><strong>{{ money(billingTaxAmount, billingCurrencyCode) }}</strong></div>
             <div class="grand-total"><span>Total Amount</span><strong>{{ money(billingGrandTotal, billingCurrencyCode) }}</strong></div>
           </div>
+          </div>
 
-          <div class="form-actions">
+          <div class="form-actions create-billing-dialog-footer">
             <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="saveBilling()">
               <mat-icon>save</mat-icon>{{ saving() ? 'Saving…' : 'Save' }}
             </button>
@@ -155,61 +189,71 @@
             </button>
           </div>
         </section>
-      }
+      </ng-template>
 
-      @if (showGenerateInvoice()) {
-        <section class="invoice-editor panel">
-          <div class="editor-heading">
-            <div><h2>Generate Invoice</h2><p>Select an approved billing record and preview the invoice before saving.</p></div>
-            <button type="button" class="icon-button" aria-label="Close generate invoice" (click)="closeBillingForms()"><mat-icon>close</mat-icon></button>
-          </div>
-          @if (!approvedBillings().length) {
-            <p class="helper-text">Invoices can be created from existing billing records. No billing records are currently available.</p>
-          }
-          <div class="form-grid">
-            <label>Client <span class="required">*</span>
-              <select [(ngModel)]="selectedBillingId">
-                <option value="">Select approved client billing</option>
-                @for (billing of approvedBillings(); track billing.id) {
-                  <option [value]="billing.id">{{ clientName(billing.clientId) }} · {{ billing.billingNumber }}</option>
-                }
-              </select>
-            </label>
-            <app-date-input label="Invoice Date" [required]="true" [(ngModel)]="invoiceDate" (ngModelChange)="updateDueDate()" />
-            <app-date-input label="Due Date" [required]="true" [(ngModel)]="dueDate" [min]="invoiceDate" />
-            <label>Payment Terms
-              <select [(ngModel)]="paymentTermsDays" (change)="updateDueDate()">
-                <option [ngValue]="0">Due on Receipt</option>
-                <option [ngValue]="15">Net 15 Days</option>
-                <option [ngValue]="30">Net 30 Days</option>
-              </select>
-            </label>
-          </div>
+      <ng-template #generateInvoiceDialog>
+        <section class="invoice-editor panel create-billing-dialog-shell">
+          <header class="editor-heading create-billing-dialog-header">
+            <div>
+              <h2 id="generate-invoice-dialog-title">Generate Invoice</h2>
+              <p>Select an approved billing record and preview the invoice before saving.</p>
+            </div>
+            <button type="button" class="icon-button" aria-label="Close generate invoice" (click)="closeBillingForms()">
+              <mat-icon>close</mat-icon>
+            </button>
+          </header>
+          <div class="create-billing-dialog-body">
+            @if (error()) {
+              <div class="notice error" role="alert">{{ error() }}</div>
+            }
+            @if (!approvedBillings().length) {
+              <p class="helper-text">Invoices can be created from existing billing records. No billing records are currently available.</p>
+            }
+            <div class="form-grid">
+              <label>Client <span class="required">*</span>
+                <select [(ngModel)]="selectedBillingId">
+                  <option value="">Select approved client billing</option>
+                  @for (billing of approvedBillings(); track billing.id) {
+                    <option [value]="billing.id">{{ clientName(billing.clientId) }} · {{ billing.billingNumber }}</option>
+                  }
+                </select>
+              </label>
+              <app-date-input label="Invoice Date" [required]="true" [(ngModel)]="invoiceDate" (ngModelChange)="updateDueDate()" />
+              <app-date-input label="Due Date" [required]="true" [(ngModel)]="dueDate" [min]="invoiceDate" />
+              <label>Payment Terms
+                <select [(ngModel)]="paymentTermsDays" (change)="updateDueDate()">
+                  <option [ngValue]="0">Due on Receipt</option>
+                  <option [ngValue]="15">Net 15 Days</option>
+                  <option [ngValue]="30">Net 30 Days</option>
+                </select>
+              </label>
+            </div>
 
-          <div class="table-wrap">
-            <table class="items-table">
-              <thead><tr><th>#</th><th>Item / Service</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th><th>Action</th></tr></thead>
-              <tbody>
-                @for (line of lines; track $index) {
-                  <tr>
-                    <td>{{ $index + 1 }}</td>
-                    <td><input [(ngModel)]="line.serviceName" [name]="'service-' + $index" aria-label="Item or service"></td>
-                    <td><input [(ngModel)]="line.description" [name]="'description-' + $index" aria-label="Description"></td>
-                    <td><input type="number" min="1" [(ngModel)]="line.quantity" [name]="'quantity-' + $index" aria-label="Quantity"></td>
-                    <td><input type="number" min="0" step="0.01" [(ngModel)]="line.unitRate" [name]="'rate-' + $index" aria-label="Rate"></td>
-                    <td class="amount">{{ money(line.quantity * line.unitRate) }}</td>
-                    <td><button class="icon-button remove-button" type="button" aria-label="Remove item" (click)="removeLine($index)"><mat-icon>delete</mat-icon></button></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+            <div class="table-wrap">
+              <table class="items-table">
+                <thead><tr><th>#</th><th>Item / Service</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th><th>Action</th></tr></thead>
+                <tbody>
+                  @for (line of lines; track $index) {
+                    <tr>
+                      <td>{{ $index + 1 }}</td>
+                      <td><input [(ngModel)]="line.serviceName" [name]="'service-' + $index" aria-label="Item or service"></td>
+                      <td><input [(ngModel)]="line.description" [name]="'description-' + $index" aria-label="Description"></td>
+                      <td><input type="number" min="1" [(ngModel)]="line.quantity" [name]="'quantity-' + $index" aria-label="Quantity"></td>
+                      <td><input type="number" min="0" step="0.01" [(ngModel)]="line.unitRate" [name]="'rate-' + $index" aria-label="Rate"></td>
+                      <td class="amount">{{ money(line.quantity * line.unitRate) }}</td>
+                      <td><button class="icon-button remove-button" type="button" aria-label="Remove item" (click)="removeLine($index)"><mat-icon>delete</mat-icon></button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
 
-          <div class="editor-footer">
-            <button mat-stroked-button type="button" (click)="addLine()"><mat-icon>add</mat-icon>Add Item</button>
-            <div class="total-amount"><span>Total Amount</span><strong>{{ money(totalAmount) }}</strong></div>
+            <div class="editor-footer">
+              <button mat-stroked-button type="button" (click)="addLine()"><mat-icon>add</mat-icon>Add Item</button>
+              <div class="total-amount"><span>Total Amount</span><strong>{{ money(totalAmount) }}</strong></div>
+            </div>
           </div>
-          <div class="form-actions">
+          <div class="form-actions create-billing-dialog-footer">
             <button mat-flat-button color="primary" type="button" [disabled]="saving() || !approvedBillings().length" (click)="createInvoice()">
               <mat-icon>save</mat-icon>{{ saving() ? 'Saving…' : 'Save' }}
             </button>
@@ -219,7 +263,7 @@
             <button mat-stroked-button type="button" (click)="closeBillingForms()">Cancel</button>
           </div>
         </section>
-      }
+      </ng-template>
 
       <section class="invoice-list panel">
         <div class="list-heading"><div><h2>Invoices</h2><p>View and manage client invoices.</p></div>
@@ -239,7 +283,7 @@
                   <td class="amount">{{ money(invoice.totalAmount, invoice.currencyCode) }}</td>
                   <td><span class="status" [ngClass]="statusClass(invoice.status)">{{ invoice.status }}</span></td>
                   <td><div class="row-actions">
-                    <button type="button" title="View invoice" (click)="openInvoice(invoice.id)"><mat-icon>visibility</mat-icon></button>
+                    <button class="btn btn-info" type="button" title="View invoice" (click)="openInvoice(invoice.id)"><mat-icon aria-hidden="true">visibility</mat-icon>View</button>
                     <button type="button" title="Download PDF" (click)="downloadInvoice(invoice)"><mat-icon>download</mat-icon></button>
                     <button type="button" title="Print invoice" (click)="printInvoice(invoice.id)"><mat-icon>print</mat-icon></button>
                   </div></td>

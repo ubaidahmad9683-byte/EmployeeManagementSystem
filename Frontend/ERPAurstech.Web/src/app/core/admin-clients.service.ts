@@ -61,6 +61,10 @@ export class AdminClientsService {
     );
   }
 
+  delete(clientId: string): Observable<void> {
+    return this.http.delete<void>(`/api/v1/admin/client-management/${clientId}`);
+  }
+
   activate(clientId: string): Observable<AdminClient> {
     return this.http.post<AdminClient>(
       `/api/v1/admin/client-management/${clientId}/activate`,

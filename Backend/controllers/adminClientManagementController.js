@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const fs = require("fs/promises");
 const path = require("path");
 const pool = require("../config/database");
+const { hasReferencingRecords } = require("../utils/referentialIntegrity");
 
 const uploadRoot = process.env.UPLOAD_ROOT || "C:\\ERP\\Uploads";
 const maxTotalDocumentSize = 25 * 1024 * 1024;
@@ -16,11 +17,15 @@ const clientSelect = `SELECT c.Id AS id, c.ClientCode AS clientCode, c.UserId AS
     c.MobileNumber AS mobileNumber, c.Email AS email, c.CompanyAddress AS companyAddress,
     c.PresentAddress AS presentAddress, c.CountryId AS countryId, c.StateId AS stateId,
     c.DistrictId AS districtId, c.GstNumber AS gstNumber,
+    countryLookup.Name AS countryName, stateLookup.Name AS stateName, districtLookup.Name AS districtName,
     c.BusinessCategory AS businessCategory, c.RegistrationStatus AS registrationStatus,
     COALESCE(u.IsActive, 0) AS isActive, c.CreatedAt AS createdAt, c.UpdatedAt AS updatedAt,
     c.AssignedReviewerUserId AS assignedReviewerUserId,
     COALESCE(reviewerEmployee.FullName, reviewerUser.Email) AS assignedReviewerName
   FROM Clients AS c
+  LEFT JOIN Countries AS countryLookup ON countryLookup.Id = c.CountryId
+  LEFT JOIN States AS stateLookup ON stateLookup.Id = c.StateId
+  LEFT JOIN Districts AS districtLookup ON districtLookup.Id = c.DistrictId
   LEFT JOIN AspNetUsers AS u ON u.Id = c.UserId
   LEFT JOIN AspNetUsers AS reviewerUser ON reviewerUser.Id = c.AssignedReviewerUserId
   LEFT JOIN Employees AS reviewerEmployee ON reviewerEmployee.UserId = c.AssignedReviewerUserId`;
@@ -343,4 +348,46 @@ async function update(req, res, next) {
   }
 }
 
-module.exports = { list, get, create, update };
+async function remove(req, res, next) {
+  let connection;
+  let transactionOpen = false;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    transactionOpen = true;
+    const [clients] = await connection.execute(
+      "SELECT Id, UserId FROM Clients WHERE Id = ? FOR UPDATE",
+      [req.params.clientId],
+    );
+    if (!clients.length) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(404).json({ error: "Client not found." });
+    }
+
+    if (clients[0].UserId || await hasReferencingRecords(connection, "Clients", "Id", req.params.clientId)) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(409).json({
+        error: "This client has an account or related records and cannot be deleted. Deactivate it to preserve linked data.",
+      });
+    }
+
+    await connection.execute("DELETE FROM Clients WHERE Id = ?", [req.params.clientId]);
+    await connection.commit();
+    transactionOpen = false;
+    res.status(204).send();
+  } catch (error) {
+    if (connection && transactionOpen) await connection.rollback();
+    if (error.code === "ER_ROW_IS_REFERENCED_2") {
+      return res.status(409).json({
+        error: "This client has related records and cannot be deleted. Deactivate it to preserve linked data.",
+      });
+    }
+    next(error);
+  } finally {
+    connection?.release();
+  }
+}
+
+module.exports = { list, get, create, update, remove };

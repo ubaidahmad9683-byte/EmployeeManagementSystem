@@ -74,6 +74,72 @@
     </form>
   </ng-template>
 
+  <ng-template #requirementDetails>
+    @if (viewedRequirement(); as requirement) {
+      <section class="requirement-details-dialog">
+        <header>
+          <div><p class="eyebrow">{{ editingRequirementId() === requirement.id ? 'Edit manpower requirement' : 'Manpower requirement' }}</p><h2 id="manpower-requirement-details-title"><mat-icon aria-hidden="true">work</mat-icon>{{ requirement.jobRole }}</h2></div>
+          <button mat-icon-button mat-dialog-close type="button" aria-label="Close details"><mat-icon>close</mat-icon></button>
+        </header>
+        <mat-dialog-content>
+          @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+          @if (editingRequirementId() === requirement.id) {
+            <form class="requirement-inline-form" [formGroup]="requirementEditForm" (ngSubmit)="saveRequirementEdit(requirement)">
+              <div class="form-grid requirement-edit-grid">
+                <label><span>Client</span><select formControlName="clientId"><option value="">Select a client</option>@for (client of clients(); track client.id) { <option [value]="client.id">{{ client.companyName }}</option> }</select></label>
+                <label><span>Job role</span><input formControlName="jobRole" maxlength="160"></label>
+                <label><span>Required employees</span><input formControlName="requiredCount" type="number" [attr.min]="requirement.allocatedCount" required></label>
+                <label><span>Minimum experience (years)</span><input formControlName="requiredExperienceYears" type="number" min="0" step="0.5"></label>
+                <label><span>Work location</span><input formControlName="workLocation" maxlength="200"></label>
+                <app-date-input label="Joining date" formControlName="joiningDate"></app-date-input>
+                <label><span>Shift</span><select formControlName="shiftDetails"><option value="">Not specified</option><option value="General">General</option><option value="Morning">Morning</option><option value="Night">Night</option><option value="Rotational">Rotational</option></select></label>
+                <label class="wide-field"><span>Requirement notes</span><textarea formControlName="description" rows="3"></textarea></label>
+              </div>
+              @if ((requirement.assignmentCount ?? requirement.allocatedCount) > 0) { <p class="requirement-edit-note">The client cannot be changed while assignment records are linked.</p> }
+            </form>
+          } @else {
+            <span class="status-pill" [class]="requirement.status.toLowerCase().replaceAll(' ', '-')">{{ requirement.status }}</span>
+            <div class="requirement-details-grid">
+              <article><span>Client</span><strong>{{ requirement.clientName }}</strong></article>
+              <article><span>Required employees</span><strong>{{ requirement.requiredCount }}</strong></article>
+              <article><span>Allocated</span><strong>{{ requirement.allocatedCount }}</strong></article>
+              <article><span>Joined</span><strong>{{ requirement.joinedCount }}</strong></article>
+              <article><span>Minimum experience</span><strong>{{ requirement.requiredExperienceYears ?? 'Not specified' }}{{ requirement.requiredExperienceYears != null ? ' years' : '' }}</strong></article>
+              <article><span>Work location</span><strong>{{ requirement.workLocation }}</strong></article>
+              <article><span>Shift</span><strong>{{ requirement.shiftDetails || 'Not specified' }}</strong></article>
+              <article><span>Joining date</span><strong>{{ requirement.joiningDate ? displayDate(requirement.joiningDate) : 'Open' }}</strong></article>
+              <article><span>Submitted</span><strong>{{ requirement.submittedAt ? displayDate(requirement.submittedAt) : '—' }}</strong></article>
+              <article class="wide"><span>Requirement notes</span><strong>{{ requirement.description || 'No notes provided.' }}</strong></article>
+            </div>
+          }
+        </mat-dialog-content>
+        <mat-dialog-actions align="end">
+          @if (editingRequirementId() === requirement.id) {
+            <button mat-stroked-button type="button" (click)="cancelRequirementEdit()">Cancel</button>
+            <button mat-flat-button color="primary" type="button" [disabled]="savingRequirement() || requirementEditForm.invalid" (click)="saveRequirementEdit(requirement)">
+              {{ savingRequirement() ? 'Saving…' : 'Save changes' }}
+            </button>
+          } @else {
+            <button mat-stroked-button mat-dialog-close type="button">Close</button>
+            <button mat-flat-button color="primary" type="button" (click)="editRequirement(requirement)">
+              <mat-icon>edit</mat-icon>Edit
+            </button>
+            @if (requirement.status === 'New' && can('Manpower.Approve')) {
+              <button mat-stroked-button type="button" (click)="reviewRequirement(requirement, 'Approved')">Approve</button>
+              <button mat-stroked-button type="button" (click)="reviewRequirement(requirement, 'Rejected')">Reject</button>
+            }
+            @if (['Approved', 'In Progress', 'Partially Fulfilled'].includes(requirement.status) && can('EmployeeAssignment.Create')) {
+              <button mat-stroked-button type="button" (click)="openAssignmentForm(requirement)">Allocate</button>
+            }
+            <button mat-flat-button color="warn" type="button" [disabled]="deletingRequirementId() === requirement.id" (click)="deleteRequirement(requirement)">
+              <mat-icon>delete</mat-icon>Delete
+            </button>
+          }
+        </mat-dialog-actions>
+      </section>
+    }
+  </ng-template>
+
   @if (editor() === 'assignment' && selectedRequirement(); as requirement) {
     <form class="editor-card" [formGroup]="assignmentForm" (ngSubmit)="assignEmployee()">
       <div class="editor-heading">
@@ -267,14 +333,8 @@
               <div class="progress-track"><span [style.width.%]="requirement.requiredCount ? Math.min(100, requirement.allocatedCount * 100 / requirement.requiredCount) : 0"></span></div>
             </div>
             <span class="status-pill" [class]="requirement.status.toLowerCase().replaceAll(' ', '-')">{{ requirement.status }}</span>
-            <div class="row-actions">
-              @if (requirement.status === 'New' && can('Manpower.Approve')) {
-                <button class="text-action approve" type="button" (click)="reviewRequirement(requirement, 'Approved')">Approve</button>
-                <button class="text-action reject" type="button" (click)="reviewRequirement(requirement, 'Rejected')">Reject</button>
-              }
-              @if (['Approved', 'In Progress', 'Partially Fulfilled'].includes(requirement.status) && can('EmployeeAssignment.Create')) {
-                <button class="text-action allocate" type="button" (click)="openAssignmentForm(requirement)">Allocate</button>
-              }
+            <div class="row-actions requirement-row-actions">
+              <button class="btn btn-info" type="button" [attr.aria-label]="'View ' + requirement.jobRole" (click)="openRequirementDetails(requirement)"><mat-icon aria-hidden="true">visibility</mat-icon>View</button>
             </div>
           </article>
         } @empty {

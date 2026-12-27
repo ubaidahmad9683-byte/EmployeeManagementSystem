@@ -1,0 +1,128 @@
+.employee-view-dialog {
+  display: grid;
+  max-height: min(82vh, 900px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: #000;
+  background: var(--surface);
+}
+
+.dialog-header,
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+
+.dialog-header {
+  border-bottom: 1px solid var(--info-border);
+}
+
+.dialog-header h2,
+.dialog-header p,
+.detail-section h3 {
+  margin: 0;
+}
+
+.dialog-header h2 {
+  font-size: 1.15rem;
+}
+
+.dialog-header p {
+  margin-top: 0.25rem;
+  color: #000;
+  font-size: var(--font-size-sm);
+}
+
+.dialog-body {
+  overflow: auto;
+  padding: 0.25rem 1.25rem 1rem;
+}
+
+.detail-section {
+  padding-top: 1rem;
+}
+
+.detail-section h3 {
+  margin-bottom: 0.75rem;
+  font-size: var(--font-size-regular);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 0;
+}
+
+.detail-grid > div {
+  min-width: 0;
+}
+
+.detail-grid dt {
+  color: #000;
+  font-size: var(--font-size-sm);
+}
+
+.detail-grid dd {
+  overflow-wrap: anywhere;
+  margin: 0.15rem 0 0;
+  font-size: var(--font-size-regular);
+}
+
+.detail-wide {
+  grid-column: 1 / -1;
+}
+
+.detail-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.detail-list article {
+  display: grid;
+  gap: 0.2rem;
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-card);
+  padding: 0.75rem;
+}
+
+.detail-list span,
+.detail-list small {
+  color: #000;
+}
+
+.detail-list p {
+  margin: 0.35rem 0 0;
+  white-space: pre-wrap;
+}
+
+.dialog-message {
+  display: grid;
+  min-height: 150px;
+  align-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.dialog-error {
+  color: var(--danger-text);
+}
+
+.dialog-footer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--info-border);
+}
+
+@media (max-width: 560px) {
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-wide {
+    grid-column: auto;
+  }
+}

@@ -80,100 +80,222 @@
         </div>
       }
 
-      <ng-template #applicationDetailsDialog>
-        <h2 mat-dialog-title>
-          <mat-icon aria-hidden="true">domain</mat-icon>
-          <span>{{ applicationDetailsTitle() }}</span>
-          <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
-            <mat-icon>close</mat-icon>
-          </button>
-        </h2>
-        <mat-dialog-content class="total-applications-content">
-          @if (!applicationDetailsLoading() && !applicationDetailsError()) {
-            <p class="applications-count-summary" role="status">
-              <strong>{{ applicationDetailsCount() }}</strong>
-              {{ applicationDetailsCount() === 1 ? 'application' : 'applications' }} found
-            </p>
-          }
-          @if (applicationDetailsKind() === 'pending') {
-            <p class="applications-dialog-note">
-              Includes Submitted, Pending Assignment, Approval Pending, and Resubmitted applications.
-            </p>
-          }
-          @if (applicationDetailsLoading()) {
-            <p class="applications-dialog-message" role="status">Loading applications…</p>
-          } @else if (applicationDetailsError()) {
-            <div class="applications-dialog-message error" role="alert">
-              <span>{{ applicationDetailsError() }}</span>
-              <button mat-button type="button" (click)="loadApplicationDetails()">Try again</button>
+      <mat-tab-group class="application-tabs" animationDuration="0ms"
+        (selectedIndexChange)="selectApplicationTab($event)">
+        @for (tab of applicationTabs; track tab.key) {
+          <mat-tab [label]="tab.label">
+            <ng-template matTabContent>
+              <ng-container
+                [ngTemplateOutlet]="applicationGrid"
+                [ngTemplateOutletContext]="{ tab: tab.key }"
+              />
+            </ng-template>
+          </mat-tab>
+        }
+      </mat-tab-group>
+
+      <ng-template #applicationGrid let-tab="tab">
+        @let grid = gridFor(tab);
+        <section class="application-grid-panel" [attr.aria-label]="tabLabel(tab)">
+          <div class="application-grid-toolbar">
+            <div>
+              <h2>{{ tabLabel(tab) }}</h2>
+              <p>{{ grid.totalCount }} records</p>
             </div>
-          } @else if (applicationDetailsItems().length) {
-            <div class="application-details-list">
-              @for (application of applicationDetailsItems(); track application.clientCode) {
-                <article class="application-details-card">
-                  <header class="application-details-heading">
-                    <div class="application-company-identity">
-                      <h3>{{ application.companyName }}</h3>
-                      <span>{{ application.clientCode }}</span>
-                    </div>
-                    <span class="application-status"
-                      [class.submitted]="application.registrationStatus === 'Submitted'"
-                      [class.reviewing]="application.registrationStatus === 'Under Review'"
-                      [class.approved]="application.registrationStatus === 'Approved'">
+            <button mat-stroked-button type="button" [disabled]="grid.loading"
+              (click)="refreshApplicationGrid(tab)">
+              <mat-icon>refresh</mat-icon>Refresh
+            </button>
+          </div>
+
+          <div class="application-grid-filters">
+            <mat-form-field appearance="outline">
+              <mat-label>Search applications</mat-label>
+              <mat-icon matPrefix>search</mat-icon>
+              <input matInput [value]="grid.search" aria-label="Search applications"
+                (input)="updateGridTextFilter(tab, 'search', $event)" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Registration status</mat-label>
+              <mat-select [value]="grid.status"
+                (selectionChange)="updateGridFilter(tab, 'status', $event.value)">
+                <mat-option value="">All statuses</mat-option>
+                @for (status of statusesFor(tab); track status) {
+                  <mat-option [value]="status">{{ status }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Business category</mat-label>
+              <input matInput [value]="grid.businessCategory"
+                (input)="updateGridTextFilter(tab, 'businessCategory', $event)" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Registered from</mat-label>
+              <input matInput type="date" [value]="grid.registeredFrom"
+                (change)="updateGridFilter(tab, 'registeredFrom', $any($event.target).value)" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Registered to</mat-label>
+              <input matInput type="date" [value]="grid.registeredTo"
+                (change)="updateGridFilter(tab, 'registeredTo', $any($event.target).value)" />
+            </mat-form-field>
+            <button mat-button type="button" class="clear-grid-filters"
+              (click)="clearGridFilters(tab)">
+              <mat-icon>filter_alt_off</mat-icon>Clear filters
+            </button>
+          </div>
+
+          @if (grid.error) {
+            <div class="error-message" role="alert">
+              <mat-icon>error_outline</mat-icon>
+              <span>{{ grid.error }}</span>
+              <button mat-button type="button" (click)="refreshApplicationGrid(tab)">
+                Try again
+              </button>
+            </div>
+          }
+          @if (grid.loading && !grid.items.length) {
+            <p class="loading-message" role="status">Loading {{ tabLabel(tab).toLowerCase() }}…</p>
+          } @else if (!grid.items.length && !grid.error) {
+            <div class="application-grid-empty">
+              <mat-icon>search_off</mat-icon>
+              <p>No applications match the selected search and filters.</p>
+            </div>
+          } @else if (grid.items.length) {
+            <div class="application-grid-table-scroll">
+              <table mat-table [dataSource]="grid.items" matSort matSortDisableClear
+                [matSortActive]="grid.sortBy"
+                [matSortDirection]="grid.sortDescending ? 'desc' : 'asc'"
+                (matSortChange)="sortGrid(tab, $event)"
+                [attr.aria-label]="tabLabel(tab)">
+                <ng-container matColumnDef="clientCode">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header="clientCode">Client ID</th>
+                  <td mat-cell *matCellDef="let application">{{ application.clientCode }}</td>
+                </ng-container>
+                <ng-container matColumnDef="companyName">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header="companyName">Company</th>
+                  <td mat-cell *matCellDef="let application"><strong>{{ application.companyName }}</strong></td>
+                </ng-container>
+                <ng-container matColumnDef="contactPersonName">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header="contactPersonName">Contact person</th>
+                  <td mat-cell *matCellDef="let application">{{ application.contactPersonName || '—' }}</td>
+                </ng-container>
+                <ng-container matColumnDef="mobileNumber">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header="mobileNumber">Mobile number</th>
+                  <td mat-cell *matCellDef="let application">{{ application.mobileNumber || '—' }}</td>
+                </ng-container>
+                <ng-container matColumnDef="email">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header="email">Email</th>
+                  <td mat-cell *matCellDef="let application">{{ application.email || '—' }}</td>
+                </ng-container>
+                <ng-container matColumnDef="businessCategory">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header="businessCategory">Business category</th>
+                  <td mat-cell *matCellDef="let application">{{ application.businessCategory || '—' }}</td>
+                </ng-container>
+                <ng-container matColumnDef="registeredAt">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header="registeredAt">Registered</th>
+                  <td mat-cell *matCellDef="let application">{{ application.registeredAt | date:'mediumDate' }}</td>
+                </ng-container>
+                <ng-container matColumnDef="registrationStatus">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header="registrationStatus">Status</th>
+                  <td mat-cell *matCellDef="let application">
+                    <span [class]="'application-grid-status ' + statusClass(application.registrationStatus)">
                       {{ application.registrationStatus }}
                     </span>
-                  </header>
-                  <table class="application-details-fields">
-                    <tbody>
-                      <tr>
-                        <th scope="row">Contact person</th>
-                        <td><span aria-hidden="true">|</span> {{ application.contactPersonName || '—' }}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">Phone</th>
-                        <td><span aria-hidden="true">|</span> {{ application.mobileNumber || '—' }}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">Email</th>
-                        <td><span aria-hidden="true">|</span> {{ application.email || '—' }}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">Business category</th>
-                        <td><span aria-hidden="true">|</span> {{ application.businessCategory || '—' }}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">GST number</th>
-                        <td><span aria-hidden="true">|</span> {{ application.gstNumber || '—' }}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">Registered</th>
-                        <td><span aria-hidden="true">|</span> {{ (application.registeredAt || application.createdAt) | date:'mediumDate' }}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">Company address</th>
-                        <td><span aria-hidden="true">|</span> {{ application.companyAddress || '—' }}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </article>
-              }
+                  </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+              </table>
             </div>
-            @if (applicationDetailsPageCount() > 1) {
-              <div class="applications-dialog-pagination" role="group" aria-label="Application details pagination">
-                <button mat-stroked-button type="button" [disabled]="applicationDetailsPage() === 1"
-                  (click)="changeApplicationDetailsPage(applicationDetailsPage() - 1)">Previous</button>
-                <span>Page {{ applicationDetailsPage() }} of {{ applicationDetailsPageCount() }}</span>
-                <button mat-stroked-button type="button"
-                  [disabled]="applicationDetailsPage() >= applicationDetailsPageCount()"
-                  (click)="changeApplicationDetailsPage(applicationDetailsPage() + 1)">Next</button>
-              </div>
-            }
-          } @else {
-            <p class="applications-dialog-message">No client applications found.</p>
           }
-        </mat-dialog-content>
-        <mat-dialog-actions align="end">
-          <button mat-stroked-button mat-dialog-close type="button">Close</button>
-        </mat-dialog-actions>
+
+          <mat-paginator [length]="grid.totalCount" [pageIndex]="grid.page - 1"
+            [pageSize]="grid.pageSize" [pageSizeOptions]="[10, 20, 50, 100]"
+            (page)="pageGrid(tab, $event)" [attr.aria-label]="tabLabel(tab) + ' pages'" />
+        </section>
+      </ng-template>
+
+      <ng-template #applicationDetailsDialog>
+        <section class="client-overview-applications-dialog">
+          <header>
+            <div>
+              <p class="eyebrow">Client applications</p>
+              <h2 id="client-overview-applications-title">
+                <mat-icon aria-hidden="true">domain</mat-icon>{{ applicationDetailsTitle() }}
+              </h2>
+            </div>
+            <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
+              <mat-icon>close</mat-icon>
+            </button>
+          </header>
+          <mat-dialog-content class="total-applications-content">
+            @if (!applicationDetailsLoading() && !applicationDetailsError()) {
+              <p class="applications-count-summary" role="status">
+                <strong>{{ applicationDetailsCount() }}</strong>
+                {{ applicationDetailsCount() === 1 ? 'application' : 'applications' }} found
+              </p>
+            }
+            @if (applicationDetailsKind() === 'pending') {
+              <p class="applications-dialog-note">
+                Includes Submitted, Pending Assignment, Approval Pending, and Resubmitted applications.
+              </p>
+            }
+            @if (applicationDetailsLoading()) {
+              <p class="applications-dialog-message" role="status">Loading applications…</p>
+            } @else if (applicationDetailsError()) {
+              <div class="applications-dialog-message error" role="alert">
+                <span>{{ applicationDetailsError() }}</span>
+                <button mat-button type="button" (click)="loadApplicationDetails()">Try again</button>
+              </div>
+            } @else if (applicationDetailsItems().length) {
+              <div class="application-details-list">
+                @for (application of applicationDetailsItems(); track application.clientCode) {
+                  <article class="application-details-card">
+                    <header class="application-details-heading">
+                      <div class="application-company-identity">
+                        <h3>{{ application.companyName }}</h3>
+                        <span>{{ application.clientCode }}</span>
+                      </div>
+                      <span class="application-status"
+                        [class.submitted]="application.registrationStatus === 'Submitted'"
+                        [class.reviewing]="application.registrationStatus === 'Under Review'"
+                        [class.approved]="application.registrationStatus === 'Approved'"
+                        [class.rejected]="application.registrationStatus === 'Rejected'"
+                        [class.inactive]="application.registrationStatus === 'Inactive'">
+                        {{ application.registrationStatus }}
+                      </span>
+                    </header>
+                    <dl class="application-details-fields">
+                      <div><dt>Contact person</dt><dd>{{ application.contactPersonName || '—' }}</dd></div>
+                      <div><dt>Phone</dt><dd>{{ application.mobileNumber || '—' }}</dd></div>
+                      <div><dt>Email</dt><dd>{{ application.email || '—' }}</dd></div>
+                      <div><dt>Business category</dt><dd>{{ application.businessCategory || '—' }}</dd></div>
+                      <div><dt>GST number</dt><dd>{{ application.gstNumber || '—' }}</dd></div>
+                      <div><dt>Registered</dt><dd>{{ (application.registeredAt || application.createdAt) | date:'mediumDate' }}</dd></div>
+                      <div class="wide-field"><dt>Company address</dt><dd>{{ application.companyAddress || '—' }}</dd></div>
+                    </dl>
+                  </article>
+                }
+              </div>
+              @if (applicationDetailsPageCount() > 1) {
+                <div class="applications-dialog-pagination" role="group" aria-label="Application details pagination">
+                  <button mat-stroked-button type="button" [disabled]="applicationDetailsPage() === 1"
+                    (click)="changeApplicationDetailsPage(applicationDetailsPage() - 1)">Previous</button>
+                  <span>Page {{ applicationDetailsPage() }} of {{ applicationDetailsPageCount() }}</span>
+                  <button mat-stroked-button type="button"
+                    [disabled]="applicationDetailsPage() >= applicationDetailsPageCount()"
+                    (click)="changeApplicationDetailsPage(applicationDetailsPage() + 1)">Next</button>
+                </div>
+              }
+            } @else {
+              <p class="applications-dialog-message">No client applications found.</p>
+            }
+          </mat-dialog-content>
+          <mat-dialog-actions align="end">
+            <button mat-stroked-button mat-dialog-close type="button">Close</button>
+          </mat-dialog-actions>
+        </section>
       </ng-template>
     </section>

@@ -2,7 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { ClientApprovalApplication, ClientApprovalDashboard, ClientApprovalPage } from '../../core/client-approvals.models';
+import {
+  ClientApprovalApplication,
+  ClientApprovalDashboard,
+  ClientApprovalFilters,
+  ClientApprovalPage,
+} from '../../core/client-approvals.models';
 import { ClientApprovalsService } from '../../core/client-approvals.service';
 import { ClientOverviewComponent } from './client-overview.component';
 
@@ -37,16 +42,26 @@ describe('ClientOverviewComponent', () => {
     documents: [],
   };
   const getDashboard = vi.fn(() => of(dashboard));
-  const getApplications = vi.fn((_filters: { page: number; pageSize: number; sortBy: string; sortDescending: boolean }) =>
-    of<ClientApprovalPage>({ items: [application], page: 1, pageSize: 10, totalCount: 1 }));
+  const getApplications = vi.fn((filters: ClientApprovalFilters) => {
+    const status = filters.status?.split(',')[0];
+    const item = status && ['Rejected', 'Inactive'].includes(status)
+      ? { ...application, registrationStatus: status }
+      : application;
+    return of<ClientApprovalPage>({ items: [item], page: 1, pageSize: 10, totalCount: 1 });
+  });
   const openDialog = vi.fn(() => ({ close: vi.fn() }));
 
   beforeEach(async () => {
     getDashboard.mockReset();
     getDashboard.mockReturnValue(of(dashboard));
     getApplications.mockReset();
-    getApplications.mockImplementation(() =>
-      of<ClientApprovalPage>({ items: [application], page: 1, pageSize: 10, totalCount: 1 }));
+    getApplications.mockImplementation(filters => {
+      const status = filters.status?.split(',')[0];
+      const item = status && ['Rejected', 'Inactive'].includes(status)
+        ? { ...application, registrationStatus: status }
+        : application;
+      return of<ClientApprovalPage>({ items: [item], page: 1, pageSize: 10, totalCount: 1 });
+    });
     openDialog.mockClear();
     await TestBed.configureTestingModule({
       imports: [ClientOverviewComponent],
@@ -71,6 +86,39 @@ describe('ClientOverviewComponent', () => {
     expect(cards[0].textContent).toContain('7');
     expect(cards[5].textContent).toContain('Approved clients');
     expect(cards[5].textContent).toContain('4');
+  });
+
+  it('renders distinct status tabs and loads matching application records', async () => {
+    const fixture = TestBed.createComponent(ClientOverviewComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const tabButtons = Array.from(
+      fixture.nativeElement.querySelectorAll('[role="tab"]'),
+    ) as HTMLButtonElement[];
+    expect(tabButtons.map(tab => tab.textContent?.trim())).toEqual([
+      'Client Applications',
+      'Rejected Applications',
+      'Inactive Applications',
+    ]);
+    expect(fixture.nativeElement.querySelector('.mat-mdc-row')?.textContent).toContain('Example Company');
+
+    getApplications.mockClear();
+    tabButtons[1].click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(getApplications).toHaveBeenCalledWith(expect.objectContaining({ status: 'Rejected' }));
+    expect(fixture.nativeElement.querySelector('.mat-mdc-row')?.textContent).toContain('Rejected');
+
+    getApplications.mockClear();
+    tabButtons[2].click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(getApplications).toHaveBeenCalledWith(expect.objectContaining({ status: 'Inactive' }));
+    expect(fixture.nativeElement.querySelector('.mat-mdc-row')?.textContent).toContain('Inactive');
   });
 
   it('uses the application list total when the dashboard omits its total count', () => {

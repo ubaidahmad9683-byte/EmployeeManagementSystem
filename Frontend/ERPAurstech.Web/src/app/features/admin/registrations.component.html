@@ -142,38 +142,76 @@
               <ng-container matColumnDef="actions">
                 <th mat-header-cell *matHeaderCellDef>Actions</th>
                 <td mat-cell *matCellDef="let row">
-                  <button mat-icon-button type="button" [attr.aria-label]="'View details for ' + row.companyName" (click)="viewDetails(row)"><mat-icon>visibility</mat-icon></button>
+                  <button mat-button class="btn btn-info client-approval-view-button" type="button" [attr.aria-label]="'View details for ' + row.companyName" (click)="viewDetails(row)"><mat-icon aria-hidden="true">visibility</mat-icon>View</button>
                 </td>
               </ng-container>
               <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
               <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
             </table>
           </div>
-          <mat-paginator [length]="totalCount()" [pageIndex]="page() - 1" [pageSize]="pageSize()"
-            [pageSizeOptions]="[10, 20, 50, 100]" (page)="pageChanged($event)" aria-label="Client applications pages" />
+          <div class="submission-paginator" role="group" aria-label="Client applications pages">
+            <span class="results-range">{{ approvalRangeLabel() }}</span>
+            <div class="paginator-controls">
+              <label class="page-size-control">
+                <span>Rows per page:</span>
+                <select
+                  [value]="pageSize()"
+                  (change)="onApprovalPageSizeChange($event)"
+                  aria-label="Rows per page">
+                  <option value="10">10</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                </select>
+              </label>
+              <button
+                mat-icon-button
+                class="page-arrow"
+                type="button"
+                aria-label="Previous page"
+                [disabled]="page() <= 1"
+                (click)="previousApprovalPage()">
+                <mat-icon>chevron_left</mat-icon>
+              </button>
+              <span
+                class="current-page"
+                aria-current="page"
+                [attr.aria-label]="'Page ' + page()">
+                {{ page() }}
+              </span>
+              <button
+                mat-icon-button
+                class="page-arrow"
+                type="button"
+                aria-label="Next page"
+                [disabled]="page() >= approvalPageCount()"
+                (click)="nextApprovalPage()">
+                <mat-icon>chevron_right</mat-icon>
+              </button>
+            </div>
+          </div>
         }
       </section>
 
       <ng-template #applicationDetailsDialog>
       @if (selectedApplication(); as application) {
-        <section class="details-panel" aria-labelledby="application-details-title">
-          <header class="details-heading">
-            <div class="details-heading-main">
-              <span class="details-heading-icon" aria-hidden="true"><mat-icon>description</mat-icon></span>
-              <span class="details-heading-divider" aria-hidden="true"></span>
-              <div class="details-heading-copy">
-                <h2 id="application-details-title">Application {{ application.clientCode }}</h2>
-                <p>{{ application.companyName }}</p>
-              </div>
-            </div>
-            <div class="details-heading-trailing">
-              <span class="status-badge" [class]="statusClass(application.registrationStatus)">{{ application.registrationStatus }}</span>
-              <button mat-icon-button class="details-close" type="button" aria-label="Close application details" (click)="closeApplicationDetails()"><mat-icon>close</mat-icon></button>
-            </div>
-          </header>
+        <h2 mat-dialog-title id="application-details-title" class="compact-public-submission-dialog-title">
+          <span>{{ isEditingApplication(application) ? 'Edit Application ' + application.clientCode : 'Application ' + application.clientCode }}</span>
+          <button mat-icon-button type="button" aria-label="Close application details" (click)="closeApplicationDetails()"><mat-icon>close</mat-icon></button>
+        </h2>
 
-          <div class="details-body">
-            @if (canAssign(application) || canReview(application) || canDecide(application)) {
+        <mat-dialog-content class="application-details-content" [formGroup]="applicationEditForm">
+          @if (!isEditingApplication(application)) {
+            <section class="application-details-card approval-summary">
+              <mat-icon aria-hidden="true">business</mat-icon>
+              <div>
+                <strong>{{ application.companyName }}</strong>
+                <small>{{ application.businessCategory || 'Business category not provided' }}</small>
+              </div>
+              <span class="status-badge" [class]="statusClass(application.registrationStatus)">{{ application.registrationStatus }}</span>
+            </section>
+          }
+            @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+            @if (!isEditingApplication(application) && (canAssign(application) || canReview(application) || canDecide(application))) {
               <div class="workflow-actions">
                 <div class="workflow-primary-actions">
                   @if (canAssign(application)) {
@@ -239,39 +277,77 @@
               </div>
             }
 
-            <mat-tab-group class="application-detail-tabs">
-            <mat-tab>
-              <ng-template mat-tab-label><mat-icon>account_balance</mat-icon><span>Company Information</span></ng-template>
+            <mat-form-field appearance="outline" class="application-section-dropdown">
+              <mat-label>Application section</mat-label>
+              <mat-select [value]="applicationDetailSection()"
+                (selectionChange)="selectApplicationDetailSection($event.value)">
+                <mat-option value="company">Company Information</mat-option>
+                <mat-option value="contact">Contact Information</mat-option>
+                <mat-option value="documents">Documents ({{ application.documents.length }})</mat-option>
+                <mat-option value="additional">Additional Information</mat-option>
+                <mat-option value="history">Approval History</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            @if (applicationDetailSection() === 'company') {
               <div class="details-table-wrap">
                 <div class="details-section-heading"><mat-icon>account_balance</mat-icon><h3>Company Information</h3></div>
-                <table class="details-table">
-                  <tbody>
-                    <tr><th>Company name</th><td>{{ application.companyName }}</td></tr>
-                    <tr><th>Client / application ID</th><td>{{ application.clientCode }}</td></tr>
-                    <tr><th>Business category</th><td>{{ application.businessCategory || 'Not provided' }}</td></tr>
-                    <tr><th>GST number</th><td>{{ application.gstNumber || 'Not provided' }}</td></tr>
-                    <tr><th>Company address</th><td>{{ application.companyAddress }}</td></tr>
-                    <tr><th>Registration date</th><td>{{ application.registeredAt | appDate:'dateTime' }}</td></tr>
-                    <tr><th>Assigned reviewer</th><td>{{ application.assignedReviewerName || 'Not assigned' }}</td></tr>
-                  </tbody>
-                </table>
+                <div class="detail-grid application-detail-grid">
+                    <div class="detail-field"><small>Company name</small><strong>
+                      @if (isEditingApplication(application)) {
+                        <mat-form-field appearance="outline" class="approval-edit-field"><input matInput formControlName="companyName" aria-label="Company name"></mat-form-field>
+                      } @else { {{ application.companyName }} }
+                    </strong></div>
+                    <div class="detail-field"><small>Client / application ID</small><strong>{{ application.clientCode }}</strong></div>
+                    <div class="detail-field"><small>Business category</small><strong>
+                      @if (isEditingApplication(application)) {
+                        <mat-form-field appearance="outline" class="approval-edit-field"><input matInput formControlName="businessCategory" aria-label="Business category"></mat-form-field>
+                      } @else { {{ application.businessCategory || 'Not provided' }} }
+                    </strong></div>
+                    <div class="detail-field"><small>GST number</small><strong>
+                      @if (isEditingApplication(application)) {
+                        <mat-form-field appearance="outline" class="approval-edit-field"><input matInput formControlName="gstNumber" aria-label="GST number"></mat-form-field>
+                      } @else { {{ application.gstNumber || 'Not provided' }} }
+                    </strong></div>
+                    <div class="detail-field wide"><small>Company address</small><strong>
+                      @if (isEditingApplication(application)) {
+                        <mat-form-field appearance="outline" class="approval-edit-field"><textarea matInput rows="2" formControlName="companyAddress" aria-label="Company address"></textarea></mat-form-field>
+                      } @else { {{ application.companyAddress }} }
+                    </strong></div>
+                    @if (isEditingApplication(application)) {
+                      <div class="detail-field wide"><small>Present address</small><strong><mat-form-field appearance="outline" class="approval-edit-field"><textarea matInput rows="2" formControlName="presentAddress" aria-label="Present address"></textarea></mat-form-field></strong></div>
+                      @if (editingClientRecord(); as client) {
+                        <div class="detail-field"><small>Registered location</small><strong>{{ client.countryName || '—' }} / {{ client.stateName || '—' }} / {{ client.districtName || '—' }}</strong></div>
+                      }
+                    }
+                    <div class="detail-field"><small>Registration date</small><strong>{{ application.registeredAt | appDate:'dateTime' }}</strong></div>
+                    <div class="detail-field"><small>Assigned reviewer</small><strong>{{ application.assignedReviewerName || 'Not assigned' }}</strong></div>
+                </div>
               </div>
-            </mat-tab>
-            <mat-tab>
-              <ng-template mat-tab-label><mat-icon>call</mat-icon><span>Contact Information</span></ng-template>
+            }
+            @if (applicationDetailSection() === 'contact') {
               <div class="details-table-wrap">
                 <div class="details-section-heading"><mat-icon>call</mat-icon><h3>Contact Information</h3></div>
-                <table class="details-table">
-                  <tbody>
-                    <tr><th>Contact person</th><td>{{ application.contactPersonName }}</td></tr>
-                    <tr><th>Mobile number</th><td>{{ application.mobileNumber }}</td></tr>
-                    <tr><th>Email address</th><td>{{ application.email }}</td></tr>
-                  </tbody>
-                </table>
+                <div class="detail-grid application-detail-grid">
+                    <div class="detail-field"><small>Contact person</small><strong>
+                      @if (isEditingApplication(application)) {
+                        <mat-form-field appearance="outline" class="approval-edit-field"><input matInput formControlName="contactPersonName" aria-label="Contact person"></mat-form-field>
+                      } @else { {{ application.contactPersonName }} }
+                    </strong></div>
+                    <div class="detail-field"><small>Mobile number</small><strong>
+                      @if (isEditingApplication(application)) {
+                        <mat-form-field appearance="outline" class="approval-edit-field"><input matInput type="tel" formControlName="mobileNumber" aria-label="Mobile number"></mat-form-field>
+                      } @else { {{ application.mobileNumber }} }
+                    </strong></div>
+                    <div class="detail-field"><small>Email address</small><strong>
+                      @if (isEditingApplication(application)) {
+                        <mat-form-field appearance="outline" class="approval-edit-field"><input matInput type="email" formControlName="email" aria-label="Email address"></mat-form-field>
+                      } @else { {{ application.email }} }
+                    </strong></div>
+                </div>
               </div>
-            </mat-tab>
-            <mat-tab>
-              <ng-template mat-tab-label><mat-icon>description</mat-icon><span>Documents ({{ application.documents.length }})</span></ng-template>
+            }
+            @if (applicationDetailSection() === 'documents') {
               <div class="details-table-wrap">
                 <div class="details-section-heading"><mat-icon>description</mat-icon><h3>Documents</h3></div>
                 @if (application.documents.length) {
@@ -288,7 +364,7 @@
                             <td>{{ document.verifiedByName || '—' }}<small>{{ document.verifiedAt ? (document.verifiedAt | appDate) : '' }}</small></td>
                             <td>{{ document.remarks || '—' }}</td>
                             <td class="document-actions">
-                              <button mat-icon-button type="button" [disabled]="busy()" [attr.aria-label]="'Preview ' + document.fileName" (click)="openDocument(application, document.attachmentId, true)"><mat-icon>visibility</mat-icon></button>
+                              <button mat-button class="btn btn-info" type="button" [disabled]="busy()" [attr.aria-label]="'Preview ' + document.fileName" (click)="openDocument(application, document.attachmentId, true)"><mat-icon aria-hidden="true">visibility</mat-icon>View</button>
                               <button mat-icon-button type="button" [disabled]="busy()" [attr.aria-label]="'Download ' + document.fileName" (click)="openDocument(application, document.attachmentId, false)"><mat-icon>download</mat-icon></button>
                               @if (canReview(application) && document.verificationStatus !== 'Approved') {
                                 <button mat-icon-button type="button" [disabled]="busy()" aria-label="Verify document" (click)="verifyDocument(application, document.attachmentId)"><mat-icon>verified</mat-icon></button>
@@ -302,25 +378,21 @@
                   </div>
                 } @else { <p class="empty-note detail-empty">No documents were uploaded with this application.</p> }
               </div>
-            </mat-tab>
-            <mat-tab>
-              <ng-template mat-tab-label><mat-icon>code</mat-icon><span>Additional Information</span></ng-template>
+            }
+            @if (applicationDetailSection() === 'additional') {
               <div class="details-table-wrap">
                 <div class="details-section-heading"><mat-icon>code</mat-icon><h3>Additional Information</h3></div>
-                <table class="details-table">
-                  <tbody>
-                    <tr><th>Client ID</th><td>{{ application.clientId }}</td></tr>
-                    <tr><th>Client code</th><td>{{ application.clientCode }}</td></tr>
-                    <tr><th>Registration status</th><td>{{ application.registrationStatus }}</td></tr>
-                    <tr><th>Registered at</th><td>{{ application.registeredAt | appDate:'dateTime' }}</td></tr>
-                    <tr><th>Last updated</th><td>{{ application.updatedAt ? (application.updatedAt | appDate:'dateTime') : '—' }}</td></tr>
-                    <tr><th>Assigned reviewer ID</th><td>{{ application.assignedReviewerUserId || 'Not assigned' }}</td></tr>
-                  </tbody>
-                </table>
+                <div class="detail-grid application-detail-grid">
+                  <div class="detail-field"><small>Client ID</small><strong>{{ application.clientId }}</strong></div>
+                  <div class="detail-field"><small>Client code</small><strong>{{ application.clientCode }}</strong></div>
+                  <div class="detail-field"><small>Registration status</small><strong>{{ application.registrationStatus }}</strong></div>
+                  <div class="detail-field"><small>Registered at</small><strong>{{ application.registeredAt | appDate:'dateTime' }}</strong></div>
+                  <div class="detail-field"><small>Last updated</small><strong>{{ application.updatedAt ? (application.updatedAt | appDate:'dateTime') : '—' }}</strong></div>
+                  <div class="detail-field"><small>Assigned reviewer ID</small><strong>{{ application.assignedReviewerUserId || 'Not assigned' }}</strong></div>
+                </div>
               </div>
-            </mat-tab>
-            <mat-tab>
-              <ng-template mat-tab-label><mat-icon>history</mat-icon><span>Approval History</span></ng-template>
+            }
+            @if (applicationDetailSection() === 'history') {
               <div class="details-table-wrap">
                 <div class="details-section-heading"><mat-icon>history</mat-icon><h3>Approval History</h3></div>
                 <ol class="timeline">
@@ -329,11 +401,26 @@
                   } @empty { <li class="empty-note">No approval history has been recorded yet.</li> }
                 </ol>
               </div>
-            </mat-tab>
-            </mat-tab-group>
-          </div>
-
-        </section>
+            }
+          </mat-dialog-content>
+          <mat-dialog-actions align="end">
+            @if (isEditingApplication(application)) {
+              <button mat-stroked-button type="button" [disabled]="busy()" (click)="cancelApplicationEdit()">Cancel</button>
+              <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="saveApplicationEdit(application)">
+                <mat-icon>save</mat-icon>{{ busy() ? 'Saving…' : 'Save changes' }}
+              </button>
+            } @else {
+              <button mat-stroked-button type="button" (click)="closeApplicationDetails()">Close</button>
+              @if (!isReviewer()) {
+                <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="beginApplicationEdit(application)">
+                  <mat-icon>edit</mat-icon>Edit
+                </button>
+                <button mat-flat-button color="warn" type="button" [disabled]="busy()" (click)="deleteApplication(application)">
+                  <mat-icon>delete</mat-icon>Delete
+                </button>
+              }
+            }
+          </mat-dialog-actions>
       }
       </ng-template>
 

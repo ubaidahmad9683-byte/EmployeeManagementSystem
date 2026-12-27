@@ -118,7 +118,7 @@
 }
 
 .view-button .mat-icon {
-  color: var(--text-on-brand);
+  color: #000000 !important;
 }
 
 .submission-list {
@@ -261,6 +261,7 @@
 
 .requirements-table {
   table-layout: fixed;
+  min-width: 800px;
 }
 
 .requirements-table tbody td,
@@ -270,22 +271,25 @@
 }
 
 .requirements-table th:nth-child(1),
-.requirements-table td:nth-child(1) { width: 24%; }
+.requirements-table td:nth-child(1) { width: 18%; }
 
 .requirements-table th:nth-child(2),
-.requirements-table td:nth-child(2) { width: 10%; }
+.requirements-table td:nth-child(2) { width: 12%; }
 
 .requirements-table th:nth-child(3),
-.requirements-table td:nth-child(3) { width: 14%; }
+.requirements-table td:nth-child(3) { width: 11%; }
 
 .requirements-table th:nth-child(4),
-.requirements-table td:nth-child(4) { width: 18%; }
+.requirements-table td:nth-child(4) { width: 15%; }
 
 .requirements-table th:nth-child(5),
-.requirements-table td:nth-child(5) { width: 22%; }
+.requirements-table td:nth-child(5) { width: 14%; }
 
 .requirements-table th:nth-child(6),
-.requirements-table td:nth-child(6) { width: 12%; }
+.requirements-table td:nth-child(6) { width: 14%; }
+
+.requirements-table th:nth-child(7),
+.requirements-table td:nth-child(7) { width: 16%; }
 
 .submission-table td .view-button {
   min-width: 92px;
@@ -296,7 +300,39 @@
 }
 
 .submission-table td.action-cell {
-  white-space: nowrap;
+  white-space: normal;
+}
+
+.submission-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.submission-table td .submission-actions > button {
+  min-width: 82px;
+}
+
+.requirements-table td .submission-cell-value {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.requirements-table td .submission-cell-value mat-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+
+.requirements-table td .submission-cell-value span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .submission-table td .resume-download-button {
@@ -418,7 +454,10 @@
 
 .candidate-documents-details h3 {
   margin: 0;
-  color: var(--text-primary);
+  border-radius: var(--radius-input);
+  padding: 0.55rem 0.75rem;
+  background: var(--brand-primary);
+  color: var(--text-on-brand);
   font-size: var(--font-lg);
   font-weight: 600;
   text-align: center;
@@ -936,7 +975,6 @@
   background: var(--surface-soft);
 }
 
-.company-cell,
 .table-meta {
   display: flex;
   min-width: 0;
@@ -944,7 +982,6 @@
   gap: 10px;
 }
 
-.company-mark,
 .requirement-company-icon {
   display: grid;
   width: 38px;
@@ -956,7 +993,6 @@
   color: var(--brand-accent);
 }
 
-.company-mark mat-icon,
 .table-meta > mat-icon {
   width: 18px;
   height: 18px;
@@ -1048,24 +1084,56 @@
   box-shadow: var(--shadow-card);
 }
 
+.submission-table th {
+  padding: 0.45rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+.submission-table td {
+  padding: 0.45rem 0.55rem;
+  font-size: 0.8125rem;
+}
+
+.submission-table td strong {
+  font-size: inherit;
+}
+
+.requirements-table .status-pill {
+  max-width: 100%;
+  gap: 5px;
+  padding: 3px 6px;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  white-space: normal;
+}
+
+.submission-table .submission-actions > button {
+  min-width: 0 !important;
+  min-height: 30px !important;
+  gap: 0.25rem;
+  padding: 0.3rem 0.45rem !important;
+  font-size: 0.75rem !important;
+}
+
+.requirements-table td.action-cell {
+  padding-inline: 0.45rem;
+}
+
+.requirements-table .submission-actions > button {
+  width: 92px !important;
+  min-width: 92px !important;
+  max-width: 100%;
+}
+
+.submission-table .submission-actions > button mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
 .requirements-paginator {
   border-color: var(--brand-primary);
   border-radius: 0 0 var(--radius-card) var(--radius-card);
-  background: var(--brand-primary);
-  color: var(--text-on-brand);
-}
-
-.requirements-paginator .page-size-control {
-  color: var(--text-on-brand);
-}
-
-.requirements-paginator .page-size-control select {
-  border-color: rgb(255 255 255 / 55%) !important;
-  background: var(--brand-primary) !important;
-  color: var(--text-on-brand) !important;
-}
-
-.requirements-paginator .page-size-control option {
   background: var(--brand-primary);
   color: var(--text-on-brand);
 }
@@ -1186,8 +1254,8 @@
   gap: 8px;
   border-bottom: 1px solid var(--divider-color);
   padding: 10px 14px;
-  background: var(--brand-soft);
-  color: var(--text-primary);
+  background: var(--brand-primary);
+  color: var(--text-on-brand);
   font-size: var(--font-lg);
   font-weight: 700;
   text-align: left;
@@ -1196,7 +1264,7 @@
 .identity-documents-details h3 mat-icon {
   width: 20px;
   height: 20px;
-  color: var(--brand-primary);
+  color: var(--text-on-brand);
   font-size: var(--font-2xl);
 }
 

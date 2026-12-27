@@ -111,62 +111,146 @@
               <ng-container matColumnDef="actions">
                 <th mat-header-cell *matHeaderCellDef>Actions</th>
                 <td mat-cell *matCellDef="let approver" class="row-actions">
-                  @if (pendingLinkId() === approver.approverId) {
-                    <span>Link Employee login with the same email?</span>
-                    <button mat-button type="button" [disabled]="saving()" (click)="linkEmployeeAccount(approver)">
-                      Link
-                    </button>
-                    <button mat-button type="button" [disabled]="saving()" (click)="pendingLinkId.set(null)">
-                      Cancel
-                    </button>
-                  } @else if (pendingDeleteId() === approver.approverId) {
-                    <span>Remove approver?</span>
-                    <button mat-button type="button" [disabled]="saving()" (click)="deleteApprover(approver)">
-                      Remove
-                    </button>
-                    <button mat-button type="button" (click)="pendingDeleteId.set(null)">Cancel</button>
-                  } @else {
-                    @if (!hasActiveAccount(approver)) {
-                      @if (hasLinkedAccount(approver)) {
-                        <span class="account-pending-hint">Approve employee registration or activate linked account</span>
-                      } @else {
-                        <span class="account-pending-hint">Complete Employee Registration</span>
-                        <button
-                          mat-icon-button
-                          type="button"
-                          [attr.aria-label]="'Link employee login for ' + approver.approverName"
-                          title="Link existing Employee login by exact email match"
-                          (click)="startLinkAccount(approver)">
-                          <mat-icon>link</mat-icon>
-                        </button>
-                      }
-                    }
-                    <button mat-icon-button type="button" [attr.aria-label]="'Edit ' + approver.approverName" (click)="startEdit(approver)">
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button mat-icon-button type="button" [attr.aria-label]="'Delete ' + approver.approverName" (click)="pendingDeleteId.set(approver.approverId)">
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  }
+                  <button mat-button class="btn btn-info approver-view-button" type="button"
+                    [attr.aria-label]="'View ' + approver.approverName" (click)="viewDetails(approver)">
+                    <mat-icon aria-hidden="true">visibility</mat-icon>View
+                  </button>
                 </td>
               </ng-container>
               <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
               <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
             </table>
           </div>
-          <mat-paginator
-            [length]="filteredApprovers().length"
-            [pageIndex]="pageIndex()"
-            [pageSize]="pageSize()"
-            [pageSizeOptions]="[5, 10, 25]"
-            (page)="pageChanged($event)"
-            aria-label="Approver pages" />
+          <div class="submission-paginator" role="group" aria-label="Approver pages">
+            <span class="results-range">{{ approverRangeLabel() }}</span>
+            <div class="paginator-controls">
+              <label class="page-size-control">
+                <span>Rows per page:</span>
+                <select
+                  [value]="pageSize()"
+                  (change)="onApproverPageSizeChange($event)"
+                  aria-label="Rows per page">
+                  <option value="10">10</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                </select>
+              </label>
+              <button
+                mat-icon-button
+                class="page-arrow"
+                type="button"
+                aria-label="Previous page"
+                [disabled]="pageIndex() === 0"
+                (click)="previousApproverPage()">
+                <mat-icon>chevron_left</mat-icon>
+              </button>
+              <span
+                class="current-page"
+                aria-current="page"
+                [attr.aria-label]="'Page ' + (pageIndex() + 1)">
+                {{ pageIndex() + 1 }}
+              </span>
+              <button
+                mat-icon-button
+                class="page-arrow"
+                type="button"
+                aria-label="Next page"
+                [disabled]="pageIndex() + 1 >= approverPageCount()"
+                (click)="nextApproverPage()">
+                <mat-icon>chevron_right</mat-icon>
+              </button>
+            </div>
+          </div>
         }
       </section>
 
-      @if (!loading() && employees().length === 0) {
+      @if (!loading() && availableEmployees().length === 0) {
         <p class="empty-hint">
-          No employee records were found in the Employees table.
+          No available active employees. Add an active employee or remove an existing approver assignment.
         </p>
       }
     </section>
+
+    <ng-template #approverDetails>
+      @if (selectedApprover(); as approver) {
+        <h2 mat-dialog-title id="approver-details-title" class="compact-public-submission-dialog-title">
+          <span>{{ editingApproverId() === approver.approverId ? 'Edit Approver' : 'Approver details' }}</span>
+          <button mat-icon-button type="button" aria-label="Close approver details" (click)="detailsRef?.close()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </h2>
+        <mat-dialog-content class="approver-details-body">
+          @if (error()) { <div class="notice error" role="alert">{{ error() }}</div> }
+          @if (editingApproverId() === approver.approverId) {
+            <mat-form-field appearance="outline">
+              <mat-label>Employee</mat-label>
+              <mat-select [value]="editEmployeeId()" (selectionChange)="editEmployeeId.set($event.value)">
+                @for (employee of editEmployees(approver); track employee.employeeId) {
+                  <mat-option [value]="employee.employeeId">
+                    {{ employee.employeeCode }} · {{ employee.employeeName }}
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Employee Name</mat-label>
+              <input matInput [value]="selectedEditEmployee(approver)?.employeeName ?? ''" readonly />
+            </mat-form-field>
+            <p class="approver-detail-hint">Reviewer assignments can be made to any active employee.</p>
+          } @else {
+            <section class="approver-summary">
+              <mat-icon aria-hidden="true">person</mat-icon>
+              <div>
+                <strong>{{ approver.approverName }}</strong>
+                <small>{{ approver.employeeCode }}</small>
+              </div>
+              <span class="access-status"
+                [class.active]="hasActiveAccount(approver)"
+                [class.registration-pending]="hasLinkedAccount(approver) && !hasActiveAccount(approver)"
+                [class.not-registered]="!hasLinkedAccount(approver) && !hasActiveAccount(approver)">
+                {{ reviewerAccessStatus(approver) }}
+              </span>
+            </section>
+            <div class="detail-grid approver-info-grid">
+              <div class="detail-field"><small>Employee code</small><strong>{{ approver.employeeCode }}</strong></div>
+              <div class="detail-field"><small>Department</small><strong>{{ approver.departmentName || 'Not assigned' }}</strong></div>
+              <div class="detail-field"><small>Reviewer access</small><strong><span class="access-status"
+                [class.active]="hasActiveAccount(approver)"
+                [class.registration-pending]="hasLinkedAccount(approver) && !hasActiveAccount(approver)"
+                [class.not-registered]="!hasLinkedAccount(approver) && !hasActiveAccount(approver)">
+                {{ reviewerAccessStatus(approver) }}
+              </span></strong></div>
+            </div>
+            @if (pendingLinkId() === approver.approverId) {
+              <p class="approver-detail-hint">Link the employee login with the matching email address?</p>
+            } @else if (!hasActiveAccount(approver) && hasLinkedAccount(approver)) {
+              <p class="approver-detail-hint">Approve the employee registration or activate the linked account to enable reviewer access.</p>
+            }
+          }
+        </mat-dialog-content>
+        <mat-dialog-actions align="end">
+          @if (editingApproverId() === approver.approverId) {
+            <button mat-stroked-button type="button" [disabled]="saving()" (click)="cancelInlineEdit()">Cancel</button>
+            <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="saveInlineEdit(approver)">
+              {{ saving() ? 'Saving…' : 'Save changes' }}
+            </button>
+          } @else if (pendingLinkId() === approver.approverId) {
+            <button mat-stroked-button type="button" [disabled]="saving()" (click)="pendingLinkId.set(null)">Cancel</button>
+            <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="linkEmployeeAccount(approver)">Link login</button>
+          } @else {
+            <button mat-stroked-button type="button" (click)="detailsRef?.close()">Close</button>
+            @if (!hasActiveAccount(approver) && !hasLinkedAccount(approver)) {
+              <button mat-stroked-button type="button" [disabled]="saving()" (click)="startLinkAccount(approver)">
+                <mat-icon>link</mat-icon>Link employee login
+              </button>
+            }
+            <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="beginInlineEdit(approver)">
+              <mat-icon>edit</mat-icon>Edit
+            </button>
+            <button mat-flat-button color="warn" type="button" [disabled]="saving()" (click)="deleteApprover(approver)">
+              <mat-icon>delete</mat-icon>Delete
+            </button>
+          }
+        </mat-dialog-actions>
+      }
+    </ng-template>

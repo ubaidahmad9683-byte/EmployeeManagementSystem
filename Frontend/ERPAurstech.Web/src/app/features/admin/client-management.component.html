@@ -168,11 +168,73 @@
         </form>
       </ng-template>
 
+      <ng-template #clientDetailsDialog>
+        @if (selectedClient(); as client) {
+          <section class="client-details-dialog-content">
+            <header class="client-details-heading">
+              <div>
+                <p class="eyebrow">Client details</p>
+                <h2 id="client-details-title"><mat-icon aria-hidden="true">business</mat-icon>{{ client.companyName }}</h2>
+                <span [class]="statusClass(client.registrationStatus)">{{ client.registrationStatus }}</span>
+              </div>
+              <button mat-icon-button mat-dialog-close type="button" aria-label="Close client details">
+                <mat-icon>close</mat-icon>
+              </button>
+            </header>
+            <mat-dialog-content class="client-details-content">
+              <section class="client-details-section">
+                <h3>Company</h3>
+                <div class="client-details-grid">
+                  <article><span>Client code</span><strong>{{ client.clientCode || '—' }}</strong></article>
+                  <article><span>Business category</span><strong>{{ client.businessCategory || '—' }}</strong></article>
+                  <article><span>GST number</span><strong>{{ client.gstNumber || '—' }}</strong></article>
+                  <article><span>Registration date</span><strong>{{ client.createdAt | appDate:'dateTime' }}</strong></article>
+                </div>
+              </section>
+              <section class="client-details-section">
+                <h3>Contact</h3>
+                <div class="client-details-grid">
+                  <article><span>Contact person</span><strong>{{ client.contactPersonName || '—' }}</strong></article>
+                  <article><span>Mobile</span><strong>{{ client.mobileNumber || '—' }}</strong></article>
+                  <article><span>Email</span><strong>{{ client.email || '—' }}</strong></article>
+                </div>
+              </section>
+              <section class="client-details-section">
+                <h3>Address</h3>
+                <div class="client-details-grid">
+                  <article><span>Company address</span><strong>{{ client.companyAddress || '—' }}</strong></article>
+                  <article><span>Present address</span><strong>{{ client.presentAddress || '—' }}</strong></article>
+                  <article><span>Country</span><strong>{{ client.countryName || client.countryId || '—' }}</strong></article>
+                  <article><span>State</span><strong>{{ client.stateName || client.stateId || '—' }}</strong></article>
+                  <article><span>District</span><strong>{{ client.districtName || client.districtId || '—' }}</strong></article>
+                </div>
+              </section>
+              <section class="client-details-section">
+                <h3>Documents</h3>
+                @if (client.documents.length) {
+                  <div class="client-detail-documents">
+                    @for (document of client.documents; track document.attachmentId) {
+                      <article><mat-icon aria-hidden="true">description</mat-icon><div><strong>{{ document.fileName }}</strong><span>{{ document.documentType }} · {{ document.verificationStatus }}</span></div></article>
+                    }
+                  </div>
+                } @else {
+                  <p class="client-details-empty">No documents were submitted.</p>
+                }
+              </section>
+            </mat-dialog-content>
+            <mat-dialog-actions align="end">
+              <button mat-button type="button" (click)="viewHistory(client)"><mat-icon>history</mat-icon>View history</button>
+              <button mat-stroked-button mat-dialog-close type="button">Close</button>
+            </mat-dialog-actions>
+          </section>
+        }
+      </ng-template>
+
       <ng-template #clientHistoryDialog>
         <div mat-dialog-title class="history-dialog-heading">
           <div>
             <p class="eyebrow">Audit log</p>
-            <h2 id="client-history-title">Client history</h2>
+            <h2 id="client-history-title"><mat-icon aria-hidden="true">history</mat-icon>Client history</h2>
             <p class="history-client-name">{{ historyClient()?.companyName }}</p>
           </div>
           <button mat-icon-button mat-dialog-close type="button" aria-label="Close client history">
@@ -244,7 +306,7 @@
                       <div class="workflow-card-top"><span class="company-avatar">{{ companyInitials(client.companyName) }}</span><span [class]="statusClass(client.registrationStatus)">{{ client.registrationStatus }}</span></div>
                       <strong>{{ client.companyName }}</strong><span class="workflow-code">{{ client.clientCode }}</span>
                       <div class="workflow-contact"><mat-icon>person_outline</mat-icon>{{ client.contactPersonName }}</div>
-                      <div class="workflow-card-actions"><span>{{ client.documents.length }} {{ client.documents.length === 1 ? 'document' : 'documents' }}</span><button mat-icon-button type="button" [attr.aria-label]="'Edit ' + client.companyName" (click)="openEdit(client)"><mat-icon>arrow_forward</mat-icon></button></div>
+                      <div class="workflow-card-actions"><span>{{ client.documents.length }} {{ client.documents.length === 1 ? 'document' : 'documents' }}</span><button class="btn btn-primary" type="button" [attr.aria-label]="'Edit ' + client.companyName" (click)="openEdit(client)"><mat-icon aria-hidden="true">edit</mat-icon>Edit</button></div>
                     </article>
                   } @empty {
                     <div class="workflow-empty"><mat-icon>inbox</mat-icon><span>No clients at this stage</span></div>
@@ -258,7 +320,7 @@
             @if (filteredFollowUpClients().length) {
               <div class="follow-up-list">
                 @for (client of filteredFollowUpClients(); track client.id) {
-                  <div class="follow-up-row"><span class="company-avatar">{{ companyInitials(client.companyName) }}</span><div><strong>{{ client.companyName }}</strong><small>{{ client.clientCode }} · {{ client.registrationStatus }}</small></div><button mat-stroked-button type="button" (click)="openEdit(client)">Review <mat-icon>arrow_forward</mat-icon></button></div>
+                  <div class="follow-up-row"><span class="company-avatar">{{ companyInitials(client.companyName) }}</span><div><strong>{{ client.companyName }}</strong><small>{{ client.clientCode }} · {{ client.registrationStatus }}</small></div><button mat-stroked-button class="btn btn-primary" type="button" (click)="openEdit(client)"><mat-icon aria-hidden="true">edit</mat-icon>Edit</button></div>
                 }
               </div>
             } @else {
@@ -301,13 +363,42 @@
               <div class="panel-empty"><mat-icon>search_off</mat-icon><span>{{ search() ? 'No clients match your search.' : 'No client accounts yet.' }}</span></div>
             } @else {
               <div class="table-scroll">
-                <table mat-table [dataSource]="filteredClients()">
+                <table mat-table [dataSource]="filteredClients()" multiTemplateDataRows>
                   <ng-container matColumnDef="company"><th mat-header-cell *matHeaderCellDef>Client</th><td mat-cell *matCellDef="let client"><strong>{{ client.companyName }}</strong><small>{{ client.clientCode }}</small></td></ng-container>
                   <ng-container matColumnDef="contact"><th mat-header-cell *matHeaderCellDef>Contact</th><td mat-cell *matCellDef="let client"><strong>{{ client.contactPersonName }}</strong><small>{{ client.mobileNumber }}</small></td></ng-container>
                   <ng-container matColumnDef="email"><th mat-header-cell *matHeaderCellDef>Email</th><td mat-cell *matCellDef="let client">{{ client.email }}<small>{{ client.businessCategory || 'Category not provided' }}</small></td></ng-container>
                   <ng-container matColumnDef="status"><th mat-header-cell *matHeaderCellDef>Status</th><td mat-cell *matCellDef="let client"><span [class]="statusClass(client.registrationStatus)">{{ client.registrationStatus }}</span></td></ng-container>
-                  <ng-container matColumnDef="actions"><th mat-header-cell *matHeaderCellDef>Actions</th><td mat-cell *matCellDef="let client" class="row-actions"><button mat-icon-button type="button" [attr.aria-label]="'Edit ' + client.companyName" (click)="openEdit(client)"><mat-icon>edit</mat-icon></button><button mat-icon-button type="button" [disabled]="!client.userId" [attr.aria-label]="client.userId ? (client.isActive ? 'Deactivate ' + client.companyName : 'Activate ' + client.companyName) : 'No login account for ' + client.companyName" (click)="toggleActive(client)"><mat-icon>{{ client.isActive ? 'toggle_on' : 'toggle_off' }}</mat-icon></button><button mat-icon-button type="button" [attr.aria-label]="'View history for ' + client.companyName" (click)="viewHistory(client)"><mat-icon>history</mat-icon></button></td></ng-container>
-                  <tr mat-header-row *matHeaderRowDef="columns"></tr><tr mat-row *matRowDef="let row; columns: columns"></tr>
+                  <ng-container matColumnDef="editForm">
+                    <td mat-cell *matCellDef="let client" [attr.colspan]="columns.length">
+                      <form class="client-inline-editor" [formGroup]="form" (ngSubmit)="save()">
+                        <header>
+                          <div><p class="eyebrow">Inline editing</p><h3>{{ client.companyName }}</h3></div>
+                          <div class="client-inline-actions">
+                            <button class="btn btn-secondary" type="button" (click)="cancelInlineEdit()">Cancel</button>
+                            <button class="btn btn-primary" type="submit" [disabled]="loading() || form.invalid || !!locationError()">Save changes</button>
+                          </div>
+                        </header>
+                        <div class="client-form-grid">
+                          <mat-form-field appearance="outline"><mat-label>Company name</mat-label><input matInput formControlName="companyName"></mat-form-field>
+                          <mat-form-field appearance="outline"><mat-label>Business category</mat-label><mat-select formControlName="businessCategory"><mat-option value="Staffing">Staffing</mat-option><mat-option value="IT Services">IT Services</mat-option><mat-option value="Manufacturing">Manufacturing</mat-option><mat-option value="Business Services">Business Services</mat-option></mat-select></mat-form-field>
+                          <mat-form-field appearance="outline"><mat-label>GST number</mat-label><input matInput formControlName="gstNumber" maxlength="32"></mat-form-field>
+                          <mat-form-field appearance="outline" class="client-form-wide"><mat-label>Company address</mat-label><textarea matInput rows="2" formControlName="companyAddress"></textarea></mat-form-field>
+                          <mat-form-field appearance="outline"><mat-label>Country</mat-label><mat-select formControlName="countryId" (selectionChange)="onCountryChange($event.value)">@for (country of countries(); track country.id) { <mat-option [value]="country.id">{{ country.name }}</mat-option> }</mat-select></mat-form-field>
+                          <mat-form-field appearance="outline"><mat-label>State</mat-label><mat-select formControlName="stateId" (selectionChange)="onStateChange($event.value)">@for (state of states(); track state.id) { <mat-option [value]="state.id">{{ state.name }}</mat-option> }</mat-select></mat-form-field>
+                          <mat-form-field appearance="outline"><mat-label>District</mat-label><mat-select formControlName="districtId">@for (district of districts(); track district.id) { <mat-option [value]="district.id">{{ district.name }}</mat-option> }</mat-select></mat-form-field>
+                          <mat-form-field appearance="outline" class="client-form-wide"><mat-label>Present address</mat-label><textarea matInput rows="2" formControlName="presentAddress"></textarea></mat-form-field>
+                          <mat-form-field appearance="outline"><mat-label>Contact person</mat-label><input matInput formControlName="contactPersonName"></mat-form-field>
+                          <mat-form-field appearance="outline"><mat-label>Mobile number</mat-label><input matInput type="tel" formControlName="mobileNumber" maxlength="32"></mat-form-field>
+                          <mat-form-field appearance="outline"><mat-label>Email address</mat-label><input matInput type="email" formControlName="email"></mat-form-field>
+                        </div>
+                        @if (locationError()) { <p class="form-error" role="alert">{{ locationError() }}</p> }
+                      </form>
+                    </td>
+                  </ng-container>
+                  <ng-container matColumnDef="actions"><th mat-header-cell *matHeaderCellDef>Actions</th><td mat-cell *matCellDef="let client" class="row-actions"><button class="btn btn-info" type="button" [attr.aria-label]="'View ' + client.companyName" (click)="viewClientDetails(client)"><mat-icon aria-hidden="true">visibility</mat-icon>View</button><button class="btn btn-primary" type="button" [attr.aria-label]="'Edit ' + client.companyName" (click)="openEdit(client)"><mat-icon aria-hidden="true">edit</mat-icon>Edit</button><button class="btn btn-danger" type="button" [disabled]="deletingClientId() === client.id" [attr.aria-label]="'Delete ' + client.companyName" (click)="deleteClient(client)"><mat-icon aria-hidden="true">delete</mat-icon>Delete</button><button mat-icon-button type="button" [disabled]="!client.userId" [attr.aria-label]="client.userId ? (client.isActive ? 'Deactivate ' + client.companyName : 'Activate ' + client.companyName) : 'No login account for ' + client.companyName" (click)="toggleActive(client)"><mat-icon>{{ client.isActive ? 'toggle_on' : 'toggle_off' }}</mat-icon></button></td></ng-container>
+                  <tr mat-header-row *matHeaderRowDef="columns"></tr>
+                  <tr mat-row *matRowDef="let row; columns: columns; when: isClientDataRow"></tr>
+                  <tr mat-row class="client-inline-editor-row" *matRowDef="let row; columns: ['editForm']; when: isClientEditRow"></tr>
                 </table>
               </div>
             }

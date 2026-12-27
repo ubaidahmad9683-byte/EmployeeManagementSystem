@@ -32,7 +32,7 @@
       border: 1px solid var(--app-control-border, var(--info-border));
       border-radius: var(--app-control-radius, 7px);
       padding: 0 var(--app-control-inline-padding, 1rem);
-      background: var(--surface);
+      background: var(--app-dropdown-control-background, var(--surface));
       cursor: text;
       outline: 0;
     }
@@ -132,7 +132,7 @@
       top: calc(100% + 5px);
       right: -1px;
       left: -1px;
-      max-height: 280px;
+      max-height: min(var(--app-dropdown-menu-max-height, 280px), 60vh);
       overflow-x: hidden;
       overflow-y: auto;
       border: 1px solid var(--app-dropdown-menu-border, var(--info-border));

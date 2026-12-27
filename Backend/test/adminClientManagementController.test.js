@@ -9,6 +9,7 @@ function response() {
     body: undefined,
     status(code) { this.statusCode = code; return this; },
     json(value) { this.body = value; return this; },
+    send() { return this; },
   };
 }
 
@@ -116,6 +117,69 @@ test("admin client creation rejects documents with unsupported media types", asy
     }, res, error => { throw error; });
     assert.equal(res.statusCode, 400);
     assert.match(res.body.title, /Only PDF, JPEG, and PNG/);
+  } finally {
+    pool.getConnection = originalGetConnection;
+  }
+});
+
+test("admin client deletion refuses to remove clients with linked records", async () => {
+  const originalGetConnection = pool.getConnection;
+  let rolledBack = false;
+  let deleted = false;
+  const connection = {
+    async beginTransaction() {},
+    async commit() { assert.fail("linked clients must not be deleted"); },
+    async rollback() { rolledBack = true; },
+    release() {},
+    async execute(sql) {
+      if (sql.includes("SELECT Id, UserId FROM Clients")) return [[{ Id: "client-1", UserId: null }]];
+      if (sql.includes("information_schema.KEY_COLUMN_USAGE")) {
+        return [[{ tableName: "ClientDocuments", columnName: "ClientId" }]];
+      }
+      if (sql.includes("FROM `ClientDocuments`")) return [[{ 1: 1 }]];
+      if (sql.includes("DELETE FROM Clients")) deleted = true;
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+  pool.getConnection = async () => connection;
+  try {
+    const res = response();
+    await controller.remove({ params: { clientId: "client-1" } }, res, error => { throw error; });
+    assert.equal(res.statusCode, 409);
+    assert.match(res.body.error, /related records/);
+    assert.equal(rolledBack, true);
+    assert.equal(deleted, false);
+  } finally {
+    pool.getConnection = originalGetConnection;
+  }
+});
+
+test("admin client deletion commits when no account or linked records exist", async () => {
+  const originalGetConnection = pool.getConnection;
+  let committed = false;
+  let deleted = false;
+  const connection = {
+    async beginTransaction() {},
+    async commit() { committed = true; },
+    async rollback() { assert.fail("unlinked clients should be deleted"); },
+    release() {},
+    async execute(sql) {
+      if (sql.includes("SELECT Id, UserId FROM Clients")) return [[{ Id: "client-1", UserId: null }]];
+      if (sql.includes("information_schema.KEY_COLUMN_USAGE")) return [[]];
+      if (sql.includes("DELETE FROM Clients")) {
+        deleted = true;
+        return [{ affectedRows: 1 }];
+      }
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+  pool.getConnection = async () => connection;
+  try {
+    const res = response();
+    await controller.remove({ params: { clientId: "client-1" } }, res, error => { throw error; });
+    assert.equal(res.statusCode, 204);
+    assert.equal(committed, true);
+    assert.equal(deleted, true);
   } finally {
     pool.getConnection = originalGetConnection;
   }

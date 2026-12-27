@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const pool = require("../config/database");
+const { normalizeEmployeeName } = require("../utils/employeeName");
 
 const problem = (res, status, title) => res.status(status).json({ type: "about:blank", title, status });
 
@@ -44,11 +45,17 @@ async function passportDocument(req, res, next) {
 
 async function registerEmployee(req, res, next) {
   const b = req.body || {};
+  const name = normalizeEmployeeName(b);
+  if (!name.firstName || name.fullName.length > 160) {
+    return res.status(400).json({ error: "Enter a first name and keep the combined name within 160 characters." });
+  }
   const id = crypto.randomUUID();
   try {
-    await pool.execute(`INSERT INTO Employees (Id, EmployeeCode, FullName, DateOfBirth, Gender, MobileNumber, Email, EmploymentStatus, RegistrationStatus)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending', 'Submitted')`,
-      [id, b.employeeCode || `EMP-${Date.now()}`, b.fullName, b.dateOfBirth || null, b.gender || null, b.mobileNumber, b.email]);
+    const [result] = await pool.execute(`INSERT INTO Employees (Id, EmployeeCode, FirstName, LastName, FullName, DateOfBirth, Gender, MobileNumber, Email, PositionId, EmploymentStatus, RegistrationStatus)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, p.PositionId, 'Pending', 'Submitted' FROM Positions p
+      WHERE p.PositionCode = 'EMPLOYEE' AND p.IsActive = 1 LIMIT 1`,
+      [id, b.employeeCode || `EMP-${Date.now()}`, name.firstName, name.lastName, name.fullName, b.dateOfBirth || null, b.gender || null, b.mobileNumber, b.email]);
+    if (!result.affectedRows) return res.status(503).json({ error: "Employee registration is unavailable because the default Employee position is not configured." });
     res.status(201).location(`/api/v1/crm/employees/${id}`).json({ employeeId: id });
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ type: "about:blank", title: "Duplicate employee information.", status: 409, code: "duplicate_employee_record" });

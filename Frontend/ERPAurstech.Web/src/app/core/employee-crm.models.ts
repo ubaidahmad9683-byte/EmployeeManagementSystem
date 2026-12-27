@@ -48,6 +48,8 @@ export type EmployeeCrmMetric = keyof Omit<EmployeeCrmDashboard, 'analytics' | '
 export interface EmployeeSummary {
   id: string;
   employeeCode: string;
+  firstName: string;
+  lastName: string;
   fullName: string;
   email: string;
   mobileNumber: string;
@@ -57,6 +59,8 @@ export interface EmployeeSummary {
   createdAt: string;
   createdByUserId: string | null;
   version: string;
+  positionId?: string;
+  positionName?: string;
 }
 
 export interface EmployeeDirectoryResult {
@@ -105,6 +109,13 @@ export interface EmployeeCatalogOption {
   name: string;
 }
 
+export interface EmployeePositionAssignment {
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  employmentStatus: string;
+}
+
 export interface EmployeeDuplicateCheckRequest {
   email: string | null;
   mobileNumber: string | null;
@@ -127,7 +138,8 @@ export type EmployeeCatalogName =
   | 'skills';
 
 export interface CreateEmployeeRecordRequest {
-  fullName: string;
+  firstName: string;
+  lastName: string;
   email: string;
   mobileNumber: string;
   panNumber: string;
@@ -142,6 +154,7 @@ export interface CreateEmployeeRecordRequest {
   qualificationId: string | null;
   totalExperienceYears: number | null;
   skillIds: string[];
+  positionId: string;
   designationId: string | null;
   departmentId: string | null;
   employeeSource: string;
@@ -194,6 +207,8 @@ export interface EmployeeProfile extends EmployeeSummary {
   hasLinkedAccount: boolean;
   panNumber: string | null;
   aadhaarNumber: string | null;
+  panLastFour: string | null;
+  aadhaarLastFour: string | null;
   dateOfBirth: string | null;
   gender: string | null;
   permanentAddress: string | null;
@@ -207,6 +222,8 @@ export interface EmployeeProfile extends EmployeeSummary {
   highestQualification: string | null;
   skills: string | null;
   skillIds: string[];
+  positionId?: string;
+  positionName?: string;
   designationId: string | null;
   designation: string | null;
   departmentId: string | null;
@@ -222,6 +239,44 @@ export interface EmployeeProfile extends EmployeeSummary {
   joiningDate: string | null;
   documents: EmployeeDocument[];
   history: EmployeeProfileHistory[];
+}
+
+export interface EmployeeEmergencyContact {
+  id: string;
+  contactName: string;
+  relationship: string | null;
+  mobileNumber: string;
+}
+
+export interface EmployeeViewDetails {
+  employee: EmployeeProfile;
+  workExperiences: EmployeeWorkExperience[];
+  emergencyContacts: EmployeeEmergencyContact[];
+  panLastFour: string | null;
+  aadhaarLastFour: string | null;
+}
+
+export interface EmployeeExportRecord {
+  employeeId: string;
+  employeeCode: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  mobileNumber: string;
+  dateOfBirth: string | null;
+  gender: string | null;
+  position: string | null;
+  department: string | null;
+  designation: string | null;
+  qualification: string | null;
+  joiningDate: string | null;
+  employmentStatus: string;
+  registrationStatus: string;
+  totalExperienceYears: number | null;
+  cityLocation: string | null;
+  employeeSource: string | null;
+  permanentAddress: string | null;
+  presentAddress: string | null;
 }
 
 export interface EmployeePassport {
@@ -274,7 +329,8 @@ export interface SaveEmployeeWorkExperience {
 }
 
 export interface UpdateEmployeeProfileRequest {
-  fullName: string;
+  firstName: string;
+  lastName: string;
   dateOfBirth: string | null;
   gender: string | null;
   panNumber: string;
@@ -291,6 +347,7 @@ export interface UpdateEmployeeProfileRequest {
   cityLocation: string | null;
   qualificationId: string | null;
   skillIds: string[];
+  positionId: string;
   designationId: string | null;
   departmentId: string | null;
   employeeSource: string | null;

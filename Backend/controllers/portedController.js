@@ -1,5 +1,7 @@
 const pool = require("../config/database");
 const crypto = require("node:crypto");
+const { hasReferencingRecords } = require("../utils/referentialIntegrity");
+const { rollbackAfterFailure } = require("../utils/transaction");
 
 const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const builtInRoles = new Set([
@@ -12,6 +14,14 @@ const builtInRoles = new Set([
   "Employee",
   "Operations",
   "Client",
+]);
+const performanceCriteria = new Set([
+  "Attendance",
+  "Work Quality",
+  "Productivity",
+  "Discipline",
+  "Communication",
+  "Task Completion",
 ]);
 const allowedTables = new Set([
   "Approvers","Employees","AspNetRoles","AspNetUsers","Modules","States","Districts","BillingTaxRules","BillingRecords","Invoices","Payments","AuditLogs",
@@ -42,6 +52,12 @@ function pageNumber(value, fallback, maximum) {
   return Number.isSafeInteger(parsed) && parsed > 0
     ? Math.min(parsed, maximum)
     : fallback;
+}
+
+function isDateOnly(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 async function userRolesByIds(userIds) {
@@ -169,6 +185,42 @@ async function listAdminRoles(req, res, next) {
   }
 }
 
+async function createAdminRole(req, res, next) {
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  if (!name) return res.status(400).json({ error: "Role name is required" });
+
+  const roleId = crypto.randomUUID();
+  const normalizedName = name.toUpperCase();
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.execute(
+      "INSERT INTO `AspNetRoles` (`Id`, `Name`, `NormalizedName`, `ConcurrencyStamp`) VALUES (?, ?, ?, ?)",
+      [roleId, name, normalizedName, crypto.randomUUID()],
+    );
+    await connection.execute(
+      "INSERT INTO `RolePermissions` (`RoleId`, `PermissionId`, `Grant`, `UpdatedAt`) SELECT ?, `Id`, 'No', NOW(6) FROM `Permissions`",
+      [roleId],
+    );
+    await connection.commit();
+    res.status(201).json({
+      id: roleId,
+      name,
+      isBuiltIn: builtInRoles.has(name),
+      assignedUserCount: 0,
+      permissionCount: 0,
+    });
+  } catch (error) {
+    await connection.rollback();
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ error: "A role with this name already exists" });
+    }
+    next(error);
+  } finally {
+    connection.release();
+  }
+}
+
 async function querySafe(res, next, sql, params = []) {
   try {
     const [rows] = await pool.execute(sql, params);
@@ -181,6 +233,32 @@ async function querySafe(res, next, sql, params = []) {
 
 function list(table) {
   return (req, res, next) => querySafe(res, next, `SELECT * FROM ${tableName(table)} LIMIT 1000`);
+}
+
+async function listJobPosts(req, res, next) {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT jp.Id AS id, jp.JobTitle AS jobTitle, jp.Description AS description,
+              jp.RequiredExperienceYears AS requiredExperienceYears, jp.Location AS location,
+              jp.DepartmentId AS departmentId, d.Name AS departmentName,
+              jp.DesignationId AS designationId, des.Name AS designationName,
+              jp.VacancyCount AS vacancyCount, jp.CompensationDescription AS compensationDescription,
+              jp.EmploymentType AS employmentType, jp.RequiredJoiningDate AS requiredJoiningDate,
+              jp.Status AS status, jp.PublishedAt AS publishedAt, jp.CreatedAt AS createdAt
+       FROM \`JobPosts\` AS jp
+       LEFT JOIN \`Departments\` AS d ON d.Id = jp.DepartmentId
+       LEFT JOIN \`Designations\` AS des ON des.Id = jp.DesignationId
+       ORDER BY jp.CreatedAt DESC
+       LIMIT 1000`,
+    );
+    res.json(rows);
+  } catch (error) {
+    if (error.code === "ER_NO_SUCH_TABLE") return res.status(503).json({ error: "Required job posting tables are unavailable" });
+    if (error.code === "ER_BAD_FIELD_ERROR") {
+      return res.status(503).json({ error: "Run the job posting classification migration before using job management." });
+    }
+    next(error);
+  }
 }
 
 function listSafetySlips(req, res, next) {
@@ -243,12 +321,144 @@ async function listPerformanceSheets(req, res, next) {
   }
 }
 
+async function createPerformanceSheet(req, res, next) {
+  const body = req.body || {};
+  const employeeId = typeof body.employeeId === "string" ? body.employeeId.trim() : "";
+  const clientId = typeof body.clientId === "string" && body.clientId.trim()
+    ? body.clientId.trim()
+    : null;
+  const periodStart = body.periodStart;
+  const periodEnd = body.periodEnd;
+  const managerComments = typeof body.managerComments === "string"
+    ? body.managerComments.trim() || null
+    : null;
+  if (!req.user?.sub) return res.status(401).json({ error: "An authenticated user is required." });
+  if (!employeeId || !isDateOnly(periodStart) || !isDateOnly(periodEnd) || periodEnd < periodStart) {
+    return res.status(400).json({ error: "Employee and a valid performance period are required." });
+  }
+  if (body.clientId != null && body.clientId !== "" && typeof body.clientId !== "string") {
+    return res.status(400).json({ error: "Choose a valid client or project." });
+  }
+  if (body.managerComments != null && typeof body.managerComments !== "string") {
+    return res.status(400).json({ error: "Manager comments must be text." });
+  }
+  if (managerComments && managerComments.length > 2000) {
+    return res.status(400).json({ error: "Manager comments must be 2000 characters or fewer." });
+  }
+  if (!Array.isArray(body.details) || body.details.length !== performanceCriteria.size) {
+    return res.status(400).json({ error: "Provide a rating for each performance criterion." });
+  }
+
+  const details = [];
+  const seenCriteria = new Set();
+  for (const detail of body.details) {
+    const parameterName = typeof detail?.parameterName === "string" ? detail.parameterName.trim() : "";
+    const rating = Number(detail?.rating);
+    const comments = detail?.comments == null || detail.comments === ""
+      ? null
+      : typeof detail.comments === "string"
+        ? detail.comments.trim() || null
+        : undefined;
+    if (
+      !performanceCriteria.has(parameterName)
+      || seenCriteria.has(parameterName)
+      || !Number.isInteger(rating)
+      || rating < 1
+      || rating > 5
+      || comments === undefined
+      || (comments && comments.length > 500)
+    ) {
+      return res.status(400).json({ error: "Provide a valid rating and remarks for each performance criterion." });
+    }
+    seenCriteria.add(parameterName);
+    details.push({ parameterName, rating, comments });
+  }
+
+  const sheetId = crypto.randomUUID();
+  let connection;
+  let transactionOpen = false;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    transactionOpen = true;
+
+    const [employees] = await connection.execute(
+      "SELECT Id FROM `Employees` WHERE Id = ? LIMIT 1",
+      [employeeId],
+    );
+    if (!employees.length) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(400).json({ error: "The selected employee could not be found." });
+    }
+    if (clientId) {
+      const [clients] = await connection.execute(
+        "SELECT Id FROM `Clients` WHERE Id = ? LIMIT 1",
+        [clientId],
+      );
+      if (!clients.length) {
+        await connection.rollback();
+        transactionOpen = false;
+        return res.status(400).json({ error: "The selected client or project could not be found." });
+      }
+    }
+
+    await connection.execute(
+      `INSERT INTO \`PerformanceSheets\`
+       (Id, EmployeeId, ClientId, PeriodStart, PeriodEnd, Status, ManagerComments, CreatedByUserId, CreatedAt, Version)
+       VALUES (?, ?, ?, ?, ?, 'Draft', ?, ?, UTC_TIMESTAMP(6), ?)`,
+      [sheetId, employeeId, clientId, periodStart, periodEnd, managerComments, req.user.sub, Buffer.alloc(8)],
+    );
+    const detailValues = details.flatMap(detail => [
+      crypto.randomUUID(),
+      sheetId,
+      detail.parameterName,
+      detail.rating,
+      detail.comments,
+    ]);
+    const detailRows = details.map(() => "(?, ?, ?, ?, ?)").join(", ");
+    await connection.execute(
+      `INSERT INTO \`PerformanceDetails\`
+       (Id, PerformanceSheetId, ParameterName, Rating, Comments)
+       VALUES ${detailRows}`,
+      detailValues,
+    );
+    await connection.commit();
+    transactionOpen = false;
+
+    res.status(201).json({
+      id: sheetId,
+      employeeId,
+      clientId,
+      periodStart,
+      periodEnd,
+      status: "Draft",
+      managerComments,
+      details,
+    });
+  } catch (error) {
+    if (connection && transactionOpen) await connection.rollback();
+    next(error);
+  } finally {
+    connection?.release();
+  }
+}
+
 async function listReferrals(req, res, next) {
   try {
     const [rows] = await pool.execute(
       `SELECT r.Id AS id, u.Email AS referrerEmail, r.Category AS category,
               r.ReferredName AS referredName, r.ReferredContact AS referredContact,
-              r.Details AS details, r.Status AS status, r.SubmittedAt AS submittedAt,
+              r.CandidateEmail AS candidateEmail, r.AlternativeMobile AS alternativeMobile,
+              r.Gender AS gender, r.DateOfBirth AS dateOfBirth,
+              r.CurrentLocation AS currentLocation, r.PreferredLocation AS preferredLocation,
+              r.HighestQualification AS highestQualification, r.TotalExperience AS totalExperience,
+              r.RelevantExperience AS relevantExperience, r.CurrentCompany AS currentCompany,
+              r.CurrentCTC AS currentCTC, r.ExpectedCTC AS expectedCTC,
+              r.NoticePeriod AS noticePeriod, r.Skills AS skills,
+              r.DesignationAppliedFor AS designationAppliedFor, r.JobPosition AS jobPosition,
+              r.Details AS details, r.AdditionalComments AS additionalComments,
+              r.Status AS status, r.Stage AS stage, r.SubmittedAt AS submittedAt,
               r.ReviewedAt AS reviewedAt, rr.Id AS rewardId, rr.Amount AS rewardAmount,
               rr.CurrencyCode AS rewardCurrencyCode, rr.Status AS rewardStatus,
               rr.ApprovedAt AS rewardApprovedAt, rr.PaidAt AS rewardPaidAt,
@@ -265,8 +475,26 @@ async function listReferrals(req, res, next) {
       category: row.category,
       referredName: row.referredName,
       referredContact: row.referredContact,
+      candidateEmail: row.candidateEmail,
+      alternativeMobile: row.alternativeMobile,
+      gender: row.gender,
+      dateOfBirth: row.dateOfBirth,
+      currentLocation: row.currentLocation,
+      preferredLocation: row.preferredLocation,
+      highestQualification: row.highestQualification,
+      totalExperience: row.totalExperience,
+      relevantExperience: row.relevantExperience,
+      currentCompany: row.currentCompany,
+      currentCTC: row.currentCTC,
+      expectedCTC: row.expectedCTC,
+      noticePeriod: row.noticePeriod,
+      skills: row.skills,
+      designationAppliedFor: row.designationAppliedFor,
+      jobPosition: row.jobPosition,
       details: row.details,
+      additionalComments: row.additionalComments,
       status: row.status,
+      stage: row.stage,
       submittedAt: row.submittedAt,
       reviewedAt: row.reviewedAt,
       reward: row.rewardId
@@ -377,6 +605,219 @@ function insert(table) {
       next(error);
     }
   };
+}
+
+const jobPostingStatusValues = new Set(["Draft", "Published", "Closed", "Cancelled"]);
+const jobPostingFieldNames = new Set([
+  "jobTitle", "description", "requiredExperienceYears", "location", "departmentId",
+  "designationId", "vacancyCount", "compensationDescription", "employmentType",
+  "requiredJoiningDate", "status",
+]);
+
+function normalizeJobPostFields(body, requireCoreFields = false) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { values: null, error: "Job posting details are required." };
+  }
+  if (Object.keys(body).some(key => !jobPostingFieldNames.has(key))) {
+    return { values: null, error: "The request contains unsupported job posting fields." };
+  }
+  const has = key => Object.prototype.hasOwnProperty.call(body, key);
+  const values = {};
+  const textFields = [
+    ["jobTitle", "JobTitle", "Job title", 180, requireCoreFields],
+    ["description", "Description", "Description", null, requireCoreFields],
+    ["location", "Location", "Location", 200, requireCoreFields],
+    ["compensationDescription", "CompensationDescription", "Compensation description", 250, false],
+    ["employmentType", "EmploymentType", "Employment type", 40, false],
+  ];
+  for (const [key, column, label, maxLength, required] of textFields) {
+    if (!required && !has(key)) continue;
+    const raw = body[key];
+    const value = typeof raw === "string" ? raw.trim() : "";
+    if ((required || ["jobTitle", "description", "location"].includes(key)) && !value) {
+      return { values: null, error: `${label} is required.` };
+    }
+    if (maxLength !== null && value.length > maxLength) {
+      return { values: null, error: `${label} must be ${maxLength} characters or fewer.` };
+    }
+    if (raw != null && typeof raw !== "string") {
+      return { values: null, error: `${label} must be text.` };
+    }
+    values[column] = value || null;
+  }
+
+  if (requireCoreFields || has("vacancyCount")) {
+    const vacancyCount = Number(body.vacancyCount);
+    if (!Number.isSafeInteger(vacancyCount) || vacancyCount < 1) {
+      return { values: null, error: "Vacancy count must be a positive whole number." };
+    }
+    values.VacancyCount = vacancyCount;
+  }
+  if (requireCoreFields || has("requiredExperienceYears")) {
+    const rawExperience = body.requiredExperienceYears;
+    const experience = rawExperience == null || rawExperience === "" ? null : Number(rawExperience);
+    if (experience !== null && (!Number.isFinite(experience) || experience < 0 || experience > 999.99)) {
+      return { values: null, error: "Required experience must be between 0 and 999.99 years." };
+    }
+    values.RequiredExperienceYears = experience;
+  }
+  for (const [key, column, label] of [
+    ["departmentId", "DepartmentId", "Department"],
+    ["designationId", "DesignationId", "Designation"],
+  ]) {
+    if (!has(key) && !requireCoreFields) continue;
+    const value = body[key] == null ? "" : body[key];
+    if (typeof value !== "string") return { values: null, error: `Choose a valid ${label.toLowerCase()}.` };
+    values[column] = value.trim() || null;
+  }
+  if (requireCoreFields || has("requiredJoiningDate")) {
+    const value = body.requiredJoiningDate == null || body.requiredJoiningDate === ""
+      ? null
+      : body.requiredJoiningDate;
+    if (value !== null && !isDateOnly(value)) {
+      return { values: null, error: "Choose a valid required joining date." };
+    }
+    values.RequiredJoiningDate = value;
+  }
+  if (has("status")) {
+    if (typeof body.status !== "string" || !jobPostingStatusValues.has(body.status)) {
+      return { values: null, error: "Choose a valid job posting status." };
+    }
+    values.Status = body.status;
+  }
+  if (Object.keys(values).length === 0) {
+    return { values: null, error: "At least one job posting field is required." };
+  }
+  return { values, error: null };
+}
+
+async function validateJobPostCatalogReferences(values) {
+  for (const [column, table, label] of [
+    ["DepartmentId", "Departments", "department"],
+    ["DesignationId", "Designations", "designation"],
+  ]) {
+    const id = values[column];
+    if (!id) continue;
+    const [rows] = await pool.execute(`SELECT Id FROM \`${table}\` WHERE Id = ? LIMIT 1`, [id]);
+    if (!rows.length) return `The selected ${label} could not be found.`;
+  }
+  return null;
+}
+
+async function createJobPost(req, res, next) {
+  try {
+    const { values, error } = normalizeJobPostFields(req.body || {}, true);
+    if (error) return res.status(400).json({ error });
+    const referenceError = await validateJobPostCatalogReferences(values);
+    if (referenceError) return res.status(400).json({ error: referenceError });
+
+    const id = crypto.randomUUID();
+    await pool.execute(
+      `INSERT INTO \`JobPosts\`
+       (Id, JobTitle, Description, RequiredExperienceYears, Location, DepartmentId, DesignationId, VacancyCount,
+        CompensationDescription, EmploymentType, RequiredJoiningDate, Status, PublishedAt,
+        CreatedByUserId, CreatedAt, Version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        values.JobTitle,
+        values.Description,
+        values.RequiredExperienceYears,
+        values.Location,
+        values.DepartmentId,
+        values.DesignationId,
+        values.VacancyCount,
+        values.CompensationDescription ?? null,
+        values.EmploymentType ?? null,
+        values.RequiredJoiningDate,
+        "Draft",
+        null,
+        req.user.sub,
+        new Date(),
+        crypto.randomBytes(8),
+      ],
+    );
+    res.status(201).json({
+      id,
+      jobTitle: values.JobTitle,
+      description: values.Description,
+      requiredExperienceYears: values.RequiredExperienceYears,
+      location: values.Location,
+      departmentId: values.DepartmentId,
+      designationId: values.DesignationId,
+      vacancyCount: values.VacancyCount,
+      compensationDescription: values.CompensationDescription ?? null,
+      employmentType: values.EmploymentType ?? null,
+      requiredJoiningDate: values.RequiredJoiningDate,
+      status: "Draft",
+    });
+  } catch (error) {
+    if (error.code === "ER_NO_SUCH_TABLE") return res.status(503).json({ error: "Required database table is unavailable" });
+    if (error.code === "ER_BAD_FIELD_ERROR") {
+      return res.status(503).json({ error: "Run the job posting classification migration before using job management." });
+    }
+    next(error);
+  }
+}
+
+async function updateJobPost(req, res, next) {
+  try {
+    const { values, error } = normalizeJobPostFields(req.body || {});
+    if (error) return res.status(400).json({ error });
+    const referenceError = await validateJobPostCatalogReferences(values);
+    if (referenceError) return res.status(400).json({ error: referenceError });
+    const [existing] = await pool.execute(
+      "SELECT Id FROM `JobPosts` WHERE Id = ? LIMIT 1",
+      [req.params.jobId],
+    );
+    if (!existing.length) return res.status(404).json({ error: "Job posting not found." });
+    const entries = Object.entries(values);
+    const set = entries.map(([column]) => `\`${column}\` = ?`).join(", ");
+    await pool.execute(
+      `UPDATE \`JobPosts\` SET ${set} WHERE Id = ?`,
+      [...entries.map(([, value]) => value), req.params.jobId],
+    );
+    res.json({ id: req.params.jobId, ...req.body });
+  } catch (error) {
+    if (error.code === "ER_NO_SUCH_TABLE") return res.status(503).json({ error: "Required job posting tables are unavailable" });
+    if (error.code === "ER_BAD_FIELD_ERROR") {
+      return res.status(503).json({ error: "Run the job posting classification migration before using job management." });
+    }
+    next(error);
+  }
+}
+
+async function removeJobPost(req, res, next) {
+  try {
+    const [jobs] = await pool.execute(
+      "SELECT Id FROM `JobPosts` WHERE Id = ? LIMIT 1",
+      [req.params.jobId],
+    );
+    if (!jobs.length) return res.status(404).json({ error: "Job posting not found." });
+    const [[applicationCount]] = await pool.execute(
+      "SELECT COUNT(*) AS total FROM `JobApplications` WHERE JobPostId = ?",
+      [req.params.jobId],
+    );
+    if (Number(applicationCount?.total || 0) > 0) {
+      return res.status(409).json({
+        error: "This job posting cannot be deleted while applications are linked to it.",
+      });
+    }
+    const [result] = await pool.execute(
+      "DELETE FROM `JobPosts` WHERE Id = ?",
+      [req.params.jobId],
+    );
+    if (!result.affectedRows) return res.status(404).json({ error: "Job posting not found." });
+    res.status(204).send();
+  } catch (error) {
+    if (error.code === "ER_NO_SUCH_TABLE") return res.status(503).json({ error: "Required job posting tables are unavailable" });
+    if (error.code === "ER_ROW_IS_REFERENCED_2" || error.code === "ER_ROW_IS_REFERENCED") {
+      return res.status(409).json({
+        error: "This job posting cannot be deleted while related records are linked to it.",
+      });
+    }
+    next(error);
+  }
 }
 
 function insertFor(table, column) {
@@ -594,6 +1035,7 @@ async function listEmployeeApplications(req, res, next) {
 
 async function createInvoice(req, res, next) {
   const connection = await pool.getConnection();
+  let transactionOpen = false;
   try {
     const body = req.body || {};
     const billingRecordId = String(body.billingRecordId || "");
@@ -605,12 +1047,14 @@ async function createInvoice(req, res, next) {
     }
 
     await connection.beginTransaction();
+    transactionOpen = true;
     const [billingRows] = await connection.execute(
       "SELECT * FROM `BillingRecords` WHERE Id = ? LIMIT 1",
       [billingRecordId],
     );
     if (!billingRows.length) {
       await connection.rollback();
+      transactionOpen = false;
       return res.status(400).json({ error: "The selected billing record could not be found." });
     }
     const billing = billingRows[0];
@@ -747,6 +1191,7 @@ async function createInvoice(req, res, next) {
       );
     }
     await connection.commit();
+    transactionOpen = false;
     res.status(201).json({
       id: invoiceId,
       invoiceNumber,
@@ -763,7 +1208,10 @@ async function createInvoice(req, res, next) {
       status: "Draft",
     });
   } catch (error) {
-    await connection.rollback().catch(() => {});
+    if (transactionOpen) {
+      const rollbackError = await rollbackAfterFailure(connection, error, "Invoice creation");
+      if (rollbackError) return next(rollbackError);
+    }
     console.error("Create billing failed:", error.code || error.name, error.message);
     next(error);
   } finally {
@@ -871,6 +1319,21 @@ async function listApplications(req, res, next) {
     const pageSize = Math.min(Math.max(Number(req.query.pageSize) || 20, 1), 100);
     const offset = (page - 1) * pageSize;
     const search = String(req.query.search || "").trim();
+    const businessCategory = String(req.query.businessCategory || "").trim();
+    const registeredFromValue = String(req.query.registeredFrom || "").trim();
+    const registeredToValue = String(req.query.registeredTo || "").trim();
+    const normalizeDate = (value) => {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+    };
+    const registeredFrom = registeredFromValue ? normalizeDate(registeredFromValue) : "";
+    const registeredTo = registeredToValue ? normalizeDate(registeredToValue) : "";
+    if (registeredFromValue && !registeredFrom) {
+      return res.status(400).json({ error: "registeredFrom must be a valid date." });
+    }
+    if (registeredToValue && !registeredTo) {
+      return res.status(400).json({ error: "registeredTo must be a valid date." });
+    }
     const statuses = String(req.query.status || "")
       .split(",")
       .map((status) => status.trim())
@@ -878,20 +1341,50 @@ async function listApplications(req, res, next) {
     const conditions = [];
     const params = [];
     if (search) {
-      conditions.push("(CompanyName LIKE ? OR ContactPersonName LIKE ? OR Email LIKE ?)");
-      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+      conditions.push("(c.ClientCode LIKE ? OR c.CompanyName LIKE ? OR c.ContactPersonName LIKE ? OR c.MobileNumber LIKE ? OR c.Email LIKE ? OR c.GstNumber LIKE ? OR c.BusinessCategory LIKE ?)");
+      params.push(...Array(7).fill(`%${search}%`));
+    }
+    if (businessCategory) {
+      conditions.push("c.BusinessCategory LIKE ?");
+      params.push(`%${businessCategory}%`);
     }
     if (statuses.length === 1) {
-      conditions.push("RegistrationStatus = ?");
+      conditions.push("c.RegistrationStatus = ?");
       params.push(statuses[0]);
     } else if (statuses.length > 1) {
-      conditions.push(`RegistrationStatus IN (${statuses.map(() => "?").join(",")})`);
+      conditions.push(`c.RegistrationStatus IN (${statuses.map(() => "?").join(",")})`);
       params.push(...statuses);
     }
+    if (registeredFrom) {
+      conditions.push("DATE(c.CreatedAt) >= ?");
+      params.push(registeredFrom);
+    }
+    if (registeredTo) {
+      conditions.push("DATE(c.CreatedAt) <= ?");
+      params.push(registeredTo);
+    }
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
-    const [[countRow]] = await pool.execute(`SELECT COUNT(*) AS total FROM \`Clients\` ${where}`, params);
+    const sortColumns = {
+      clientCode: "c.ClientCode",
+      companyName: "c.CompanyName",
+      contactPersonName: "c.ContactPersonName",
+      mobileNumber: "c.MobileNumber",
+      email: "c.Email",
+      businessCategory: "c.BusinessCategory",
+      registeredAt: "c.CreatedAt",
+      registrationStatus: "c.RegistrationStatus",
+      status: "c.RegistrationStatus",
+    };
+    const requestedSort = String(req.query.sortBy || "registeredAt");
+    const sortColumn = Object.prototype.hasOwnProperty.call(sortColumns, requestedSort)
+      ? sortColumns[requestedSort]
+      : "c.CreatedAt";
+    const sortDescending = req.query.sortDescending === undefined
+      || ["true", "1"].includes(String(req.query.sortDescending).toLowerCase());
+    const sortDirection = sortDescending ? "DESC" : "ASC";
+    const [[countRow]] = await pool.execute(`SELECT COUNT(*) AS total FROM \`Clients\` AS c ${where}`, params);
     const [rows] = await pool.execute(
-      `SELECT * FROM \`Clients\` ${where} ORDER BY CreatedAt DESC LIMIT ? OFFSET ?`,
+      `SELECT c.* FROM \`Clients\` AS c ${where} ORDER BY ${sortColumn} ${sortDirection}, c.Id ASC LIMIT ? OFFSET ?`,
       [...params, pageSize, offset],
     );
     const items = rows.map((row) => ({
@@ -923,7 +1416,9 @@ async function listApplications(req, res, next) {
 async function listApprovers(req, res, next) {
   try {
     const [approverRows] = await pool.execute("SELECT * FROM `Approvers`");
-    const [employeeRows] = await pool.execute("SELECT * FROM `Employees`");
+    const [employeeRows] = await pool.execute(
+      "SELECT e.*, d.Name AS DepartmentName FROM `Employees` e LEFT JOIN `Departments` d ON d.Id = e.DepartmentId",
+    );
     const employeesById = new Map(employeeRows.map((row) => [row.Id, row]));
     const approvers = approverRows.map((row) => {
       const employeeId = row.EmployeeId || row.ApproverId || row.Id;
@@ -932,7 +1427,8 @@ async function listApprovers(req, res, next) {
         approverId: row.ApproverId || row.Id,
         employeeCode: employee?.EmployeeCode || "",
         approverName: employee?.FullName || "",
-        departmentName: null,
+        departmentId: employee?.DepartmentId || null,
+        departmentName: employee?.DepartmentName || null,
         reviewerAccess: Boolean(row.ReviewerRoleManaged),
         linkedUserId: employee?.UserId || null,
         isActive: employee?.EmploymentStatus ? employee.EmploymentStatus !== "Inactive" : true,
@@ -942,7 +1438,8 @@ async function listApprovers(req, res, next) {
       employeeId: row.Id,
       employeeCode: row.EmployeeCode,
       employeeName: row.FullName,
-      departmentName: null,
+      departmentId: row.DepartmentId || null,
+      departmentName: row.DepartmentName || null,
       hasLinkedAccount: Boolean(row.UserId),
       hasActiveAccount: Boolean(row.UserId) && row.EmploymentStatus !== "Inactive",
     }));
@@ -950,8 +1447,169 @@ async function listApprovers(req, res, next) {
   } catch (error) { next(error); }
 }
 
+async function listApproverEmployees(req, res, next) {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT e.Id AS employeeId, e.EmployeeCode AS employeeCode, e.FullName AS employeeName, e.DepartmentId AS departmentId, d.Name AS departmentName, e.UserId AS userId, e.EmploymentStatus AS employmentStatus FROM `Employees` e LEFT JOIN `Departments` d ON d.Id = e.DepartmentId WHERE e.EmploymentStatus = 'Active' AND e.IsDeleted = 0 ORDER BY e.FullName",
+    );
+    res.json({
+      employees: rows.map((row) => ({
+        employeeId: row.employeeId,
+        employeeCode: row.employeeCode,
+        employeeName: row.employeeName,
+        departmentId: row.departmentId,
+        departmentName: row.departmentName,
+        hasLinkedAccount: Boolean(row.userId),
+        hasActiveAccount: Boolean(row.userId) && row.employmentStatus === "Active",
+      })),
+    });
+  } catch (error) { next(error); }
+}
+
+async function createApprover(req, res, next) {
+  try {
+    const employeeId = typeof req.body?.employeeId === "string"
+      ? req.body.employeeId.trim()
+      : "";
+    if (!employeeId) return res.status(400).json({ error: "Choose an active employee." });
+
+    const [employees] = await pool.execute(
+      "SELECT e.Id, e.EmployeeCode, e.FullName, e.DepartmentId, d.Name AS DepartmentName FROM `Employees` e LEFT JOIN `Departments` d ON d.Id = e.DepartmentId WHERE e.Id = ? AND e.EmploymentStatus = 'Active' AND e.IsDeleted = 0 LIMIT 1",
+      [employeeId],
+    );
+    if (!employees.length) return res.status(400).json({ error: "Choose an active employee." });
+
+    const [existing] = await pool.execute(
+      "SELECT ApproverId FROM `Approvers` WHERE ApproverId = ? LIMIT 1",
+      [employeeId],
+    );
+    if (existing.length) return res.status(409).json({ error: "That employee is already configured as an approver." });
+
+    const [result] = await pool.execute(
+      "INSERT INTO `Approvers` (`ApproverId`, `ReviewerRoleManaged`) SELECT e.Id, ? FROM `Employees` e WHERE e.Id = ? AND e.EmploymentStatus = 'Active' AND e.IsDeleted = 0",
+      [0, employeeId],
+    );
+    if (!result.affectedRows) return res.status(400).json({ error: "Choose an active employee." });
+    res.status(201).json({
+      approverId: employeeId,
+      employeeCode: employees[0].EmployeeCode,
+      approverName: employees[0].FullName || "",
+      departmentId: employees[0].DepartmentId || null,
+      departmentName: employees[0].DepartmentName || null,
+      reviewerAccess: false,
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ error: "That employee is already configured as an approver." });
+    }
+    next(error);
+  }
+}
+
+async function updateApprover(req, res, next) {
+  const connection = await pool.getConnection();
+  let transactionOpen = false;
+  try {
+    const employeeId = typeof req.body?.employeeId === "string"
+      ? req.body.employeeId.trim()
+      : "";
+    if (!employeeId) return res.status(400).json({ error: "Choose an active employee." });
+
+    const currentApproverId = req.params.approverId;
+    const [current] = await connection.execute(
+      "SELECT ApproverId, ReviewerRoleManaged FROM `Approvers` WHERE ApproverId = ? LIMIT 1",
+      [currentApproverId],
+    );
+    if (!current.length) return res.status(404).json({ error: "Not found" });
+
+    const [employees] = await connection.execute(
+      "SELECT e.Id, e.EmployeeCode, e.FullName, e.DepartmentId, d.Name AS DepartmentName FROM `Employees` e LEFT JOIN `Departments` d ON d.Id = e.DepartmentId WHERE e.Id = ? AND e.EmploymentStatus = 'Active' AND e.IsDeleted = 0 LIMIT 1",
+      [employeeId],
+    );
+    if (!employees.length) return res.status(400).json({ error: "Choose an active employee." });
+
+    const targetEmployeeId = employees[0].Id;
+    if (targetEmployeeId !== currentApproverId) {
+      const [existing] = await connection.execute(
+        "SELECT ApproverId FROM `Approvers` WHERE ApproverId = ? LIMIT 1",
+        [targetEmployeeId],
+      );
+      if (existing.length) return res.status(409).json({ error: "That employee is already configured as an approver." });
+
+      await connection.beginTransaction();
+      transactionOpen = true;
+      await connection.execute("DELETE FROM `Approvers` WHERE ApproverId = ?", [currentApproverId]);
+      const [result] = await connection.execute(
+        "INSERT INTO `Approvers` (`ApproverId`, `ReviewerRoleManaged`) SELECT e.Id, ? FROM `Employees` e WHERE e.Id = ? AND e.EmploymentStatus = 'Active' AND e.IsDeleted = 0",
+        [current[0].ReviewerRoleManaged ? 1 : 0, targetEmployeeId],
+      );
+      if (!result.affectedRows) {
+        await connection.rollback();
+        transactionOpen = false;
+        return res.status(400).json({ error: "Choose an active employee." });
+      }
+      await connection.commit();
+      transactionOpen = false;
+    }
+
+    res.json({
+      approverId: targetEmployeeId,
+      employeeCode: employees[0].EmployeeCode,
+      approverName: employees[0].FullName || "",
+      departmentId: employees[0].DepartmentId || null,
+      departmentName: employees[0].DepartmentName || null,
+      reviewerAccess: Boolean(current[0].ReviewerRoleManaged),
+    });
+  } catch (error) {
+    if (transactionOpen) {
+      const rollbackError = await rollbackAfterFailure(connection, error, "Approver update");
+      if (rollbackError) return next(rollbackError);
+    }
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ error: "That employee is already configured as an approver." });
+    }
+    next(error);
+  } finally {
+    connection.release();
+  }
+}
+
+async function linkApproverAccount(req, res, next) {
+  try {
+    const approverId = req.params.approverId;
+    const [employees] = await pool.execute(
+      "SELECT Id, Email, UserId, EmploymentStatus FROM `Employees` WHERE Id = ? LIMIT 1",
+      [approverId],
+    );
+    if (!employees.length) return res.status(404).json({ error: "Approver not found" });
+
+    let userId = employees[0].UserId;
+    if (!userId && employees[0].Email) {
+      const [users] = await pool.execute(
+        "SELECT Id, IsActive FROM `AspNetUsers` WHERE LOWER(NormalizedEmail) = LOWER(?) LIMIT 2",
+        [String(employees[0].Email).trim()],
+      );
+      if (users.length === 1) {
+        userId = users[0].Id;
+        await pool.execute("UPDATE `Employees` SET UserId = ? WHERE Id = ?", [userId, approverId]);
+      }
+    }
+    if (!userId) return res.status(404).json({ error: "No matching employee login was found" });
+
+    const [users] = await pool.execute(
+      "SELECT IsActive FROM `AspNetUsers` WHERE Id = ? LIMIT 1",
+      [userId],
+    );
+    const hasLinkedAccount = true;
+    const hasActiveAccount = Boolean(users[0]?.IsActive) &&
+      String(employees[0].EmploymentStatus).toLowerCase() !== "inactive";
+    res.json({ hasLinkedAccount, hasActiveAccount });
+  } catch (error) { next(error); }
+}
+
 async function createBilling(req, res, next) {
   const connection = await pool.getConnection();
+  let transactionOpen = false;
   try {
     const body = req.body || {};
     const clientId = String(body.clientId || "");
@@ -966,15 +1624,30 @@ async function createBilling(req, res, next) {
     }
 
     await connection.beginTransaction();
+    transactionOpen = true;
     const [clientRows] = await connection.execute(
       "SELECT Id, CompanyAddress, CompanyName FROM `Clients` WHERE Id = ? LIMIT 1",
       [clientId],
     );
     if (!clientRows.length) {
       await connection.rollback();
+      transactionOpen = false;
       return res.status(400).json({ error: "The selected client could not be found." });
     }
     const client = clientRows[0];
+    let project = null;
+    if (body.projectId) {
+      const [projectRows] = await connection.execute(
+        "SELECT Id, ProjectName FROM Projects WHERE Id = ? AND ClientId = ? LIMIT 1",
+        [String(body.projectId), clientId],
+      );
+      if (!projectRows.length) {
+        await connection.rollback();
+        transactionOpen = false;
+        return res.status(400).json({ error: "The selected project does not belong to this client." });
+      }
+      project = projectRows[0];
+    }
     let taxRule = null;
     if (body.taxRuleId) {
       const [taxRows] = await connection.execute(
@@ -1024,7 +1697,7 @@ async function createBilling(req, res, next) {
         periodEnd,
         billingDate,
         String(body.currencyCode || "INR"),
-        String(body.serviceDetails || "Billing services").slice(0, 2000),
+        String(project?.ProjectName || body.serviceDetails || "Billing services").slice(0, 2000),
         String(body.serviceDescription || "").slice(0, 2000),
         body.discountType === "Percentage" ? "Percentage" : "Fixed",
         discountValue,
@@ -1075,6 +1748,7 @@ async function createBilling(req, res, next) {
       );
     }
     await connection.commit();
+    transactionOpen = false;
     res.status(201).json({
       id: billingId,
       billingNumber,
@@ -1091,7 +1765,10 @@ async function createBilling(req, res, next) {
       status: "Draft",
     });
   } catch (error) {
-    await connection.rollback().catch(() => {});
+    if (transactionOpen) {
+      const rollbackError = await rollbackAfterFailure(connection, error, "Billing record creation");
+      if (rollbackError) return next(rollbackError);
+    }
     next(error);
   } finally {
     connection.release();
@@ -1151,11 +1828,22 @@ async function listReviewerDirectory(req, res, next) {
 async function manpowerOverview(req, res, next) {
   try {
     const weekStart = String(req.query.weekStart || "").slice(0, 10);
-    const [requirements] = await pool.execute("SELECT * FROM `ManpowerRequirements` ORDER BY SubmittedAt DESC");
+    const [requirements] = await pool.execute(
+      `SELECT mr.*, c.CompanyName AS ClientName,
+              (SELECT COUNT(*) FROM \`EmployeeAssignments\` ea
+               WHERE ea.ManpowerRequirementId = mr.Id AND ea.Status IN ('Assigned', 'Active')) AS AllocatedCount,
+              (SELECT COUNT(*) FROM \`EmployeeAssignments\` ea
+               WHERE ea.ManpowerRequirementId = mr.Id AND ea.Status = 'Active') AS JoinedCount,
+              (SELECT COUNT(*) FROM \`EmployeeAssignments\` ea
+               WHERE ea.ManpowerRequirementId = mr.Id) AS AssignmentCount
+       FROM \`ManpowerRequirements\` mr
+       LEFT JOIN \`Clients\` c ON c.Id = mr.ClientId
+       ORDER BY mr.SubmittedAt DESC`,
+    );
     const normalizedRequirements = requirements.map((row) => ({
       id: row.Id,
       clientId: row.ClientId,
-      clientName: "",
+      clientName: row.ClientName || "",
       jobRole: row.JobRole,
       description: row.Description,
       requiredCount: Number(row.RequiredCount || 0),
@@ -1165,8 +1853,9 @@ async function manpowerOverview(req, res, next) {
       shiftDetails: row.ShiftDetails,
       status: row.Status || "New",
       submittedAt: row.SubmittedAt,
-      allocatedCount: 0,
-      joinedCount: 0,
+      allocatedCount: Number(row.AllocatedCount || 0),
+      joinedCount: Number(row.JoinedCount || 0),
+      assignmentCount: Number(row.AssignmentCount || 0),
     }));
     res.json({
       weekStart,
@@ -1175,6 +1864,150 @@ async function manpowerOverview(req, res, next) {
       assignments: [],
     });
   } catch (error) { next(error); }
+}
+
+function isValidManpowerDate(value) {
+  if (!value) return true;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
+
+async function updateManpowerRequirement(req, res, next) {
+  const body = req.body || {};
+  const clientId = String(body.clientId || "").trim();
+  const jobRole = String(body.jobRole || "").trim();
+  const description = String(body.description || "").trim() || null;
+  const requiredCount = Number(body.requiredCount);
+  const requiredExperienceYears = body.requiredExperienceYears == null || body.requiredExperienceYears === ""
+    ? null
+    : Number(body.requiredExperienceYears);
+  const workLocation = String(body.workLocation || "").trim();
+  const joiningDate = String(body.joiningDate || "").trim() || null;
+  const shiftDetails = String(body.shiftDetails || "").trim() || null;
+
+  if (!clientId || !jobRole || !workLocation || !Number.isSafeInteger(requiredCount) || requiredCount < 1) {
+    return res.status(400).json({ error: "Client, job role, work location, and a positive whole employee count are required." });
+  }
+  if (jobRole.length > 160 || workLocation.length > 200 || (description && description.length > 2000)
+    || (shiftDetails && shiftDetails.length > 200)) {
+    return res.status(400).json({ error: "Requirement details exceed the allowed field lengths." });
+  }
+  if (requiredExperienceYears !== null && (!Number.isFinite(requiredExperienceYears)
+    || requiredExperienceYears < 0 || requiredExperienceYears > 999.99
+    || Number(requiredExperienceYears.toFixed(2)) !== requiredExperienceYears)) {
+    return res.status(400).json({ error: "Required experience must be between 0 and 999.99 years." });
+  }
+  if (!isValidManpowerDate(joiningDate)) {
+    return res.status(400).json({ error: "Joining date must use YYYY-MM-DD." });
+  }
+
+  let connection;
+  let transactionOpen = false;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    transactionOpen = true;
+    const [requirements] = await connection.execute(
+      "SELECT Id, ClientId FROM `ManpowerRequirements` WHERE Id = ? FOR UPDATE",
+      [req.params.requirementId],
+    );
+    if (!requirements.length) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(404).json({ error: "Manpower requirement not found." });
+    }
+
+    const [clients] = await connection.execute("SELECT Id FROM `Clients` WHERE Id = ? LIMIT 1", [clientId]);
+    if (!clients.length) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(400).json({ error: "The selected client could not be found." });
+    }
+    const [[allocationCount]] = await connection.execute(
+      `SELECT COUNT(*) AS assignmentCount,
+              COALESCE(SUM(Status IN ('Assigned', 'Active')), 0) AS allocatedCount
+       FROM \`EmployeeAssignments\` WHERE ManpowerRequirementId = ?`,
+      [req.params.requirementId],
+    );
+    const allocatedCount = Number(allocationCount?.allocatedCount || 0);
+    if (requiredCount < allocatedCount) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(409).json({ error: "Required count cannot be less than the employees already allocated." });
+    }
+    if (Number(allocationCount?.assignmentCount || 0) > 0
+      && String(requirements[0].ClientId).toLowerCase() !== clientId.toLowerCase()) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(409).json({ error: "The client cannot be changed while assignments are linked to the requirement." });
+    }
+
+    await connection.execute(
+      `UPDATE \`ManpowerRequirements\`
+       SET ClientId = ?, JobRole = ?, Description = ?, RequiredCount = ?,
+           RequiredExperienceYears = ?, WorkLocation = ?, JoiningDate = ?, ShiftDetails = ?
+       WHERE Id = ?`,
+      [
+        clientId, jobRole, description, requiredCount, requiredExperienceYears,
+        workLocation, joiningDate, shiftDetails, req.params.requirementId,
+      ],
+    );
+    await connection.commit();
+    transactionOpen = false;
+    res.json({ id: req.params.requirementId });
+  } catch (error) {
+    if (connection && transactionOpen) await connection.rollback();
+    if (error.code === "ER_NO_REFERENCED_ROW_2") {
+      return res.status(400).json({ error: "The selected client could not be found." });
+    }
+    next(error);
+  } finally {
+    connection?.release();
+  }
+}
+
+async function removeManpowerRequirement(req, res, next) {
+  let connection;
+  let transactionOpen = false;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    transactionOpen = true;
+    const [requirements] = await connection.execute(
+      "SELECT Id FROM `ManpowerRequirements` WHERE Id = ? FOR UPDATE",
+      [req.params.requirementId],
+    );
+    if (!requirements.length) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(404).json({ error: "Manpower requirement not found." });
+    }
+
+    if (await hasReferencingRecords(connection, "ManpowerRequirements", "Id", req.params.requirementId)) {
+      await connection.rollback();
+      transactionOpen = false;
+      return res.status(409).json({
+        error: "This requirement has assignments or linked records and cannot be deleted.",
+      });
+    }
+
+    await connection.execute(
+      "DELETE FROM `ManpowerRequirements` WHERE Id = ?",
+      [req.params.requirementId],
+    );
+    await connection.commit();
+    transactionOpen = false;
+    res.status(204).send();
+  } catch (error) {
+    if (connection && transactionOpen) await connection.rollback();
+    if (error.code === "ER_ROW_IS_REFERENCED_2") {
+      return res.status(409).json({ error: "This requirement has linked records and cannot be deleted." });
+    }
+    next(error);
+  } finally {
+    connection?.release();
+  }
 }
 
 async function manpowerAvailability(req, res, next) {
@@ -1289,4 +2122,4 @@ async function currentPermissions(req, res, next) {
   } catch (error) { next(error); }
 }
 
-module.exports = { list, listAdminUsers, getAdminUser, listAdminRoles, listSafetySlips, listPerformanceSheets, listReferrals, listBy, getById, getClientApplication, getByKey, insert, insertFor, update, remove, activate, deactivate, notImplemented, permissionMatrix, updatePermission, currentPermissions, listClientEnquiries, listClientEnquiryLocations, listEmployeeApplications, createInvoice, listInvoices, listApplications, listApprovers, createBilling, listBillings, listReviewerDirectory, manpowerOverview, manpowerAvailability };
+module.exports = { list, listJobPosts, listAdminUsers, getAdminUser, listAdminRoles, createAdminRole, listSafetySlips, listPerformanceSheets, createPerformanceSheet, listReferrals, listBy, getById, getClientApplication, getByKey, insert, createJobPost, updateJobPost, removeJobPost, insertFor, update, remove, activate, deactivate, notImplemented, permissionMatrix, updatePermission, currentPermissions, listClientEnquiries, listClientEnquiryLocations, listEmployeeApplications, createInvoice, listInvoices, listApplications, listApprovers, listApproverEmployees, createApprover, updateApprover, linkApproverAccount, createBilling, listBillings, listReviewerDirectory, manpowerOverview, manpowerAvailability, updateManpowerRequirement, removeManpowerRequirement };

@@ -7,4 +7,5 @@ router.use(authenticateJwt);
 router.get("/", u.report);
 router.get("/revenue-trend", u.revenueTrend);
 router.get("/export", u.exportReport);
+router.get("/details/:metricId", u.reportDetails);
 module.exports = router;

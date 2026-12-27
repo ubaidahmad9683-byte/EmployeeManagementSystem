@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import { AdminClient } from '../../core/admin-clients.models';
 import { AdminClientsService } from '../../core/admin-clients.service';
 import { EmployeeCrmService } from '../../core/employee-crm.service';
 import { NotificationService } from '../../core/notification.service';
@@ -11,7 +12,29 @@ describe('ClientManagementComponent', () => {
   const create = vi.fn((_request: unknown, _documents: unknown) => of({
     client: { clientCode: 'CL-TEST-CODE' },
   }));
+  const client: AdminClient = {
+    id: 'client-1',
+    clientCode: 'CL-TEST',
+    userId: null,
+    companyName: 'Example Company',
+    contactPersonName: 'Alex Example',
+    mobileNumber: '+919876543210',
+    email: 'alex@example.test',
+    companyAddress: '100 Example Street',
+    presentAddress: '200 Example Avenue',
+    countryId: 'country-1',
+    stateId: 'state-1',
+    districtId: 'district-1',
+    gstNumber: '',
+    businessCategory: 'IT Services',
+    registrationStatus: 'Approved',
+    isActive: false,
+    createdAt: '2026-01-01',
+    documents: [],
+  };
+  const update = vi.fn((_clientId: string, _request: Partial<AdminClient>) => of(client));
   const search = vi.fn(() => of([]));
+  const openDialog = vi.fn();
   const getCountries = vi.fn(() => of([{ id: 'country-1', name: 'India' }]));
   const getStates = vi.fn(() => of([{ id: 'state-1', countryId: 'country-1', name: 'Karnataka' }]));
   const getDistricts = vi.fn(() => of([{ id: 'district-1', stateId: 'state-1', name: 'Bengaluru' }]));
@@ -33,7 +56,9 @@ describe('ClientManagementComponent', () => {
 
   beforeEach(async () => {
     create.mockClear();
+    update.mockClear();
     search.mockClear();
+    openDialog.mockClear();
     getCountries.mockClear();
     getStates.mockClear();
     getDistricts.mockClear();
@@ -43,14 +68,14 @@ describe('ClientManagementComponent', () => {
         provideRouter([]),
         {
           provide: AdminClientsService,
-          useValue: { create, search },
+          useValue: { create, update, search },
         },
         {
           provide: EmployeeCrmService,
           useValue: { getCountries, getStates, getDistricts },
         },
         { provide: NotificationService, useValue: { success: vi.fn() } },
-        { provide: MatDialog, useValue: { open: vi.fn() } },
+        { provide: MatDialog, useValue: { open: openDialog } },
       ],
     }).compileComponents();
   });
@@ -130,5 +155,21 @@ describe('ClientManagementComponent', () => {
     component.save();
 
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('saves an edited client from its inline row without opening the edit dialog', () => {
+    const component = TestBed.createComponent(ClientManagementComponent).componentInstance;
+
+    component.openEdit(client);
+    component.save();
+
+    expect(openDialog).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledOnce();
+    expect(update).toHaveBeenCalledWith('client-1', expect.objectContaining({
+      companyName: 'Example Company',
+      countryId: 'country-1',
+      stateId: 'state-1',
+      districtId: 'district-1',
+    }));
   });
 });

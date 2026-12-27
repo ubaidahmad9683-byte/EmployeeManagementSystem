@@ -27,6 +27,7 @@ describe('EmployeeCreateComponent', () => {
     };
     const crm = {
       getCountries: vi.fn(() => of([{ id: 'country-1', name: 'India' }])),
+      getPositions: vi.fn(() => of([{ id: 'position-manager', name: 'Manager' }])),
       getStates: vi.fn(() => of([{ id: 'state-1', countryId: 'country-1', name: 'Karnataka' }])),
       getDistricts: vi.fn(() => of([{ id: 'district-1', stateId: 'state-1', name: 'Bengaluru Urban' }])),
       getEmployeeCatalog: vi.fn((catalog: EmployeeCatalogName) =>
@@ -63,11 +64,13 @@ describe('EmployeeCreateComponent', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
     component.form.patchValue({
-      fullName: 'Alex Employee',
+      firstName: 'Alex',
+      lastName: 'Employee',
       email: 'alex@example.com',
       mobileNumber: '5550100',
       panNumber: 'ABCDE1234F',
       aadhaarNumber: '123456789012',
+      positionId: 'position-manager',
       permanentAddressDetails: {
         addressLine1: '12 Main Street',
         countryId: 'country-1',
@@ -110,12 +113,42 @@ describe('EmployeeCreateComponent', () => {
     expect(fixture.nativeElement.querySelector('.work-experience-section')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.work-experience-section button')
       ?.textContent).toContain('Add experience');
-    expect(component.form.controls.fullName.value).toBe('Alex Employee');
+    expect(component.form.controls.firstName.value).toBe('Alex');
+    expect(component.form.controls.lastName.value).toBe('Employee');
     expect(crm.createEmployee).not.toHaveBeenCalled();
 
     component.form.controls.panNumber.setValue('invalid');
     expect(component.sectionStatus('identity')).toBe('Pending');
   }, 10000);
+
+  it('replaces Full Name with the requested First Name and Last Name field order', async () => {
+    const { fixture } = await createComponent(500);
+    const grid = fixture.nativeElement.querySelector('.personal-form-grid') as HTMLElement;
+    const orderedFields = [
+      '.first-name-field',
+      '.last-name-field',
+      '.email-field',
+      '.mobile-number-field',
+      '.date-of-birth-field',
+      '.gender-field',
+      '.position-field',
+    ].map(selector => Array.from(grid.children).indexOf(grid.querySelector(selector)!));
+
+    expect(grid.querySelector('[formControlName="fullName"]')).toBeNull();
+    expect(grid.querySelector('.gender-field')?.tagName).toBe('APP-CUSTOM-SEARCH-DROPDOWN');
+    expect(grid.querySelector('.gender-field .required')).toBeNull();
+    expect(grid.querySelector('.gender-field input')?.getAttribute('placeholder')).toBe('Select Gender');
+    expect(fixture.componentInstance.form.controls.gender.value).toBe('');
+    expect(orderedFields).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it('keeps the combined employee name within the existing database limit', async () => {
+    const { component } = await createComponent(500);
+    component.form.controls.firstName.setValue('A'.repeat(100));
+    component.form.controls.lastName.setValue('B'.repeat(61));
+
+    expect(component.form.hasError('employeeNameTooLong')).toBe(true);
+  });
 
   it('saves the full form from the one-page layout using existing validation', async () => {
     const { component, crm } = await createComponent(500);
@@ -124,6 +157,21 @@ describe('EmployeeCreateComponent', () => {
 
     expect(component.activeSection()).toBe('workExperience');
     expect(crm.createEmployee).toHaveBeenCalledOnce();
+    expect(crm.createEmployee.mock.calls[0]?.[0]).toMatchObject({
+      firstName: 'Alex',
+      lastName: 'Employee',
+      positionId: 'position-manager',
+    });
+  });
+
+  it('requires a position before creating an employee', async () => {
+    const { component, crm } = await createComponent(500);
+    component.form.controls.positionId.setValue('');
+
+    component.saveAllSections();
+
+    expect(crm.createEmployee).not.toHaveBeenCalled();
+    expect(component.form.controls.positionId.touched).toBe(true);
   });
 
   it('shows a duplicate field result while the employee is entering it', async () => {
@@ -154,7 +202,7 @@ describe('EmployeeCreateComponent', () => {
     component.create();
     expect(crm.createEmployee).not.toHaveBeenCalled();
 
-    component.form.controls.fullName.setValue('');
+    component.form.controls.firstName.setValue('');
     component.selectSection('workExperience');
     component.create();
 
@@ -233,7 +281,8 @@ describe('EmployeeCreateComponent', () => {
     const fixture = TestBed.createComponent(EmployeeCreateComponent);
     const component = fixture.componentInstance;
     component.form.patchValue({
-      fullName: 'Alex Employee',
+      firstName: 'Alex',
+      lastName: 'Employee',
       email: 'alex@example.com',
       mobileNumber: '5550100',
       panNumber: 'ABCDE1234F',

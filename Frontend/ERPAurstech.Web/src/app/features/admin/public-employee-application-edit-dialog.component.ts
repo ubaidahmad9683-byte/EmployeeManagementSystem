@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, inject, Output, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -8,7 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -24,7 +24,6 @@ import { PublicSubmissionsService } from '../../core/public-submissions.service'
   standalone: true,
   imports: [
     MatButtonModule,
-    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -38,10 +37,12 @@ import { PublicSubmissionsService } from '../../core/public-submissions.service'
 })
 export class PublicEmployeeApplicationEditDialogComponent {
   readonly data = inject<PublicEmployeeApplication>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject(MatDialogRef<PublicEmployeeApplicationEditDialogComponent>);
   private readonly formBuilder = inject(FormBuilder).nonNullable;
   private readonly destroyRef = inject(DestroyRef);
   private readonly service = inject(PublicSubmissionsService);
+
+  @Output() readonly saved = new EventEmitter<PublicEmployeeApplication>();
+  @Output() readonly cancelled = new EventEmitter<void>();
 
   readonly error = signal('');
   readonly saving = signal(false);
@@ -135,7 +136,7 @@ export class PublicEmployeeApplicationEditDialogComponent {
     this.service.updateEmployeeApplication(this.data.id, body)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: application => this.dialogRef.close(application),
+        next: application => this.saved.emit(application),
         error: error => {
           this.error.set(this.getErrorMessage(error));
           this.saving.set(false);

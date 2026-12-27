@@ -37,6 +37,41 @@ test("admin report returns live counters expected by the dashboard", async () =>
   }
 });
 
+test("report details only queries a supported metric and returns its rows", async () => {
+  const originalExecute = pool.execute;
+  pool.execute = async (sql) => {
+    assert.match(sql, /FROM `EmployeeAssignments`/);
+    assert.match(sql, /WHERE ea\.Status = 'Active'/);
+    return [[{ record: "Employee", details: "Role", status: "Active" }]];
+  };
+  try {
+    let body;
+    await utility.reportDetails(
+      { params: { metricId: "activeAssignments" } },
+      { json(value) { body = value; } },
+      (error) => { throw error; },
+    );
+    assert.deepEqual(body, [{ record: "Employee", details: "Role", status: "Active" }]);
+  } finally {
+    pool.execute = originalExecute;
+  }
+});
+
+test("report details rejects unknown metric identifiers", async () => {
+  let statusCode;
+  let body;
+  await utility.reportDetails(
+    { params: { metricId: "unknown; DROP TABLE Clients" } },
+    {
+      status(value) { statusCode = value; return this; },
+      json(value) { body = value; },
+    },
+    (error) => { throw error; },
+  );
+  assert.equal(statusCode, 404);
+  assert.deepEqual(body, { error: "Report metric not found." });
+});
+
 test("billing dashboard returns numeric live totals and outstanding balances", async () => {
   const originalQuery = pool.query;
   let callCount = 0;

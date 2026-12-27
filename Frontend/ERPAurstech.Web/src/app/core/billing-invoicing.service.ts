@@ -22,6 +22,13 @@ export interface BillingClientOption {
   gstNumber: string | null;
 }
 
+export interface BillingProjectOption {
+  id: string;
+  projectCode: string;
+  projectName: string;
+  clientId: string;
+}
+
 export interface BillingTaxRule {
   id: string;
   code: string;
@@ -72,7 +79,7 @@ export interface BillingDraftInput {
   discountValue: number;
   taxRuleId: string | null;
   lines: BillingLineInput[];
-  projectName?: string;
+  projectId?: string | null;
   employeeId?: string | null;
   manpowerRequirementId?: string | null;
 }
@@ -270,6 +277,12 @@ export class BillingInvoicingService {
 
   getClients(): Observable<BillingClientOption[]> {
     return this.http.get<BillingClientOption[]>(`${this.baseUrl}/billing/clients`);
+  }
+
+  getProjectsForClient(clientId: string): Observable<BillingProjectOption[]> {
+    return this.http.get<BillingProjectOption[]>(`${this.baseUrl}/projects`, {
+      params: { clientId },
+    });
   }
 
   getManpowerOptions(): Observable<ManpowerOption[]> {

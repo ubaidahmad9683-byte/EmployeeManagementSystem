@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 import { NotificationService } from './notification.service';
 import { MatDialog } from '@angular/material/dialog';
 import { SessionExpiredDialogComponent } from './session-expired-dialog.component';
+import { SUPPRESS_API_ERROR_NOTIFICATION } from './api-error-context';
 
 export const apiErrorInterceptor: HttpInterceptorFn = (request, next) => {
   const notifications = inject(NotificationService);
@@ -64,12 +65,12 @@ export const apiErrorInterceptor: HttpInterceptorFn = (request, next) => {
           }
         }
 
-        const problemDetails = error.error as { code?: unknown; detail?: unknown } | null;
+        const problemDetails = error.error as { code?: unknown; detail?: unknown; error?: unknown } | null;
         const isDuplicateEmployeeRecord =
           problemDetails?.code === 'duplicate_employee_record';
-        const apiDetail = typeof problemDetails?.detail === 'string'
-          ? problemDetails.detail.trim()
-          : '';
+        const apiMessage = [problemDetails?.detail, problemDetails?.error]
+          .find((value): value is string => typeof value === 'string' && value.trim().length > 0)
+          ?.trim() ?? '';
         const message =
           error.status === 0
             ? 'The service is unreachable. Check your connection and try again.'
@@ -84,23 +85,25 @@ export const apiErrorInterceptor: HttpInterceptorFn = (request, next) => {
                   : error.status === 404
                     ? 'The requested service was not found.'
                     : error.status === 409
-                      ? apiDetail || 'This request conflicts with the current registration status.'
+                      ? apiMessage || 'This request conflicts with the current registration status.'
                       : error.status === 410
-                        ? apiDetail || 'The verification flow expired. Start again.'
+                        ? apiMessage || 'The verification flow expired. Start again.'
                       : error.status === 422
                         ? 'The request could not be processed.'
                         : error.status === 429
                           ? 'Too many requests. Please wait and try again.'
                           : error.status === 503
-                            ? apiDetail || 'The service is temporarily unavailable. Please try again later.'
+                            ? apiMessage || 'The service is temporarily unavailable. Please try again later.'
                           : 'Something went wrong. Please try again later.';
 
-        if (isDuplicateEmployeeRecord) {
-          notifications.error(message);
-        } else if ([400, 409, 422, 429].includes(error.status)) {
-          notifications.warning(message);
-        } else {
-          notifications.error(message);
+        if (!request.context.get(SUPPRESS_API_ERROR_NOTIFICATION)) {
+          if (isDuplicateEmployeeRecord) {
+            notifications.error(message);
+          } else if ([400, 409, 422, 429].includes(error.status)) {
+            notifications.warning(message);
+          } else {
+            notifications.error(message);
+          }
         }
       }
 

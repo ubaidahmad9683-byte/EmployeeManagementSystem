@@ -12,12 +12,9 @@
             </button>
           }
         </div>
-      } @else if (moduleKey() !== 'job-management') {
+      } @else if (moduleKey() !== 'job-management' && moduleKey() !== 'reports-analytics') {
         <header class="page-heading">
           <div class="page-heading-brand">
-            @if (moduleKey() === 'reports-analytics') {
-              <img src="/treat-logo.png" alt="VTREAT MULTISERVICES PVT. LTD.">
-            }
             <div>
               <h1>{{ title() }}</h1>
               <p>{{ description() }}</p>
@@ -29,14 +26,9 @@
                 <mat-icon>add</mat-icon>{{ createLabel() }}
               </button>
             }
-            @if (moduleKey() === 'reports-analytics' && can('Reports.Export')) {
-              <button mat-stroked-button type="button" (click)="exportReport()">
-                <mat-icon>download</mat-icon>Export CSV
-              </button>
-            }
           </div>
         </header>
-      } @else {
+      } @else if (moduleKey() === 'job-management') {
         @if (canCreate()) {
           <div class="job-heading-actions">
             <button mat-flat-button color="primary" type="button" (click)="openCreate()">
@@ -77,12 +69,57 @@
           @switch (moduleKey()) {
             @case ('job-management') {
               <div class="job-posting-title-row">
-                <mat-form-field appearance="outline"><mat-label>Job title</mat-label><input matInput formControlName="jobTitle"></mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Job title</mat-label>
+                  <input matInput maxlength="180" required formControlName="jobTitle">
+                  @if (form.controls.jobTitle.hasError('required') && form.controls.jobTitle.touched) {
+                    <mat-error>Job title is required.</mat-error>
+                  }
+                </mat-form-field>
                 <mat-form-field appearance="outline"><mat-label>Employment type</mat-label><mat-select formControlName="employmentType"><mat-option value="Full-Time">Full-Time</mat-option><mat-option value="Contract">Contract</mat-option><mat-option value="Part-Time">Part-Time</mat-option></mat-select></mat-form-field>
               </div>
-              <mat-form-field appearance="outline"><mat-label>Location</mat-label><input matInput formControlName="location"></mat-form-field>
-              <mat-form-field appearance="outline"><mat-label>Vacancy count</mat-label><input matInput type="number" formControlName="vacancyCount"></mat-form-field>
-              <mat-form-field appearance="outline" class="wide"><mat-label>Description</mat-label><textarea matInput rows="3" formControlName="description"></textarea></mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Department</mat-label>
+                <mat-select formControlName="departmentId">
+                  <mat-option value="">Not specified</mat-option>
+                  @for (department of departmentOptions(); track department.id) {
+                    <mat-option [value]="department.id">{{ department.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Designation</mat-label>
+                <mat-select formControlName="designationId">
+                  <mat-option value="">Not specified</mat-option>
+                  @for (designation of designationOptions(); track designation.id) {
+                    <mat-option [value]="designation.id">{{ designation.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Location</mat-label>
+                <input matInput maxlength="200" required formControlName="location">
+                @if (form.controls.location.hasError('required') && form.controls.location.touched) {
+                  <mat-error>Location is required.</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Vacancy count</mat-label>
+                <input matInput type="number" min="1" step="1" required formControlName="vacancyCount">
+                @if (form.controls.vacancyCount.invalid && form.controls.vacancyCount.touched) {
+                  <mat-error>Enter a positive whole number of vacancies.</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Required experience (years)</mat-label><input matInput type="number" min="0" max="999.99" step="0.01" formControlName="requiredExperienceYears"></mat-form-field>
+              <app-date-input label="Required joining date" formControlName="requiredJoiningDate" />
+              <mat-form-field appearance="outline" class="wide"><mat-label>Compensation description</mat-label><input matInput maxlength="250" formControlName="compensationDescription"></mat-form-field>
+              <mat-form-field appearance="outline" class="wide">
+                <mat-label>Description</mat-label>
+                <textarea matInput rows="3" required formControlName="description"></textarea>
+                @if (form.controls.description.hasError('required') && form.controls.description.touched) {
+                  <mat-error>Description is required.</mat-error>
+                }
+              </mat-form-field>
             }
             @case ('manpower-management') {
               <mat-form-field appearance="outline"><mat-label>Client ID</mat-label><input matInput formControlName="clientId"></mat-form-field>
@@ -106,47 +143,148 @@
         </form>
       </ng-template>
 
-      <ng-template #reportInvoiceDialog>
-        <section class="report-invoice-dialog" aria-label="Invoices">
-          <div class="report-invoice-dialog-heading">
-            <div>
-              <h2 id="report-invoice-dialog-title">Invoices</h2>
-              <p>View and manage all issued invoices.</p>
+      <ng-template #jobDetailsDialog>
+        @if (jobDetailsRecord(); as job) {
+          <section class="job-details-dialog">
+            <header>
+              <div>
+                <p>Job posting</p>
+                <h2 id="job-details-title">{{ job.jobTitle }}</h2>
+              </div>
+              <button mat-icon-button type="button" aria-label="Close job details" mat-dialog-close>
+                <mat-icon>close</mat-icon>
+              </button>
+            </header>
+            <div class="job-details-content">
+              <dl>
+                <div><dt>Job Code / ID</dt><dd>{{ jobCode(job) }}</dd></div>
+                <div><dt>Status</dt><dd>{{ job.status || '—' }}</dd></div>
+                <div><dt>Department</dt><dd>{{ jobDepartmentName(job) }}</dd></div>
+                <div><dt>Designation</dt><dd>{{ jobDesignationName(job) }}</dd></div>
+                <div><dt>Location</dt><dd>{{ job.location || '—' }}</dd></div>
+                <div><dt>Employment type</dt><dd>{{ job.employmentType || '—' }}</dd></div>
+                <div><dt>Vacancies</dt><dd>{{ job.vacancyCount }}</dd></div>
+                <div><dt>Required experience</dt><dd>{{ job.requiredExperienceYears ?? '—' }}</dd></div>
+                <div><dt>Required joining date</dt><dd>{{ job.requiredJoiningDate | appDate }}</dd></div>
+                <div class="job-details-wide"><dt>Compensation</dt><dd>{{ job.compensationDescription || '—' }}</dd></div>
+                <div class="job-details-wide"><dt>Description</dt><dd class="job-description-text">{{ job.description || '—' }}</dd></div>
+              </dl>
             </div>
-            <button mat-icon-button type="button" aria-label="Close invoices" mat-dialog-close>
+          </section>
+        }
+      </ng-template>
+
+      <ng-template #reportMetricDialog>
+        <section class="report-detail-dialog" [attr.aria-label]="reportDetailTitle()">
+          <div class="report-detail-dialog-heading">
+            <div>
+              <h2 id="report-metric-dialog-title">{{ reportDetailTitle() }}</h2>
+              <p>Records contributing to this report metric.</p>
+            </div>
+            <button mat-icon-button type="button" aria-label="Close report details" mat-dialog-close>
               <mat-icon>close</mat-icon>
             </button>
           </div>
 
-          @if (loading()) {
-            <div class="empty" role="status">Loading invoices...</div>
-          } @else if (relatedRecords().length === 0) {
-            <div class="empty">No invoices found.</div>
+          @if (reportDetailLoading()) {
+            <div class="empty" role="status">Loading {{ reportDetailTitle().toLowerCase() }}...</div>
+          } @else if (reportDetailError()) {
+            <div class="empty error" role="alert">{{ reportDetailError() }}</div>
+          } @else if (reportDetailRows().length === 0) {
+            <div class="empty">No {{ reportDetailTitle().toLowerCase() }} records found.</div>
           } @else {
-            <div class="report-invoice-table-wrap">
-              <table class="report-invoice-table">
-                <thead>
-                  <tr>
-                    <th>Invoice No</th>
-                    <th>Client</th>
-                    <th>Date</th>
-                    <th>Amount</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (invoice of relatedRecords(); track invoice.id) {
-                    <tr>
-                      <td><strong>{{ invoice.invoiceNumber || invoice.id }}</strong></td>
-                      <td>{{ invoice.clientName || '—' }}</td>
-                      <td>{{ invoice.invoiceDate | appDate }}</td>
-                      <td>{{ invoice.totalAmount }} {{ invoice.currencyCode }}</td>
-                      <td><span class="status-pill">{{ invoice.status }}</span></td>
-                    </tr>
+            <div class="report-detail-controls">
+              <mat-form-field appearance="outline">
+                <mat-label>Search records</mat-label>
+                <input
+                  matInput
+                  type="search"
+                  [value]="reportDetailSearch()"
+                  (input)="updateReportDetailSearch($event)"
+                >
+                @if (reportDetailSearch()) {
+                  <button mat-icon-button matSuffix type="button" aria-label="Clear report search" (click)="clearReportDetailSearch()">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                }
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="report-detail-status-filter">
+                <mat-label>Filter by status</mat-label>
+                <mat-select
+                  panelClass="report-detail-status-panel"
+                  [value]="reportDetailStatusFilter()"
+                  [disabled]="reportDetailStatuses().length === 0"
+                  (selectionChange)="setReportDetailStatusFilter($event.value)"
+                >
+                  <mat-option value="">All statuses</mat-option>
+                  @for (status of reportDetailStatuses(); track status) {
+                    <mat-option [value]="status">{{ status }}</mat-option>
                   }
-                </tbody>
-              </table>
+                </mat-select>
+              </mat-form-field>
             </div>
+
+            @if (filteredReportDetailRows().length === 0) {
+              <div class="empty">No records match your search and status filter.</div>
+            } @else {
+              <div class="report-detail-table-wrap">
+                <table class="report-detail-table" [class.has-amount]="reportDetailHasAmount()">
+                  <thead>
+                    <tr>
+                      <th scope="col" [attr.aria-sort]="reportDetailAriaSort('record')">
+                        <button class="report-sort-button" type="button" (click)="sortReportDetails('record')">
+                          Record <mat-icon aria-hidden="true">{{ reportDetailSortIcon('record') }}</mat-icon>
+                        </button>
+                      </th>
+                      <th scope="col" [attr.aria-sort]="reportDetailAriaSort('details')">
+                        <button class="report-sort-button" type="button" (click)="sortReportDetails('details')">
+                          Details <mat-icon aria-hidden="true">{{ reportDetailSortIcon('details') }}</mat-icon>
+                        </button>
+                      </th>
+                      <th scope="col" [attr.aria-sort]="reportDetailAriaSort('status')">
+                        <button class="report-sort-button" type="button" (click)="sortReportDetails('status')">
+                          Status <mat-icon aria-hidden="true">{{ reportDetailSortIcon('status') }}</mat-icon>
+                        </button>
+                      </th>
+                      <th scope="col" [attr.aria-sort]="reportDetailAriaSort('date')">
+                        <button class="report-sort-button" type="button" (click)="sortReportDetails('date')">
+                          Date <mat-icon aria-hidden="true">{{ reportDetailSortIcon('date') }}</mat-icon>
+                        </button>
+                      </th>
+                      @if (reportDetailHasAmount()) {
+                        <th scope="col" [attr.aria-sort]="reportDetailAriaSort('amount')">
+                          <button class="report-sort-button" type="button" (click)="sortReportDetails('amount')">
+                            Amount <mat-icon aria-hidden="true">{{ reportDetailSortIcon('amount') }}</mat-icon>
+                          </button>
+                        </th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of visibleReportDetailRows(); track $index) {
+                      <tr>
+                        <td><strong>{{ item.record || '—' }}</strong></td>
+                        <td>{{ item.details || '—' }}</td>
+                        <td><span [class]="'status-pill ' + reportStatusTone(item.status)">{{ item.status || '—' }}</span></td>
+                        <td>{{ item.date ? (item.date | appDate) : '—' }}</td>
+                        @if (reportDetailHasAmount()) {
+                          <td>{{ item.amount == null ? '—' : (item.currency ? item.currency + ' ' : '') + item.amount }}</td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <mat-paginator
+                class="report-detail-paginator"
+                [length]="filteredReportDetailRows().length"
+                [pageIndex]="reportDetailPageIndex()"
+                [pageSize]="reportDetailPageSize()"
+                [pageSizeOptions]="[10, 25, 50]"
+                (page)="changeReportDetailPage($event)"
+                aria-label="Report detail records pages"
+              />
+            }
           }
         </section>
       </ng-template>
@@ -195,6 +333,7 @@
                     <app-date-input
                       class="attendance-date-filter"
                       label="Attendance date"
+                      subscriptSizing="dynamic"
                       name="attendanceDate"
                       [ngModel]="selectedAttendanceDate()"
                       (ngModelChange)="changeAttendanceDate($event)"
@@ -347,6 +486,13 @@
       }
 
       @if (moduleKey() === 'reports-analytics') {
+        @if (can('Reports.Export')) {
+          <div class="report-export-actions">
+            <button mat-stroked-button type="button" (click)="exportReport()">
+              <mat-icon>download</mat-icon>Export CSV
+            </button>
+          </div>
+        }
         @if (loading()) {
           <div class="empty" role="status">Loading report metrics...</div>
         } @else if (records().length === 0) {
@@ -356,13 +502,13 @@
             @for (record of records(); track record.id) {
               <article
                 [class]="'report-metric-card ' + record.tone"
-                [class.clickable]="record.id === 'invoices'"
-                [attr.role]="record.id === 'invoices' ? 'button' : null"
-                [attr.tabindex]="record.id === 'invoices' ? 0 : null"
-                [attr.aria-label]="record.id === 'invoices' ? 'Open invoices dialog' : null"
-                (click)="record.id === 'invoices' ? openReportInvoiceDialog(record) : null"
-                (keydown.enter)="record.id === 'invoices' ? openReportInvoiceDialog(record) : null"
-                (keydown.space)="record.id === 'invoices' ? openReportInvoiceDialog(record) : null"
+                [class.clickable]="true"
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="'Open ' + record.metricLabel + ' details'"
+                (click)="openReportMetricDialog(record)"
+                (keydown.enter)="openReportMetricDialog(record)"
+                (keydown.space)="$event.preventDefault(); openReportMetricDialog(record)"
               >
                 <span class="report-metric-icon"><mat-icon>{{ record.metricIcon }}</mat-icon></span>
                 <div class="report-metric-copy">
@@ -373,6 +519,213 @@
             }
           </section>
         }
+      } @else if (moduleKey() === 'job-management') {
+        <section class="records-card job-grid-card" aria-label="Job postings">
+          <div class="job-grid-toolbar">
+            <mat-form-field appearance="outline" floatLabel="always">
+              <mat-label>Search jobs</mat-label>
+              <input
+                matInput
+                type="search"
+                [value]="jobSearch()"
+                (input)="setJobSearch($event)"
+              >
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Department</mat-label>
+              <mat-select [value]="jobDepartmentFilter()" (selectionChange)="setJobDepartmentFilter($event.value)">
+                <mat-option value="">All departments</mat-option>
+                @for (department of jobDepartmentFilterOptions(); track department.id) {
+                  <mat-option [value]="department.id">{{ department.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Designation</mat-label>
+              <mat-select [value]="jobDesignationFilter()" (selectionChange)="setJobDesignationFilter($event.value)">
+                <mat-option value="">All designations</mat-option>
+                @for (designation of jobDesignationFilterOptions(); track designation.id) {
+                  <mat-option [value]="designation.id">{{ designation.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Location</mat-label>
+              <mat-select [value]="jobLocationFilter()" (selectionChange)="setJobLocationFilter($event.value)">
+                <mat-option value="">All locations</mat-option>
+                @for (location of jobLocationFilterOptions(); track location) {
+                  <mat-option [value]="location">{{ location }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Employment type</mat-label>
+              <mat-select [value]="jobEmploymentTypeFilter()" (selectionChange)="setJobEmploymentTypeFilter($event.value)">
+                <mat-option value="">All employment types</mat-option>
+                @for (employmentType of jobEmploymentTypeFilterOptions(); track employmentType) {
+                  <mat-option [value]="employmentType">{{ employmentType }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Status</mat-label>
+              <mat-select [value]="jobStatusFilter()" (selectionChange)="setJobStatusFilter($event.value)">
+                <mat-option value="">All statuses</mat-option>
+                <mat-option value="__active">Active (Published)</mat-option>
+                <mat-option value="__inactive">Inactive</mat-option>
+                @for (status of jobStatusFilterOptions(); track status) {
+                  <mat-option [value]="status">{{ status }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          @if (loading()) {
+            <div class="empty" role="status">Loading job postings...</div>
+          } @else if (jobRecordsLoadError()) {
+            <div class="empty error" role="alert">{{ jobRecordsLoadError() }}</div>
+          } @else if (filteredJobRecords().length === 0) {
+            <div class="empty" role="status">
+              {{ records().length ? 'No job postings match your search or filters.' : 'No job postings have been created yet.' }}
+            </div>
+          } @else {
+            <div class="job-table-scroll">
+              <table class="job-grid-table" aria-label="Job postings">
+                <thead>
+                  <tr>
+                    <th scope="col" [attr.aria-sort]="jobSortAria('jobCode')">
+                      <button class="job-sort-button" type="button" (click)="sortJobs('jobCode')">
+                        Job Code / ID <mat-icon aria-hidden="true">{{ jobSortIcon('jobCode') }}</mat-icon>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="jobSortAria('jobTitle')">
+                      <button class="job-sort-button" type="button" (click)="sortJobs('jobTitle')">
+                        Job Title <mat-icon aria-hidden="true">{{ jobSortIcon('jobTitle') }}</mat-icon>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="jobSortAria('departmentName')">
+                      <button class="job-sort-button" type="button" (click)="sortJobs('departmentName')">
+                        Department <mat-icon aria-hidden="true">{{ jobSortIcon('departmentName') }}</mat-icon>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="jobSortAria('designationName')">
+                      <button class="job-sort-button" type="button" (click)="sortJobs('designationName')">
+                        Designation <mat-icon aria-hidden="true">{{ jobSortIcon('designationName') }}</mat-icon>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="jobSortAria('location')">
+                      <button class="job-sort-button" type="button" (click)="sortJobs('location')">
+                        Location <mat-icon aria-hidden="true">{{ jobSortIcon('location') }}</mat-icon>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="jobSortAria('employmentType')">
+                      <button class="job-sort-button" type="button" (click)="sortJobs('employmentType')">
+                        Employment Type <mat-icon aria-hidden="true">{{ jobSortIcon('employmentType') }}</mat-icon>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="jobSortAria('status')">
+                      <button class="job-sort-button" type="button" (click)="sortJobs('status')">
+                        Status <mat-icon aria-hidden="true">{{ jobSortIcon('status') }}</mat-icon>
+                      </button>
+                    </th>
+                    <th scope="col" [attr.aria-sort]="jobSortAria('vacancyCount')">
+                      <button class="job-sort-button" type="button" (click)="sortJobs('vacancyCount')">
+                        Vacancies <mat-icon aria-hidden="true">{{ jobSortIcon('vacancyCount') }}</mat-icon>
+                      </button>
+                    </th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (record of visibleJobRecords(); track record.id) {
+                    <tr>
+                      <td>{{ jobCode(record) }}</td>
+                      <td><strong>{{ record.jobTitle }}</strong></td>
+                      <td>{{ jobDepartmentName(record) }}</td>
+                      <td>{{ jobDesignationName(record) }}</td>
+                      <td>{{ record.location || '—' }}</td>
+                      <td>{{ record.employmentType || '—' }}</td>
+                      <td>
+                        <span
+                          class="job-status-badge"
+                          [class.published]="record.status === 'Published'"
+                          [class.cancelled]="record.status === 'Cancelled'">
+                          {{ record.status || '—' }}
+                        </span>
+                      </td>
+                      <td>{{ record.vacancyCount }}</td>
+                      <td class="job-action-cell">
+                        <div class="job-row-actions">
+                          @if (can('JobPosting.Read')) {
+                            <button class="btn btn-info" type="button" (click)="viewJob(record)">
+                              <mat-icon aria-hidden="true">visibility</mat-icon>View
+                            </button>
+                          }
+                          @if (can('JobPosting.Update')) {
+                            <button class="btn btn-primary" type="button" (click)="editJob(record)">
+                              <mat-icon aria-hidden="true">edit</mat-icon>Edit
+                            </button>
+                          }
+                          @if (can('JobApplication.Read')) {
+                            <button mat-button type="button" (click)="showApplications(record)">Applications</button>
+                          }
+                          @if (record.status === 'Draft' && can('JobPosting.Update') && can('JobPosting.Approve')) {
+                            <button mat-button type="button" (click)="updateJobStatus(record, 'Published')">Publish</button>
+                          }
+                          @if (record.status !== 'Cancelled' && can('JobPosting.Delete')) {
+                            <button mat-icon-button type="button" [attr.aria-label]="'Cancel ' + record.jobTitle" (click)="cancel(record)">
+                              <mat-icon>cancel</mat-icon>
+                            </button>
+                          }
+                          @if (can('JobPosting.Delete')) {
+                            <button class="btn btn-danger" type="button" (click)="deleteJob(record)">
+                              <mat-icon aria-hidden="true">delete</mat-icon>Delete
+                            </button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <div class="submission-paginator" role="group" aria-label="Job posting pages">
+            <span class="results-range">{{ jobRangeLabel() }}</span>
+            <div class="paginator-controls">
+              <label class="page-size-control">
+                <span>Rows per page:</span>
+                <select [value]="jobPageSize()" (change)="changeJobPageSize($event)" aria-label="Rows per page">
+                  <option value="10">10</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                </select>
+              </label>
+              <button
+                mat-icon-button
+                class="page-arrow"
+                type="button"
+                aria-label="Previous page"
+                [disabled]="jobPageIndex() === 0 || loading()"
+                (click)="previousJobPage()">
+                <mat-icon>chevron_left</mat-icon>
+              </button>
+              <span class="current-page" aria-current="page" [attr.aria-label]="'Page ' + (jobPageIndex() + 1)">
+                {{ jobPageIndex() + 1 }}
+              </span>
+              <span class="page-count">of {{ jobPageCount() }}</span>
+              <button
+                mat-icon-button
+                class="page-arrow"
+                type="button"
+                aria-label="Next page"
+                [disabled]="jobPageIndex() + 1 >= jobPageCount() || loading()"
+                (click)="nextJobPage()">
+                <mat-icon>chevron_right</mat-icon>
+              </button>
+            </div>
+          </div>
+        </section>
       } @else if (moduleKey() !== 'attendance-management') {
       <div class="records-card">
         @if (loading()) { <div class="empty">Loading records...</div> }

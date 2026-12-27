@@ -112,46 +112,26 @@
           @for (item of activeItems(); track item.id) {
             <li class="catalog-row">
               <span class="catalog-name">{{ item.name }}</span>
-              @if (pendingDeleteId() === item.id) {
-                <div
-                  class="delete-confirmation"
-                  role="group"
-                  [attr.aria-label]="'Confirm deletion of ' + item.name"
+              <div class="row-actions">
+                <button
+                  mat-button
+                  class="btn btn-primary"
+                  type="button"
+                  [attr.aria-label]="'Edit ' + item.name"
+                  (click)="startEdit(item)"
                 >
-                  <span>Delete this option?</span>
-                  <button
-                    mat-button
-                    color="warn"
-                    type="button"
-                    [disabled]="saving()"
-                    (click)="deleteOption(item)"
-                  >
-                    Delete
-                  </button>
-                  <button mat-button type="button" [disabled]="saving()" (click)="cancelDelete()">
-                    Cancel
-                  </button>
-                </div>
-              } @else {
-                <div class="row-actions">
-                  <button
-                    mat-icon-button
-                    type="button"
-                    [attr.aria-label]="'Edit ' + item.name"
-                    (click)="startEdit(item)"
-                  >
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button
-                    mat-icon-button
-                    type="button"
-                    [attr.aria-label]="'Delete ' + item.name"
-                    (click)="confirmDelete(item)"
-                  >
-                    <mat-icon>delete</mat-icon>
-                  </button>
-                </div>
-              }
+                  <mat-icon aria-hidden="true">edit</mat-icon>Edit
+                </button>
+                <button
+                  mat-button
+                  class="btn btn-danger"
+                  type="button"
+                  [attr.aria-label]="'Delete ' + item.name"
+                  (click)="confirmDelete(item)"
+                >
+                  <mat-icon aria-hidden="true">delete</mat-icon>Delete
+                </button>
+              </div>
             </li>
           }
         </ul>

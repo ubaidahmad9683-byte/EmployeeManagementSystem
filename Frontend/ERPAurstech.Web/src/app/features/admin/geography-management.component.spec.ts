@@ -1,10 +1,13 @@
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of } from 'rxjs';
 import { EmployeeCrmService } from '../../core/employee-crm.service';
 import { GeographyManagementComponent } from './geography-management.component';
 
 describe('GeographyManagementComponent', () => {
+  const dialog = { open: vi.fn(() => ({ afterClosed: () => of(true) })) };
+
   async function createComponent() {
     const crm = {
       getCountries: vi.fn(() => of([{ id: 'country-id', name: 'India' }])),
@@ -48,6 +51,7 @@ describe('GeographyManagementComponent', () => {
       providers: [
         { provide: EmployeeCrmService, useValue: crm },
         { provide: MatSnackBar, useValue: { open: vi.fn(), openFromComponent: vi.fn() } },
+        { provide: MatDialog, useValue: dialog },
       ],
     }).compileComponents();
 
@@ -57,6 +61,11 @@ describe('GeographyManagementComponent', () => {
   }
 
   afterEach(() => TestBed.resetTestingModule());
+
+  beforeEach(() => {
+    dialog.open.mockReset();
+    dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+  });
 
   it('creates, updates, and deletes countries', async () => {
     const { component, crm } = await createComponent();
@@ -71,7 +80,6 @@ describe('GeographyManagementComponent', () => {
     expect(crm.updateCountry).toHaveBeenCalledWith('country-id', 'Republic of India');
 
     component.confirmDelete({ id: 'country-id', name: 'Republic of India' });
-    component.deleteOption({ id: 'country-id', name: 'Republic of India' });
     expect(crm.deleteCountry).toHaveBeenCalledWith('country-id');
   });
 
@@ -88,7 +96,6 @@ describe('GeographyManagementComponent', () => {
     component.save();
     expect(crm.updateState).toHaveBeenCalledWith('state-id', 'Goa State');
     component.confirmDelete({ id: 'state-id', countryId: 'country-id', name: 'Goa State' });
-    component.deleteOption({ id: 'state-id', countryId: 'country-id', name: 'Goa State' });
     expect(crm.deleteState).toHaveBeenCalledWith('state-id');
 
     component.selectTab(2);
@@ -101,11 +108,6 @@ describe('GeographyManagementComponent', () => {
     component.save();
     expect(crm.updateDistrict).toHaveBeenCalledWith('district-id', 'Mumbai District');
     component.confirmDelete({ id: 'district-id', stateId: 'state-id', name: 'Mumbai District' });
-    component.deleteOption({
-      id: 'district-id',
-      stateId: 'state-id',
-      name: 'Mumbai District',
-    });
     expect(crm.deleteDistrict).toHaveBeenCalledWith('district-id');
 
     component.selectTab(3);
@@ -118,7 +120,15 @@ describe('GeographyManagementComponent', () => {
     component.save();
     expect(crm.updateSubDistrict).toHaveBeenCalledWith('sub-district-id', 'Shirur');
     component.confirmDelete({ id: 'sub-district-id', districtId: 'district-id', name: 'Shirur' });
-    component.deleteOption({ id: 'sub-district-id', districtId: 'district-id', name: 'Shirur' });
     expect(crm.deleteSubDistrict).toHaveBeenCalledWith('sub-district-id');
+  });
+
+  it('does not delete geography records when the dialog is cancelled', async () => {
+    dialog.open.mockReturnValue({ afterClosed: () => of(false) });
+    const { component, crm } = await createComponent();
+
+    component.confirmDelete({ id: 'country-id', name: 'India' });
+
+    expect(crm.deleteCountry).not.toHaveBeenCalled();
   });
 });

@@ -1,11 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, TemplateRef, ViewChild, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import {
   BillingClientOption,
+  BillingDashboard,
+  BillingProjectOption,
   BillingSummary,
   BillingTaxRule,
   InvoiceDetail,
@@ -18,6 +21,7 @@ import { BillingInvoicingService } from '../../core/billing-invoicing.service';
 import { EmployeeCrmService } from '../../core/employee-crm.service';
 import { EmployeeSummary } from '../../core/employee-crm.models';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
+import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
 
 interface InvoiceEditorLine {
   serviceName: string;
@@ -29,29 +33,44 @@ interface InvoiceEditorLine {
 @Component({
   selector: 'app-billing-invoicing',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatButtonModule, MatIconModule, AppDateInputComponent],
+  imports: [CommonModule, FormsModule, MatButtonModule, MatDialogModule, MatIconModule, AppDateInputComponent, SearchableDropdownModule],
   templateUrl: './billing-invoicing.component.html',
   styleUrl: './billing-invoicing.component.scss',
 })
 export class BillingInvoicingComponent implements OnInit {
+  @ViewChild('createBillingDialog') private createBillingDialog!: TemplateRef<unknown>;
+  @ViewChild('generateInvoiceDialog') private generateInvoiceDialog!: TemplateRef<unknown>;
+
   private readonly api = inject(BillingInvoicingService);
   private readonly employeeApi = inject(EmployeeCrmService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
+  private createBillingDialogRef: MatDialogRef<unknown> | null = null;
+  private generateInvoiceDialogRef: MatDialogRef<unknown> | null = null;
 
   readonly clients = signal<BillingClientOption[]>([]);
   readonly approvedBillings = signal<BillingSummary[]>([]);
+  readonly billingProjects = signal<BillingProjectOption[]>([]);
   readonly invoices = signal<InvoiceSummary[]>([]);
   readonly taxRules = signal<BillingTaxRule[]>([]);
   readonly employees = signal<EmployeeSummary[]>([]);
   readonly manpowerOptions = signal<ManpowerOption[]>([]);
+  readonly dashboard = signal<BillingDashboard | null>(null);
+  readonly totalBillingAmount = signal(0);
+  readonly paidInvoiceAmount = signal(0);
+  readonly pendingInvoiceAmount = signal(0);
+  readonly overdueInvoiceAmount = signal(0);
   readonly selectedInvoice = signal<InvoiceDetail | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
+  readonly loadingBillingProjects = signal(false);
+  readonly billingProjectsLoadFailed = signal(false);
   readonly error = signal('');
   readonly showGenerateInvoice = signal(false);
   readonly showCreateBilling = signal(false);
   readonly totalCount = signal(0);
   readonly page = signal(1);
+  private billingProjectRequestId = 0;
 
   search = '';
   clientId = '';
@@ -64,7 +83,7 @@ export class BillingInvoicingComponent implements OnInit {
   paymentTermsDays = 15;
   lines: InvoiceEditorLine[] = [this.emptyLine()];
   billingClientId = '';
-  billingProjectName = '';
+  billingProjectId = '';
   billingPeriodStart = '';
   billingPeriodEnd = '';
   billingDate = this.today();
@@ -87,6 +106,33 @@ export class BillingInvoicingComponent implements OnInit {
     this.updateDueDate();
     this.loadOptions();
     this.loadInvoices();
+    this.loadSummaryAmounts();
+  }
+
+  private loadSummaryAmounts(): void {
+    this.api.getBillings(1, 1000, '', '', '', 'newest')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => this.totalBillingAmount.set(
+          result.items.reduce((sum, billing) => sum + Number(billing.grandTotal || 0), 0),
+        ),
+      });
+    this.api.getInvoices(1, 1000, '', '', '', 'invoiceDate')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          const items = result.items;
+          this.paidInvoiceAmount.set(items
+            .filter(invoice => invoice.status === 'Paid')
+            .reduce((sum, invoice) => sum + Number(invoice.totalAmount || 0), 0));
+          this.pendingInvoiceAmount.set(items
+            .filter(invoice => ['Pending', 'Generated', 'Sent', 'Partially Paid'].includes(invoice.status))
+            .reduce((sum, invoice) => sum + Number(invoice.balanceAmount ?? invoice.totalAmount ?? 0), 0));
+          this.overdueInvoiceAmount.set(items
+            .filter(invoice => invoice.status === 'Overdue')
+            .reduce((sum, invoice) => sum + Number(invoice.balanceAmount ?? invoice.totalAmount ?? 0), 0));
+        },
+      });
   }
 
   get totalAmount(): number {
@@ -94,6 +140,10 @@ export class BillingInvoicingComponent implements OnInit {
   }
 
   loadOptions(): void {
+    this.api.getDashboard().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: dashboard => this.dashboard.set(dashboard),
+      error: () => this.dashboard.set(null),
+    });
     this.api.getClients().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: clients => this.clients.set(clients.map(client => this.normalizeClient(client))),
       error: error => this.setError(error, 'Client options could not be loaded.'),
@@ -149,24 +199,90 @@ export class BillingInvoicingComponent implements OnInit {
   }
 
   openGenerateInvoice(): void {
+    if (this.generateInvoiceDialogRef) return;
     this.showGenerateInvoice.set(true);
     this.showCreateBilling.set(false);
+    this.error.set('');
+    this.generateInvoiceDialogRef = this.dialog.open(this.generateInvoiceDialog, {
+      ariaLabelledBy: 'generate-invoice-dialog-title',
+      panelClass: 'create-billing-dialog-panel',
+      width: 'min(1100px, 96vw)',
+      maxWidth: '96vw',
+      maxHeight: '92vh',
+      autoFocus: false,
+    });
+    const dialogRef = this.generateInvoiceDialogRef;
+    dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.generateInvoiceDialogRef === dialogRef) this.generateInvoiceDialogRef = null;
+      this.showGenerateInvoice.set(false);
+    });
   }
 
   openCreateBilling(): void {
+    if (this.createBillingDialogRef) return;
     this.showCreateBilling.set(true);
     this.showGenerateInvoice.set(false);
     this.error.set('');
+    this.createBillingDialogRef = this.dialog.open(this.createBillingDialog, {
+      ariaLabelledBy: 'create-billing-dialog-title',
+      panelClass: 'create-billing-dialog-panel',
+      width: 'min(1100px, 96vw)',
+      maxWidth: '96vw',
+      maxHeight: '92vh',
+      autoFocus: false,
+    });
+    const dialogRef = this.createBillingDialogRef;
+    dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.createBillingDialogRef === dialogRef) this.createBillingDialogRef = null;
+      this.showCreateBilling.set(false);
+    });
+  }
+
+  onBillingClientChange(clientId: string): void {
+    this.billingClientId = clientId;
+    this.billingProjectId = '';
+    this.billingProjects.set([]);
+    this.loadingBillingProjects.set(false);
+    this.billingProjectsLoadFailed.set(false);
+    this.error.set('');
+
+    const requestId = ++this.billingProjectRequestId;
+    if (!clientId) return;
+
+    this.loadingBillingProjects.set(true);
+    this.api.getProjectsForClient(clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: projects => {
+        if (requestId !== this.billingProjectRequestId) return;
+        this.billingProjects.set(projects);
+        this.billingProjectsLoadFailed.set(false);
+        if (projects.length === 1) this.billingProjectId = projects[0].id;
+        this.loadingBillingProjects.set(false);
+      },
+      error: error => {
+        if (requestId !== this.billingProjectRequestId) return;
+        this.loadingBillingProjects.set(false);
+        this.billingProjectsLoadFailed.set(true);
+        this.setError(error, 'Projects for the selected client could not be loaded.');
+      },
+    });
   }
 
   closeBillingForms(): void {
+    this.createBillingDialogRef?.close();
+    this.createBillingDialogRef = null;
+    this.generateInvoiceDialogRef?.close();
+    this.generateInvoiceDialogRef = null;
     this.showCreateBilling.set(false);
     this.showGenerateInvoice.set(false);
   }
 
   resetBillingForm(): void {
+    this.billingProjectRequestId++;
     this.billingClientId = '';
-    this.billingProjectName = '';
+    this.billingProjectId = '';
+    this.billingProjects.set([]);
+    this.loadingBillingProjects.set(false);
+    this.billingProjectsLoadFailed.set(false);
     this.billingPeriodStart = '';
     this.billingPeriodEnd = '';
     this.billingDate = this.today();
@@ -226,10 +342,17 @@ export class BillingInvoicingComponent implements OnInit {
     }
 
     const client = this.clients().find(item => item.id === this.billingClientId);
+    const selectedProject = this.billingProjects().find(project =>
+      project.id === this.billingProjectId && project.clientId === this.billingClientId,
+    );
+    if (this.billingProjectId && !selectedProject) {
+      this.error.set('Select a project belonging to the selected client.');
+      return;
+    }
     const manpower = this.manpowerOptions().find(item => item.id === this.billingManpowerRequirementId);
     const employee = this.employees().find(item => item.id === this.billingEmployeeId);
     const serviceDescription = [
-      this.billingProjectName ? `Project: ${this.billingProjectName}` : '',
+      selectedProject ? `Project: ${selectedProject.projectName}` : '',
       manpower ? `Manpower: ${manpower.title}` : '',
       employee ? `Employee: ${employee.fullName}` : '',
       this.billingJobRole ? `Role: ${this.billingJobRole}` : '',
@@ -244,13 +367,13 @@ export class BillingInvoicingComponent implements OnInit {
       periodEnd: this.billingPeriodEnd,
       billingDate: this.billingDate,
       currencyCode: this.billingCurrencyCode || 'INR',
-      serviceDetails: this.billingProjectName || 'Billing services',
+      serviceDetails: selectedProject?.projectName || 'Billing services',
       serviceDescription,
       placeOfSupply: client?.companyAddress || '',
       discountType: this.billingDiscountType,
       discountValue: Number(this.billingDiscountValue || 0),
       taxRuleId: this.billingTaxRuleId || null,
-      projectName: this.billingProjectName,
+      projectId: selectedProject?.id || null,
       employeeId: this.billingEmployeeId || null,
       manpowerRequirementId: this.billingManpowerRequirementId || null,
       lines: [{
@@ -266,6 +389,8 @@ export class BillingInvoicingComponent implements OnInit {
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving.set(false);
+        this.createBillingDialogRef?.close();
+        this.createBillingDialogRef = null;
         this.showCreateBilling.set(false);
         this.resetBillingForm();
         this.loadOptions();
@@ -321,6 +446,8 @@ export class BillingInvoicingComponent implements OnInit {
     this.api.createInvoice(input).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: invoice => {
         this.saving.set(false);
+        this.generateInvoiceDialogRef?.close();
+        this.generateInvoiceDialogRef = null;
         this.showGenerateInvoice.set(false);
         this.selectedBillingId = '';
         this.lines = [this.emptyLine()];

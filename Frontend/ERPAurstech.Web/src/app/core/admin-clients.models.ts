@@ -22,6 +22,9 @@ export interface AdminClient {
   countryId: string | null;
   stateId: string | null;
   districtId: string | null;
+  countryName?: string | null;
+  stateName?: string | null;
+  districtName?: string | null;
   gstNumber?: string;
   businessCategory?: string;
   registrationStatus: string;

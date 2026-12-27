@@ -1,27 +1,46 @@
-<section class="employee-records" aria-labelledby="employee-records-title">
+<section class="employee-records" aria-label="Employee management">
       <header class="records-heading">
-        <div>
-          <p class="records-eyebrow">PEOPLE &amp; CRM</p>
-          <h1 id="employee-records-title">Saved Employees</h1>
-          <p>Browse employee records saved in the system.</p>
+        <div class="records-heading-filters">
+          <label class="records-status-filter">
+            <span>Employee Status</span>
+            <select
+              aria-label="Filter employees by status"
+              [value]="employmentStatus()"
+              (change)="onEmploymentStatusChange($event)"
+            >
+              <option value="">All Statuses</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+              <option value="Pending">Pending</option>
+            </select>
+          </label>
+          <label class="records-search">
+            <mat-icon aria-hidden="true">search</mat-icon>
+            <input
+              type="search"
+              aria-label="Search saved employees"
+              placeholder="Search by name, email, or employee code"
+              [value]="search()"
+              (input)="onSearchInput($event)"
+            />
+          </label>
         </div>
-        <button class="add-employee-button" mat-flat-button color="primary" type="button" (click)="openEmployeeCreate()">
-          <mat-icon>person_add</mat-icon>
-          Add Employee
-        </button>
+        <div class="records-heading-actions">
+          <button class="download-excel-button" mat-flat-button color="primary" type="button" [disabled]="exporting() || totalCount() === 0" (click)="downloadExcel()">
+            <mat-icon>download</mat-icon>
+            {{ exporting() ? 'Preparing Excel...' : 'Download Excel' }}
+          </button>
+          <button class="add-employee-button" mat-flat-button color="primary" type="button" (click)="openEmployeeCreate()">
+            <mat-icon>person_add</mat-icon>
+            Add Employee
+          </button>
+        </div>
       </header>
 
       <section class="records-panel" aria-label="Saved employee records">
-        <label class="records-search">
-          <mat-icon aria-hidden="true">search</mat-icon>
-          <input
-            type="search"
-            aria-label="Search saved employees"
-            placeholder="Search by name, email, or employee code"
-            [value]="search()"
-            (input)="onSearchInput($event)"
-          />
-        </label>
+        @if (actionError()) {
+          <div class="records-message records-error action-error" role="alert">{{ actionError() }}</div>
+        }
 
         @if (loadError()) {
           <div class="records-message records-error" role="alert">
@@ -33,35 +52,46 @@
         } @else if (employees().length === 0) {
           <div class="records-message records-empty">
             <mat-icon>group_off</mat-icon>
-            <strong>{{ search() ? 'No matching employees found' : 'No saved employees yet' }}</strong>
-            <span>{{ search() ? 'Try another search.' : 'Add an employee to create the first saved record.' }}</span>
+            <strong>{{ search() || employmentStatus() ? 'No matching employees found' : 'No saved employees yet' }}</strong>
+            <span>{{ search() || employmentStatus() ? 'Try another search or status.' : 'Add an employee to create the first saved record.' }}</span>
           </div>
         } @else {
           <div class="records-table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Employee</th>
-                  <th scope="col">Contact</th>
+                  <th scope="col">Employee Name</th>
+                  <th scope="col">Employee ID</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Mobile</th>
                   <th scope="col">Employment</th>
                   <th scope="col">Registration</th>
+                  <th scope="col" class="records-actions-column">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 @for (employee of employees(); track employee.id) {
                   <tr>
                     <td>
-                      <a class="employee-record-link" [routerLink]="['/crm/employees', employee.id]">
-                        {{ employee.fullName }}
-                      </a>
-                      <small>{{ employee.employeeCode }}</small>
+                      <span class="employee-record-name">{{ employeeName(employee) }}</span>
+                      <small>Position: {{ employee.positionName || 'Not assigned' }}</small>
                     </td>
-                    <td>
-                      <span>{{ employee.email }}</span>
-                      <small>{{ employee.mobileNumber }}</small>
-                    </td>
+                    <td>{{ employee.employeeCode || employee.id }}</td>
+                    <td>{{ employee.email }}</td>
+                    <td>{{ employee.mobileNumber }}</td>
                     <td><span [class]="statusClass(employee.employmentStatus)">{{ employee.employmentStatus }}</span></td>
                     <td><span [class]="statusClass(employee.registrationStatus)">{{ employee.registrationStatus }}</span></td>
+                    <td class="records-row-actions">
+                      <button
+                        class="btn btn-info record-action-view"
+                        type="button"
+                        [attr.aria-label]="'View ' + employeeName(employee)"
+                        title="View employee"
+                        (click)="openEmployeeView(employee)"
+                      >
+                        <mat-icon aria-hidden="true">visibility</mat-icon>View
+                      </button>
+                    </td>
                   </tr>
                 }
               </tbody>

@@ -360,6 +360,17 @@ form {
   white-space: nowrap;
 }
 
+.candidate-documents-heading {
+  border-radius: var(--radius-card);
+  padding: 0.65rem 0.75rem;
+  background: var(--brand-primary);
+}
+
+.candidate-documents-heading h2,
+.candidate-documents-heading p {
+  color: var(--text-on-brand) !important;
+}
+
 .identity-document-error {
   color: var(--text-on-brand);
   font-size: var(--font-size-sm);
@@ -457,6 +468,12 @@ form {
   cursor: pointer;
   color: var(--text-on-brand);
   font-weight: 700;
+}
+
+.employee-application-page .resume-upload-card label,
+.employee-application-page .resume-upload-card label > span,
+.employee-application-page .resume-upload-card label > mat-icon {
+  color: var(--text-on-brand) !important;
 }
 
 .resume-upload-card mat-icon {

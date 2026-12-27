@@ -281,7 +281,7 @@ export class SearchableNativeSelectDirective implements OnDestroy {
       scrollStrategy: this.overlay.scrollStrategies.reposition(),
       hasBackdrop: false,
       width: Math.max(width, 160),
-      maxHeight: 'min(320px, 60vh)',
+      maxHeight: 'min(var(--app-dropdown-menu-max-height), 60vh)',
       panelClass: 'app-searchable-dropdown-overlay',
     });
 
@@ -295,7 +295,10 @@ export class SearchableNativeSelectDirective implements OnDestroy {
       this.panelRef.instance.optionSelected.subscribe(option => this.selectOption(option)),
     );
     this.panelSubscriptions.add(this.panelRef.instance.dismissed.subscribe(() => this.closeSearchPanel()));
-    this.panelSubscriptions.add(this.overlayRef.outsidePointerEvents().subscribe(() => this.closeSearchPanel()));
+    this.panelSubscriptions.add(this.overlayRef.outsidePointerEvents().subscribe(event => {
+      if (event.target instanceof Node && this.select.contains(event.target)) return;
+      this.closeSearchPanel();
+    }));
     this.refreshOptions();
   }
 

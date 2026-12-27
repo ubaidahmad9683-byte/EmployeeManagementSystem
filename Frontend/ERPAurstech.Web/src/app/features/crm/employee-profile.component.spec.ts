@@ -36,6 +36,8 @@ describe('EmployeeProfileComponent', () => {
     const employee: EmployeeProfile = {
       id: 'employee-1',
       employeeCode: 'EM-001',
+      firstName: 'Alex',
+      lastName: 'Employee',
       fullName: 'Alex Employee',
       email: 'alex@example.com',
       mobileNumber: '5550100',
@@ -45,7 +47,13 @@ describe('EmployeeProfileComponent', () => {
       createdAt: '2026-01-01T00:00:00Z',
       createdByUserId: null,
       version: 'version-1',
+      positionId: 'position-manager',
+      positionName: 'Manager',
       hasLinkedAccount: false,
+      panNumber: null,
+      aadhaarNumber: null,
+      panLastFour: null,
+      aadhaarLastFour: null,
       dateOfBirth: null,
       gender: null,
       permanentAddress: '12 Main Street, Bengaluru, 560001',
@@ -76,6 +84,7 @@ describe('EmployeeProfileComponent', () => {
     };
     const crm = {
       getWorkExperiences: vi.fn(() => of([])),
+      getPositions: vi.fn(() => of([{ id: 'position-manager', name: 'Manager' }])),
       getEmployeeCatalog: vi.fn(() => of([{ id: 'company-1', name: 'Acme Technologies Ltd' }])),
       checkEmployeeDuplicates: vi.fn(() => of({
         email: false,
@@ -108,11 +117,13 @@ describe('EmployeeProfileComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Send invite');
     component.error.set('');
     component.form.patchValue({
-      fullName: employee.fullName,
+      firstName: employee.firstName,
+      lastName: employee.lastName,
       mobileNumber: employee.mobileNumber,
       email: employee.email,
       panNumber: 'abcde1234f',
       aadhaarNumber: '123456789012',
+      positionId: 'position-manager',
       permanentAddressDetails: addressFormValues,
       presentAddressDetails: addressFormValues,
       isPresentAddressSameAsPermanent: true,
@@ -144,7 +155,8 @@ describe('EmployeeProfileComponent', () => {
       jobResponsibilities: 'Built business applications.',
       noticePeriod: '30 days',
     });
-    component.form.controls.fullName.setValue('Alex Updated');
+    component.form.controls.firstName.setValue('Alexandra');
+    component.form.controls.lastName.setValue('Employee Updated');
     const selectTab = (section: string): void => {
       const tab = fixture.nativeElement.querySelector(
         `#employee-section-${section}-tab`,
@@ -159,14 +171,17 @@ describe('EmployeeProfileComponent', () => {
 
     expect(crm.updateEmployee).not.toHaveBeenCalled();
     expect(crm.saveWorkExperiences).not.toHaveBeenCalled();
-    expect(component.form.controls.fullName.value).toBe('Alex Updated');
+    expect(component.form.controls.firstName.value).toBe('Alexandra');
+    expect(component.form.controls.lastName.value).toBe('Employee Updated');
 
     component.save(employee);
 
     expect(crm.updateEmployee).toHaveBeenCalledOnce();
     expect(crm.saveWorkExperiences).not.toHaveBeenCalled();
     expect(crm.updateEmployee.mock.calls[0]?.[1].panNumber).toBe('ABCDE1234F');
-    expect(crm.updateEmployee.mock.calls[0]?.[1].fullName).toBe('Alex Updated');
+    expect(crm.updateEmployee.mock.calls[0]?.[1].firstName).toBe('Alexandra');
+    expect(crm.updateEmployee.mock.calls[0]?.[1].lastName).toBe('Employee Updated');
+    expect(crm.updateEmployee.mock.calls[0]?.[1].positionId).toBe('position-manager');
     expect(crm.updateEmployee.mock.calls[0]?.[1].workExperiences).toHaveLength(1);
     expect(crm.updateEmployee.mock.calls[0]?.[1].workExperiences[0]?.companyName)
       .toBe('Acme Technologies Ltd');

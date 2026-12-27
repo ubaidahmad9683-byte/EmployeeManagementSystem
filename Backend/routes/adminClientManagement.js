@@ -33,6 +33,7 @@ router.get("/", clients.list);
 router.get("/:clientId", clients.get);
 router.post("/", uploadClientDocuments, clients.create);
 router.put("/:clientId", clients.update);
+router.delete("/:clientId", clients.remove);
 router.post("/:clientId/activate", c.activate("Clients", "Id"));
 router.post("/:clientId/deactivate", c.deactivate("Clients", "Id"));
 router.get("/:clientId/history", c.listBy("ClientApprovalHistory", "ClientId"));

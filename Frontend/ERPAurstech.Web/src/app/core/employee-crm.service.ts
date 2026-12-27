@@ -1,13 +1,17 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import {
   EmployeeCrmDashboard,
   EmployeeDirectoryResult,
+  EmployeeDocument,
+  EmployeeExportRecord,
   EmployeeProfile,
+  EmployeeViewDetails,
   EmployeeWorkExperience,
   EmployeeCatalogName,
   EmployeeCatalogOption,
+  EmployeePositionAssignment,
   EmployeeAddressDetails,
   CountryOption,
   DistrictOption,
@@ -20,6 +24,233 @@ import {
   SubDistrictOption,
   UpdateEmployeeProfileRequest,
 } from './employee-crm.models';
+import { SUPPRESS_API_ERROR_NOTIFICATION } from './api-error-context';
+
+type ApiRecord = Record<string, unknown>;
+
+function asApiRecord(value: unknown): ApiRecord | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as ApiRecord
+    : null;
+}
+
+function apiValue(record: ApiRecord, ...keys: string[]): unknown {
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(record, key) && record[key] !== undefined) {
+      return record[key];
+    }
+  }
+  return undefined;
+}
+
+function apiText(record: ApiRecord, ...keys: string[]): string {
+  const value = apiValue(record, ...keys);
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
+function apiNullableText(record: ApiRecord, ...keys: string[]): string | null {
+  const value = apiValue(record, ...keys);
+  return value === null || value === undefined || value === ''
+    ? null
+    : typeof value === 'string' || typeof value === 'number'
+      ? String(value)
+      : null;
+}
+
+function apiDate(record: ApiRecord, ...keys: string[]): string | null {
+  const value = apiValue(record, ...keys);
+  if (value instanceof Date) return value.toISOString();
+  return typeof value === 'string' && value ? value : null;
+}
+
+function apiNumber(record: ApiRecord, ...keys: string[]): number | null {
+  const value = apiValue(record, ...keys);
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function apiBoolean(record: ApiRecord, ...keys: string[]): boolean {
+  const value = apiValue(record, ...keys);
+  return value === true || value === 1 || value === '1' || value === 'true';
+}
+
+function employeeAddress(record: ApiRecord, prefix: 'permanent' | 'present'): EmployeeProfile['permanentAddressDetails'] {
+  const upperPrefix = prefix === 'permanent' ? 'Permanent' : 'Present';
+  const nested = asApiRecord(apiValue(record, `${prefix}AddressDetails`, `${upperPrefix}AddressDetails`));
+  const get = (camel: string, pascal: string): unknown => nested
+    ? apiValue(nested, camel, pascal)
+    : apiValue(record, `${upperPrefix}${pascal}`, `${prefix}${camel}`);
+  const addressLine1 = get('addressLine1', 'AddressLine1');
+  if (typeof addressLine1 !== 'string' || !addressLine1) return null;
+  const line = (camel: string, pascal: string): string => {
+    const value = get(camel, pascal);
+    return typeof value === 'string' ? value : '';
+  };
+  const optionalLine = (camel: string, pascal: string): string | null => {
+    const value = get(camel, pascal);
+    return typeof value === 'string' && value ? value : null;
+  };
+  return {
+    addressLine1,
+    addressLine2: optionalLine('addressLine2', 'AddressLine2'),
+    countryId: line('countryId', 'CountryId'),
+    stateId: line('stateId', 'StateId'),
+    city: line('city', 'City'),
+    districtId: optionalLine('districtId', 'DistrictId'),
+    pinCode: line('pinCode', 'PinCode'),
+    landmark: optionalLine('landmark', 'Landmark'),
+  };
+}
+
+function employeeDocument(value: unknown): EmployeeDocument | null {
+  const row = asApiRecord(value);
+  if (!row) return null;
+  return {
+    id: apiText(row, 'id', 'Id'),
+    documentType: apiText(row, 'documentType', 'DocumentType'),
+    originalFileName: apiText(row, 'originalFileName', 'OriginalFileName', 'FileName'),
+    mediaType: apiText(row, 'mediaType', 'MediaType'),
+    byteLength: apiNumber(row, 'byteLength', 'ByteLength') ?? 0,
+    verificationStatus: apiText(row, 'verificationStatus', 'VerificationStatus'),
+    malwareScanStatus: apiText(row, 'malwareScanStatus', 'MalwareScanStatus'),
+    uploadedAt: apiDate(row, 'uploadedAt', 'UploadedAt') ?? '',
+  };
+}
+
+function employeeProfile(value: unknown): EmployeeProfile {
+  const row = asApiRecord(value);
+  if (!row) throw new TypeError('Employee profile response must be an object.');
+  const firstName = apiText(row, 'firstName', 'FirstName');
+  const lastName = apiText(row, 'lastName', 'LastName');
+  const fullName = apiText(row, 'fullName', 'FullName') || [firstName, lastName].filter(Boolean).join(' ');
+  const rawUserId = apiNullableText(row, 'userId', 'UserId');
+  const documentsValue = apiValue(row, 'documents', 'Documents');
+  const documents = Array.isArray(documentsValue)
+    ? documentsValue.map(employeeDocument).filter((document): document is EmployeeDocument => document !== null)
+    : [];
+  const rawSkills = apiValue(row, 'skills', 'Skills');
+  const rawSkillIds = apiValue(row, 'skillIds', 'SkillIds');
+  const skillIds = Array.isArray(rawSkillIds)
+    ? rawSkillIds.filter((skillId): skillId is string => typeof skillId === 'string')
+    : apiText(row, 'skillIdsCsv', 'SkillIdsCsv').split(',').filter(Boolean);
+  const skills = Array.isArray(rawSkills)
+    ? rawSkills.filter((skill): skill is string => typeof skill === 'string').join(', ')
+    : apiNullableText(row, 'skills', 'Skills');
+
+  return {
+    id: apiText(row, 'id', 'Id'),
+    employeeCode: apiText(row, 'employeeCode', 'EmployeeCode'),
+    firstName,
+    lastName,
+    fullName,
+    email: apiText(row, 'email', 'Email'),
+    mobileNumber: apiText(row, 'mobileNumber', 'MobileNumber'),
+    employmentStatus: apiText(row, 'employmentStatus', 'EmploymentStatus'),
+    registrationStatus: apiText(row, 'registrationStatus', 'RegistrationStatus'),
+    joiningDate: apiDate(row, 'joiningDate', 'JoiningDate'),
+    createdAt: apiDate(row, 'createdAt', 'CreatedAt') ?? '',
+    createdByUserId: apiNullableText(row, 'createdByUserId', 'CreatedByUserId'),
+    version: apiText(row, 'version', 'Version'),
+    positionId: apiText(row, 'positionId', 'PositionId'),
+    positionName: apiText(row, 'positionName', 'PositionName'),
+    hasLinkedAccount: apiBoolean(row, 'hasLinkedAccount', 'HasLinkedAccount') || Boolean(rawUserId),
+    panNumber: null,
+    aadhaarNumber: null,
+    panLastFour: apiNullableText(row, 'panLastFour', 'PanLastFour'),
+    aadhaarLastFour: apiNullableText(row, 'aadhaarLastFour', 'AadhaarLastFour'),
+    dateOfBirth: apiDate(row, 'dateOfBirth', 'DateOfBirth'),
+    gender: apiNullableText(row, 'gender', 'Gender'),
+    permanentAddress: apiNullableText(row, 'permanentAddress', 'PermanentAddress'),
+    currentAddress: apiNullableText(row, 'currentAddress', 'CurrentAddress', 'presentAddress'),
+    permanentAddressDetails: employeeAddress(row, 'permanent'),
+    presentAddressDetails: employeeAddress(row, 'present'),
+    isPresentAddressSameAsPermanent: apiBoolean(
+      row,
+      'isPresentAddressSameAsPermanent',
+      'IsPresentAddressSameAsPermanent',
+    ),
+    totalExperienceYears: apiNumber(row, 'totalExperienceYears', 'TotalExperienceYears'),
+    cityLocation: apiNullableText(row, 'cityLocation', 'CityLocation'),
+    qualificationId: apiNullableText(row, 'qualificationId', 'QualificationId'),
+    highestQualification: apiNullableText(row, 'highestQualification', 'HighestQualification'),
+    skills,
+    skillIds,
+    designationId: apiNullableText(row, 'designationId', 'DesignationId'),
+    designation: apiNullableText(row, 'designation', 'Designation'),
+    departmentId: apiNullableText(row, 'departmentId', 'DepartmentId'),
+    department: apiNullableText(row, 'department', 'Department'),
+    employeeSource: apiNullableText(row, 'employeeSource', 'EmployeeSource'),
+    countryId: apiNullableText(row, 'countryId', 'CountryId'),
+    countryName: apiNullableText(row, 'countryName', 'CountryName'),
+    stateId: apiNullableText(row, 'stateId', 'StateId'),
+    stateName: apiNullableText(row, 'stateName', 'StateName'),
+    districtId: apiNullableText(row, 'districtId', 'DistrictId'),
+    districtName: apiNullableText(row, 'districtName', 'DistrictName'),
+    updatedAt: apiDate(row, 'updatedAt', 'UpdatedAt'),
+    documents,
+    history: [],
+  };
+}
+
+function workExperienceSkills(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((skill): skill is string => typeof skill === 'string');
+  if (typeof value !== 'string' || !value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.filter((skill): skill is string => typeof skill === 'string');
+  } catch {
+    return value.split(',').map(skill => skill.trim()).filter(Boolean);
+  }
+  return [];
+}
+
+function employeeWorkExperience(value: unknown): EmployeeWorkExperience {
+  const row = asApiRecord(value);
+  if (!row) throw new TypeError('Employee work experience response must be an object.');
+  return {
+    id: apiText(row, 'id', 'Id'),
+    companyName: apiText(row, 'companyName', 'EmployerName', 'CompanyName'),
+    jobTitle: apiText(row, 'jobTitle', 'JobTitle', 'Designation'),
+    employmentType: apiNullableText(row, 'employmentType', 'EmploymentType'),
+    workLocation: apiNullableText(row, 'workLocation', 'WorkLocation', 'Location'),
+    workMode: apiNullableText(row, 'workMode', 'WorkMode'),
+    startDate: apiDate(row, 'startDate', 'StartDate'),
+    endDate: apiDate(row, 'endDate', 'EndDate'),
+    currentlyWorkingHere: apiBoolean(row, 'currentlyWorkingHere', 'CurrentlyWorkingHere', 'currentlyWorking'),
+    skillsAndTechnologies: workExperienceSkills(
+      apiValue(row, 'skillsAndTechnologies', 'SkillsAndTechnologiesJson', 'Skills'),
+    ),
+    jobResponsibilities: apiNullableText(row, 'jobResponsibilities', 'Description', 'Responsibilities'),
+    projectDescription: apiNullableText(row, 'projectDescription', 'ProjectDescription'),
+    noticePeriod: apiNullableText(row, 'noticePeriod', 'NoticePeriod'),
+    reasonForLeaving: apiNullableText(row, 'reasonForLeaving', 'ReasonForLeaving'),
+  };
+}
+
+function employeePassport(value: unknown): EmployeePassport | null {
+  if (value === null || value === undefined) return null;
+  const row = asApiRecord(value);
+  if (!row) throw new TypeError('Employee passport response must be an object or null.');
+  const documentFileName = apiNullableText(row, 'documentFileName', 'DocumentFileName');
+  return {
+    employeeId: apiText(row, 'employeeId', 'EmployeeId'),
+    passportNumber: apiText(row, 'passportNumber', 'PassportNumber'),
+    passportType: apiText(row, 'passportType', 'PassportType'),
+    issueDate: apiText(row, 'issueDate', 'IssueDate'),
+    expiryDate: apiText(row, 'expiryDate', 'ExpiryDate'),
+    placeOfIssue: apiText(row, 'placeOfIssue', 'PlaceOfIssue'),
+    issuingCountry: apiText(row, 'issuingCountry', 'IssuingCountry'),
+    nationality: apiText(row, 'nationality', 'Nationality'),
+    documentFileName,
+    documentMediaType: apiNullableText(row, 'documentMediaType', 'DocumentMediaType'),
+    documentSize: apiNumber(row, 'documentSize', 'DocumentSize'),
+    hasDocument: apiBoolean(row, 'hasDocument', 'HasDocument') || Boolean(documentFileName),
+  };
+}
 
 @Injectable({ providedIn: 'root' })
 export class EmployeeCrmService {
@@ -29,9 +260,12 @@ export class EmployeeCrmService {
   private readonly employeeCatalogUrl = '/api/v1/employee-catalogs';
 
   getPassport(employeeId: string): Observable<EmployeePassport | null> {
-    return this.http.get<EmployeePassport>(
+    return this.http.get<unknown>(
       `${this.baseUrl}/employees/${encodeURIComponent(employeeId)}/passport`,
-    );
+      {
+        context: new HttpContext().set(SUPPRESS_API_ERROR_NOTIFICATION, true),
+      },
+    ).pipe(map(employeePassport));
   }
 
   savePassport(employeeId: string, passport: Omit<EmployeePassport, 'employeeId' | 'documentFileName' | 'documentMediaType' | 'documentSize' | 'hasDocument'> & { document: File | null }): Observable<EmployeePassport> {
@@ -60,6 +294,16 @@ export class EmployeeCrmService {
 
   getEmployeeCatalog(catalog: EmployeeCatalogName): Observable<EmployeeCatalogOption[]> {
     return this.http.get<EmployeeCatalogOption[]>(this.catalogEndpoint(catalog));
+  }
+
+  getPositions(): Observable<EmployeeCatalogOption[]> {
+    return this.http.get<EmployeeCatalogOption[]>(`${this.employeeCatalogUrl}/positions`);
+  }
+
+  getEmployeesByPosition(positionId: string): Observable<EmployeePositionAssignment[]> {
+    return this.http.get<EmployeePositionAssignment[]>(
+      `${this.employeeCatalogUrl}/positions/${encodeURIComponent(positionId)}/employees`,
+    );
   }
 
   createEmployeeCatalogOption(
@@ -217,8 +461,36 @@ export class EmployeeCrmService {
     return this.http.get<EmployeeDirectoryResult>(`${this.baseUrl}/employees`, { params });
   }
 
+  viewEmployee(employeeId: string): Observable<EmployeeViewDetails> {
+    return this.http.get<EmployeeViewDetails>(
+      `${this.baseUrl}/employees/${encodeURIComponent(employeeId)}/view`,
+    );
+  }
+
+  deleteEmployee(employeeId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/employees/${encodeURIComponent(employeeId)}`,
+    );
+  }
+
+  exportEmployees(search: string, employmentStatus = ''): Observable<EmployeeExportRecord[]> {
+    let params = new HttpParams();
+    if (search.trim()) {
+      params = params.set('search', search.trim());
+    }
+    if (employmentStatus) {
+      params = params.set('employmentStatus', employmentStatus);
+    }
+    return this.http.get<EmployeeExportRecord[]>(
+      `${this.baseUrl}/employees/export`,
+      { params },
+    );
+  }
+
   getEmployee(employeeId: string): Observable<EmployeeProfile> {
-    return this.http.get<EmployeeProfile>(`${this.baseUrl}/employees/${employeeId}`);
+    return this.http.get<unknown>(
+      `${this.baseUrl}/employees/${encodeURIComponent(employeeId)}`,
+    ).pipe(map(employeeProfile));
   }
 
   checkEmployeeDuplicates(
@@ -240,11 +512,13 @@ export class EmployeeCrmService {
 
   createEmployee(request: CreateEmployeeRecordRequest): Observable<EmployeeProfile> {
     const formData = new FormData();
-    formData.append('fullName', request.fullName);
+    formData.append('firstName', request.firstName);
+    formData.append('lastName', request.lastName);
     formData.append('email', request.email);
     formData.append('mobileNumber', request.mobileNumber);
     formData.append('panNumber', request.panNumber);
     formData.append('aadhaarNumber', request.aadhaarNumber);
+    formData.append('positionId', request.positionId);
 
     const optionalFields = [
       ['dateOfBirth', request.dateOfBirth],
@@ -351,9 +625,14 @@ export class EmployeeCrmService {
   }
 
   getWorkExperiences(employeeId: string): Observable<EmployeeWorkExperience[]> {
-    return this.http.get<EmployeeWorkExperience[]>(
+    return this.http.get<unknown>(
       `${this.baseUrl}/employees/${employeeId}/work-experiences`,
-    );
+    ).pipe(map(value => {
+      if (!Array.isArray(value)) {
+        throw new TypeError('Employee work experience response must be an array.');
+      }
+      return value.map(employeeWorkExperience);
+    }));
   }
 
   getEmployeeDocument(employeeId: string, documentId: string): Observable<Blob> {

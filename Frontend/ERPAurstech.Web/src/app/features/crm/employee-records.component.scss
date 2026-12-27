@@ -9,23 +9,49 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
 }
 
-.records-heading h1 {
-  margin: 0.2rem 0 0;
-  font-size: var(--font-size-title);
+.records-heading-filters {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 540px;
+  align-items: flex-end;
+  gap: 0.75rem;
 }
 
-.records-heading p {
-  margin: 0.45rem 0 0;
-  color: var(--info);
+.records-status-filter {
+  display: grid;
+  min-width: 150px;
+  flex: 0 0 180px;
+  gap: 0.35rem;
+  color: var(--app-label-color);
+  font-size: var(--app-label-font-size);
+  font-weight: var(--app-label-font-weight);
 }
 
-.records-heading .records-eyebrow {
-  color: var(--info);
-  font-size: var(--font-size-sm);
-  font-weight: 800;
-  letter-spacing: 0.12em;
+.records-status-filter select {
+  width: 100%;
+  height: var(--app-control-height);
+  border: 1px solid var(--app-control-border);
+  border-radius: var(--app-control-radius);
+  padding: 0 0.75rem;
+  background: var(--app-dropdown-control-background);
+  color: var(--app-control-text);
+  font-family: var(--app-control-font);
+  font-size: var(--app-control-font-size);
+  font-weight: var(--app-control-font-weight);
+  cursor: pointer;
+}
+
+.records-status-filter select:hover {
+  border-color: var(--app-control-hover-border);
+}
+
+.records-status-filter select:focus-visible {
+  border-color: var(--app-control-focus-border);
+  outline: none;
+  box-shadow: var(--app-focus-ring);
 }
 
 .records-heading .add-employee-button {
@@ -43,11 +69,14 @@
 
 .records-search {
   display: flex;
+  min-width: 0;
+  flex: 1 1 260px;
   max-width: 460px;
+  box-sizing: border-box;
   min-height: var(--app-control-height);
   align-items: center;
   gap: 0.65rem;
-  margin: 1rem;
+  margin: 0;
   border: 1px solid var(--app-control-border);
   border-radius: var(--app-control-radius);
   padding: 0 0.75rem;
@@ -74,6 +103,7 @@
 
 .records-table-wrap table {
   width: 100%;
+  min-width: 920px;
   border-collapse: collapse;
   text-align: left;
 }
@@ -121,11 +151,13 @@
 
 .records-search {
   display: flex;
+  min-width: 0;
+  flex: 1 1 260px;
   max-width: 460px;
   min-height: var(--app-control-height);
   align-items: center;
   gap: 0.65rem;
-  margin: 1rem;
+  margin: 0;
   border: 1px solid var(--app-control-border);
   border-radius: var(--app-control-radius);
   padding: 0 0.75rem;
@@ -278,8 +310,115 @@
     align-self: flex-end;
   }
 
+  .records-heading-filters {
+    width: 100%;
+    flex: 1 1 auto;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .records-status-filter {
+    width: 100%;
+    flex: 0 0 auto;
+  }
+
+  .records-search {
+    width: 100%;
+    max-width: none;
+    flex: 0 0 auto;
+  }
+
   .records-pagination > div {
     width: 100%;
     justify-content: space-between;
+  }
+}
+
+.records-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.records-heading-actions > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--app-button-height);
+  padding: 0 1rem;
+  border-radius: var(--radius-button);
+  font-family: var(--app-control-font);
+  font-size: var(--app-button-font-size);
+  font-weight: 600;
+}
+
+.records-heading-actions .download-excel-button {
+  background: var(--brand-primary);
+  color: var(--text-on-brand);
+}
+
+.records-heading-actions .download-excel-button:hover:not(:disabled) {
+  background: var(--brand-hover);
+}
+
+.records-heading-actions .download-excel-button:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.records-heading-actions .download-excel-button:active:not(:disabled) {
+  background: var(--brand-hover);
+}
+
+.records-heading-actions mat-icon {
+  margin: 0;
+}
+
+.records-table-wrap table {
+  min-width: 820px;
+}
+
+.records-table-wrap tbody tr:hover {
+  background: var(--info-soft);
+}
+
+.employee-record-name {
+  color: var(--info);
+  font-weight: 700;
+}
+
+.records-actions-column {
+  text-align: center;
+}
+
+.records-row-actions {
+  white-space: nowrap;
+  text-align: center;
+}
+
+.records-row-actions mat-icon {
+  font-size: 19px;
+}
+
+.record-action-view {
+  color: var(--info);
+}
+
+.records-row-actions button:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.action-error {
+  min-height: auto;
+  justify-items: start;
+  padding: 0 1rem 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .records-heading-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
   }
 }

@@ -11,13 +11,14 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
@@ -53,6 +54,8 @@ import {
   StateOption,
 } from '../../core/employee-crm.models';
 import { EmployeeCrmService } from '../../core/employee-crm.service';
+import { DeleteConfirmationDialogComponent } from '../../core/delete-confirmation-dialog.component';
+import { employeeNameLengthValidator } from '../../core/employee-name.validator';
 import { EMPLOYEE_SOURCE_OPTIONS } from '../../core/employee-source-options';
 import { NotificationService } from '../../core/notification.service';
 
@@ -146,6 +149,7 @@ function validateWorkExperienceDates(control: AbstractControl): ValidationErrors
     MatCheckboxModule,
     AppDateInputComponent,
     MatFormFieldModule,
+    MatDialogModule,
     MatIconModule,
     MatInputModule,
     MatSelectModule,
@@ -153,6 +157,7 @@ function validateWorkExperienceDates(control: AbstractControl): ValidationErrors
     CustomSearchDropdownComponent,
     MatSnackBarModule,
     ReactiveFormsModule,
+    RouterLink,
   ],
   templateUrl: './employee-create.component.html',
   styleUrl: './employee-create.scss',
@@ -163,6 +168,7 @@ export class EmployeeCreateComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly notifications = inject(NotificationService);
+  private readonly dialog = inject(MatDialog);
   private readonly formBuilder = inject(FormBuilder).nonNullable;
   private readonly destroyRef = inject(DestroyRef);
   readonly saving = signal(false);
@@ -181,9 +187,11 @@ export class EmployeeCreateComponent implements OnInit {
   ] as const;
   readonly error = signal('');
   readonly catalogError = signal('');
+  readonly passportLoadWarning = signal(false);
   readonly catalogsLoading = signal(true);
   readonly countryOptions = signal<CountryOption[]>([]);
   readonly designationOptions = signal<EmployeeCatalogOption[]>([]);
+  readonly positionOptions = signal<EmployeeCatalogOption[]>([]);
   readonly departmentOptions = signal<EmployeeCatalogOption[]>([]);
   readonly qualificationOptions = signal<EmployeeCatalogOption[]>([]);
   readonly companyOptions = signal<EmployeeCatalogOption[]>([]);
@@ -205,7 +213,8 @@ export class EmployeeCreateComponent implements OnInit {
   readonly employmentTypes = ['Full-Time', 'Part-Time', 'Contract', 'Internship'];
   readonly workModes = ['Office', 'Remote', 'Hybrid'];
   readonly form = this.formBuilder.group({
-    fullName: ['', [Validators.required, Validators.maxLength(160)]],
+    firstName: ['', [Validators.required, Validators.maxLength(160)]],
+    lastName: ['', Validators.maxLength(160)],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
     mobileNumber: ['', [Validators.required, Validators.maxLength(32)]],
     panNumber: ['', [Validators.required, Validators.pattern(/^[A-Za-z]{5}\d{4}[A-Za-z]$/)]],
@@ -228,11 +237,12 @@ export class EmployeeCreateComponent implements OnInit {
       Validators.max(999.99),
     ]),
     skillIds: this.formBuilder.control<string[]>([]),
+    positionId: ['', Validators.required],
     designationId: '',
     departmentId: '',
     employeeSource: ['', Validators.maxLength(100)],
     workExperiences: this.formBuilder.array<WorkExperienceForm>([]),
-  });
+  }, { validators: [employeeNameLengthValidator] });
   private readonly stateLoadSequence: Record<AddressType, number> = {
     permanent: 0,
     present: 0,
@@ -270,9 +280,12 @@ export class EmployeeCreateComponent implements OnInit {
   isSectionComplete(section: EmployeeFormSection): boolean {
     switch (section) {
       case 'personal':
-        return this.form.controls.fullName.valid &&
+        return this.form.controls.firstName.valid &&
+          this.form.controls.lastName.valid &&
+          !this.form.hasError('employeeNameTooLong') &&
           this.form.controls.email.valid &&
           this.form.controls.mobileNumber.valid &&
+          this.form.controls.positionId.valid &&
           !this.duplicateFields().email &&
           !this.duplicateFields().mobileNumber;
       case 'address':
@@ -280,11 +293,12 @@ export class EmployeeCreateComponent implements OnInit {
           (this.form.controls.isPresentAddressSameAsPermanent.value ||
             this.form.controls.presentAddressDetails.valid);
       case 'identity':
-        return this.form.controls.panNumber.valid &&
+        return (this.isEdit() || (
+          this.form.controls.panNumber.valid &&
           this.form.controls.aadhaarNumber.valid &&
-          this.passportSectionValid() &&
           !this.duplicateFields().panNumber &&
-          !this.duplicateFields().aadhaarNumber;
+          !this.duplicateFields().aadhaarNumber
+        )) && this.passportSectionValid();
       case 'workExperience':
         return this.form.controls.workExperiences.valid;
     }
@@ -483,9 +497,12 @@ export class EmployeeCreateComponent implements OnInit {
     if (employeeId) {
       this.isEdit.set(true);
       this.employeeId.set(employeeId);
+      this.form.controls.panNumber.disable({ emitEvent: false });
+      this.form.controls.aadhaarNumber.disable({ emitEvent: false });
     }
     forkJoin({
       countries: this.crm.getCountries(),
+      positions: this.crm.getPositions(),
       designations: this.crm.getEmployeeCatalog('designations'),
       departments: this.crm.getEmployeeCatalog('departments'),
       qualifications: this.crm.getEmployeeCatalog('qualifications'),
@@ -496,6 +513,7 @@ export class EmployeeCreateComponent implements OnInit {
       .subscribe({
         next: (catalogs) => {
           this.countryOptions.set(catalogs.countries);
+          this.positionOptions.set(catalogs.positions);
           this.designationOptions.set(catalogs.designations);
           this.departmentOptions.set(catalogs.departments);
           this.qualificationOptions.set(catalogs.qualifications);
@@ -512,21 +530,28 @@ export class EmployeeCreateComponent implements OnInit {
   }
 
   private loadEmployeeForEdit(employeeId: string): void {
+    this.passportLoadWarning.set(false);
     forkJoin({
       profile: this.crm.getEmployee(employeeId),
       experiences: this.crm.getWorkExperiences(employeeId),
-      passport: this.crm.getPassport(employeeId).pipe(catchError(() => of(null))),
+      passport: this.crm.getPassport(employeeId).pipe(catchError((error: unknown) => {
+        if (!(error instanceof HttpErrorResponse && error.status === 404)) {
+          this.passportLoadWarning.set(true);
+        }
+        return of(null);
+      })),
     }).subscribe({
       next: ({ profile, experiences, passport }) => {
         this.editProfileLoaded = false;
         this.existingProfile = profile;
         this.existingDocuments.set(profile.documents ?? []);
         this.form.patchValue({
-          fullName: profile.fullName,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
           email: profile.email,
           mobileNumber: profile.mobileNumber,
-          panNumber: profile.panNumber ?? '',
-          aadhaarNumber: profile.aadhaarNumber ?? '',
+          panNumber: profile.panLastFour ? `•••• ${profile.panLastFour}` : '',
+          aadhaarNumber: profile.aadhaarLastFour ? `•••• ${profile.aadhaarLastFour}` : '',
           dateOfBirth: profile.dateOfBirth ?? '',
           gender: profile.gender ?? '',
           permanentAddressDetails: {
@@ -551,6 +576,7 @@ export class EmployeeCreateComponent implements OnInit {
           qualificationId: profile.qualificationId ?? '',
           totalExperienceYears: profile.totalExperienceYears,
           skillIds: profile.skillIds ?? [],
+          positionId: profile.positionId ?? '',
           designationId: profile.designationId ?? '',
           departmentId: profile.departmentId ?? '',
           employeeSource: profile.employeeSource ?? '',
@@ -646,7 +672,7 @@ export class EmployeeCreateComponent implements OnInit {
     const mobileNumber = this.form.controls.mobileNumber;
     const panNumber = this.form.controls.panNumber;
     const aadhaarNumber = this.form.controls.aadhaarNumber;
-    const mobileDigits = mobileNumber.value.replace(/[^0-9]/g, '');
+    const mobileDigits = String(mobileNumber.value ?? '').replace(/[^0-9]/g, '');
 
     return {
       email: email.valid && email.value.trim() ? email.value.trim() : null,
@@ -835,7 +861,9 @@ export class EmployeeCreateComponent implements OnInit {
       if (firstIncomplete) {
         this.activeSection.set(firstIncomplete.id);
       }
-      this.error.set('Complete the required fields in each section before saving.');
+      this.error.set(this.form.hasError('employeeNameTooLong')
+        ? 'First and last name must be 160 characters or fewer.'
+        : 'Complete the required fields in each section before saving.');
       return;
     }
 
@@ -863,7 +891,8 @@ export class EmployeeCreateComponent implements OnInit {
       }));
       this.saving.set(true);
       this.crm.updateEmployee(this.employeeId()!, {
-        fullName: values.fullName.trim(),
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
         dateOfBirth: values.dateOfBirth || null,
         gender: values.gender.trim() || null,
         panNumber: values.panNumber.trim().toUpperCase(),
@@ -880,6 +909,7 @@ export class EmployeeCreateComponent implements OnInit {
         cityLocation: presentAddressDetails?.city ?? permanentAddressDetails.city,
         qualificationId: values.qualificationId || null,
         skillIds: values.skillIds,
+        positionId: values.positionId,
         designationId: values.designationId || null,
         departmentId: values.departmentId || null,
         employeeSource: values.employeeSource.trim() || null,
@@ -931,7 +961,8 @@ export class EmployeeCreateComponent implements OnInit {
       return;
     }
     const request: CreateEmployeeRecordRequest = {
-      fullName: values.fullName.trim(),
+      firstName: values.firstName.trim(),
+      lastName: values.lastName.trim(),
       email: values.email.trim(),
       mobileNumber: values.mobileNumber.trim(),
       panNumber: values.panNumber.trim().toUpperCase(),
@@ -946,6 +977,7 @@ export class EmployeeCreateComponent implements OnInit {
       qualificationId: values.qualificationId || null,
       totalExperienceYears: values.totalExperienceYears,
       skillIds: values.skillIds,
+      positionId: values.positionId,
       designationId: values.designationId || null,
       departmentId: values.departmentId || null,
       employeeSource: values.employeeSource.trim(),
@@ -1192,7 +1224,25 @@ export class EmployeeCreateComponent implements OnInit {
     if (!employeeId || !this.existingPassport()) {
       return;
     }
-    this.crm.deletePassport(employeeId).subscribe({
+    const employeeName = `${this.form.controls.firstName.value} ${this.form.controls.lastName.value}`.trim();
+    this.dialog.open(DeleteConfirmationDialogComponent, {
+      width: 'min(440px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      panelClass: 'app-delete-confirmation-panel',
+      data: {
+        title: 'Delete Passport Details?',
+        question: 'Are you sure you want to delete these passport details?',
+        recordName: employeeName,
+        impact: "'s passport details will be removed from Employee Management.",
+      },
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed === true) this.performDeletePassportDetails(employeeId);
+    });
+  }
+
+  private performDeletePassportDetails(employeeId: string): void {
+    this.crm.deletePassport(employeeId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.existingPassport.set(null);
         this.form.patchValue({
@@ -1207,7 +1257,11 @@ export class EmployeeCreateComponent implements OnInit {
         this.passportDocument.set(null);
         this.notifications.success('Passport details deleted.');
       },
-      error: () => this.error.set('Passport details could not be deleted.'),
+      error: () => {
+        const message = 'Passport details could not be deleted.';
+        this.error.set(message);
+        this.notifications.error(message);
+      },
     });
   }
 

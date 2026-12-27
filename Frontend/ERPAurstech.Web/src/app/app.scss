@@ -1356,3 +1356,14 @@ button.sidebar-link {
     display: inline-flex;
   }
 }
+
+.portal-shell .main-content:has(.approvers-page) {
+  width: calc(100% - 3rem);
+  max-width: none;
+}
+
+@media (max-width: 720px) {
+  .portal-shell .main-content:has(.approvers-page) {
+    width: calc(100% - 2rem);
+  }
+}

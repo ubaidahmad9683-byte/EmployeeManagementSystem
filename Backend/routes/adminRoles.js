@@ -6,7 +6,7 @@ const router = express.Router();
 router.use(authenticateJwt, authorizeRoles("Super Admin"));
 router.get("/", c.listAdminRoles);
 router.get("/:roleId", c.getById("AspNetRoles", "Id"));
-router.post("/", c.insert("AspNetRoles"));
+router.post("/", c.createAdminRole);
 router.put("/:roleId", c.update("AspNetRoles", "Id"));
 router.delete("/:roleId", c.remove("AspNetRoles", "Id"));
 module.exports = router;

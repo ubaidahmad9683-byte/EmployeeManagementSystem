@@ -27,6 +27,39 @@ test("employee catalog list uses parameterless mysql execute", async () => {
   } finally { pool.execute = original; }
 });
 
+test("active position list returns position IDs and names", async () => {
+  const original = pool.execute;
+  pool.execute = async (sql) => {
+    assert.match(sql, /PositionId AS id, PositionName AS name/);
+    assert.match(sql, /IsActive = 1/);
+    return [[{ id: "position-manager", name: "Manager" }]];
+  };
+  try {
+    const res = response();
+    await c.positionsList({}, res, (error) => { throw error; });
+    assert.deepEqual(res.body, [{ id: "position-manager", name: "Manager" }]);
+  } finally { pool.execute = original; }
+});
+
+test("employees by position use the requested PositionId", async () => {
+  const original = pool.execute;
+  pool.execute = async (sql, params = []) => {
+    if (sql.includes("FROM `Positions`")) return [[{ PositionId: params[0] }]];
+    assert.match(sql, /WHERE PositionId = \?/);
+    assert.deepEqual(params, ["position-manager"]);
+    return [[{ employeeId: "employee-1", employeeCode: "EMP-1", employeeName: "Manager" }]];
+  };
+  try {
+    const res = response();
+    await c.employeesByPosition(
+      { params: { positionId: "position-manager" } },
+      res,
+      (error) => { throw error; },
+    );
+    assert.equal(res.body[0].employeeId, "employee-1");
+  } finally { pool.execute = original; }
+});
+
 test("employee catalog create parameterizes identifier and name", async () => {
   const original = pool.execute;
   pool.execute = async (sql, params) => {

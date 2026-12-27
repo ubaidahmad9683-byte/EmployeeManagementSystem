@@ -16,6 +16,7 @@ router.use("/v1/admin", require("./adminBrsWorkflows"));
 router.use("/v1/admin/client-management", require("./adminClientManagement"));
 router.use("/v1/admin/clients", require("./adminClients"));
 router.use("/v1/admin/reports", require("./adminReports"));
+router.use("/v1/admin", require("./adminProjects"));
 router.use("/v1/admin", require("./adminOperations"));
 router.use(require("./clientControllers"));
 router.use("/v1/employee-catalogs", require("./employeeModules"));

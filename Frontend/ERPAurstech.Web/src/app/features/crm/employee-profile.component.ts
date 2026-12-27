@@ -46,6 +46,7 @@ import {
   UpdateEmployeeProfileRequest,
 } from '../../core/employee-crm.models';
 import { EmployeeCrmService } from '../../core/employee-crm.service';
+import { employeeNameLengthValidator } from '../../core/employee-name.validator';
 import { NotificationService } from '../../core/notification.service';
 import { EMPLOYEE_SOURCE_OPTIONS } from '../../core/employee-source-options';
 import { EmployeeWorkExperienceComponent } from './employee-work-experience.component';
@@ -146,6 +147,7 @@ export class EmployeeProfileComponent implements OnInit {
   readonly catalogsLoading = signal(true);
   readonly countryOptions = signal<CountryOption[]>([]);
   readonly designationOptions = signal<EmployeeCatalogOption[]>([]);
+  readonly positionOptions = signal<EmployeeCatalogOption[]>([]);
   readonly departmentOptions = signal<EmployeeCatalogOption[]>([]);
   readonly qualificationOptions = signal<EmployeeCatalogOption[]>([]);
   readonly skillOptions = signal<EmployeeCatalogOption[]>([]);
@@ -168,7 +170,8 @@ export class EmployeeProfileComponent implements OnInit {
   private lastDuplicateCheckRequest = EMPTY_DUPLICATE_REQUEST;
 
   readonly form = this.formBuilder.group({
-    fullName: ['', [Validators.required, Validators.maxLength(160)]],
+    firstName: ['', [Validators.required, Validators.maxLength(160)]],
+    lastName: ['', Validators.maxLength(160)],
     dateOfBirth: '',
     gender: ['', Validators.maxLength(30)],
     panNumber: ['', [Validators.required, Validators.pattern(/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/)]],
@@ -188,13 +191,14 @@ export class EmployeeProfileComponent implements OnInit {
     totalExperienceYears: this.formBuilder.control<number | null>(null, Validators.min(0)),
     qualificationId: '',
     skillIds: this.formBuilder.control<string[]>([]),
+    positionId: ['', Validators.required],
     designationId: '',
     departmentId: '',
     employeeSource: ['', Validators.maxLength(100)],
     employmentStatus: ['', Validators.required],
     registrationStatus: ['', Validators.required],
     joiningDate: '',
-  });
+  }, { validators: [employeeNameLengthValidator] });
 
   ngOnInit(): void {
     this.monitorDuplicateFields();
@@ -219,7 +223,8 @@ export class EmployeeProfileComponent implements OnInit {
               : null,
           );
           this.form.patchValue({
-            fullName: employee.fullName,
+            firstName: employee.firstName,
+            lastName: employee.lastName,
             dateOfBirth: employee.dateOfBirth ?? '',
             gender: employee.gender ?? '',
             mobileNumber: employee.mobileNumber,
@@ -230,6 +235,7 @@ export class EmployeeProfileComponent implements OnInit {
             totalExperienceYears: employee.totalExperienceYears,
             qualificationId: employee.qualificationId ?? '',
             skillIds: employee.skillIds ?? [],
+            positionId: employee.positionId ?? '',
             designationId: employee.designationId ?? '',
             departmentId: employee.departmentId ?? '',
             employeeSource: employee.employeeSource ?? '',
@@ -379,7 +385,8 @@ export class EmployeeProfileComponent implements OnInit {
     switch (section) {
       case 'personal':
         return [
-          this.form.controls.fullName,
+          this.form.controls.firstName,
+          this.form.controls.lastName,
           this.form.controls.dateOfBirth,
           this.form.controls.gender,
           this.form.controls.mobileNumber,
@@ -387,6 +394,7 @@ export class EmployeeProfileComponent implements OnInit {
           this.form.controls.totalExperienceYears,
           this.form.controls.qualificationId,
           this.form.controls.skillIds,
+          this.form.controls.positionId,
           this.form.controls.designationId,
           this.form.controls.departmentId,
           this.form.controls.employeeSource,
@@ -394,6 +402,7 @@ export class EmployeeProfileComponent implements OnInit {
           this.form.controls.registrationStatus,
           this.form.controls.joiningDate,
         ].every(control => control.valid) &&
+          !this.form.hasError('employeeNameTooLong') &&
           !this.duplicateFields().email &&
           !this.duplicateFields().mobileNumber;
       case 'address':
@@ -588,6 +597,7 @@ export class EmployeeProfileComponent implements OnInit {
   private loadCatalogs(): void {
     forkJoin({
       countries: this.crm.getCountries(),
+      positions: this.crm.getPositions(),
       designations: this.crm.getEmployeeCatalog('designations'),
       departments: this.crm.getEmployeeCatalog('departments'),
       qualifications: this.crm.getEmployeeCatalog('qualifications'),
@@ -597,6 +607,7 @@ export class EmployeeProfileComponent implements OnInit {
       .subscribe({
         next: (catalogs) => {
           this.countryOptions.set(catalogs.countries);
+          this.positionOptions.set(catalogs.positions);
           this.designationOptions.set(catalogs.designations);
           this.departmentOptions.set(catalogs.departments);
           this.qualificationOptions.set(catalogs.qualifications);
@@ -672,7 +683,9 @@ export class EmployeeProfileComponent implements OnInit {
       if (firstIncomplete) {
         this.activeSection.set(firstIncomplete.id);
       }
-      this.error.set('Complete the required fields in each section before saving.');
+      this.error.set(this.form.hasError('employeeNameTooLong')
+        ? 'First and last name must be 160 characters or fewer.'
+        : 'Complete the required fields in each section before saving.');
       return;
     }
 
@@ -697,6 +710,7 @@ export class EmployeeProfileComponent implements OnInit {
       cityLocation: presentAddressForLegacy.city,
       qualificationId: values.qualificationId || null,
       skillIds: values.skillIds,
+      positionId: values.positionId,
       designationId: values.designationId || null,
       departmentId: values.departmentId || null,
       employeeSource: values.employeeSource.trim() || null,

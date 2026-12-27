@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { BillingInvoicingService } from '../../core/billing-invoicing.service';
+import { ClientApprovalApplication } from '../../core/client-approvals.models';
 import { ClientApprovalsService } from '../../core/client-approvals.service';
 import { EmployeeCrmService } from '../../core/employee-crm.service';
 import { DashboardComponent } from './dashboard.component';
@@ -59,7 +60,7 @@ describe('DashboardComponent', () => {
         status: 'Partially Paid',
       }],
       page: 1,
-      pageSize: 10,
+      pageSize: 100,
       totalCount: 1,
     })),
   };
@@ -68,6 +69,8 @@ describe('DashboardComponent', () => {
       items: [{
         id: 'employee-1',
         employeeCode: 'E1001',
+        firstName: 'Sam',
+        lastName: 'Taylor',
         fullName: 'Sam Taylor',
         email: 'sam@example.com',
         mobileNumber: '1234567890',
@@ -199,14 +202,14 @@ describe('DashboardComponent', () => {
       sortDescending: true,
     });
     metricButtons[1].click();
-    expect(employeeCrmApi.searchEmployees).toHaveBeenCalledWith('', '', 1, 10);
+    expect(employeeCrmApi.searchEmployees).toHaveBeenCalledWith('', '', 1, 100);
     metricButtons[2].click();
-    expect(billingApi.getInvoices).toHaveBeenCalledWith(1, 10, '', '', '', 'invoiceDate');
+    expect(billingApi.getInvoices).toHaveBeenCalledWith(1, 100, '', '', '', 'invoiceDate');
     expect(billingApi.getInvoices).toHaveBeenCalledTimes(2);
     metricButtons[3].click();
     expect(billingApi.getInvoices).toHaveBeenCalledTimes(3);
     metricButtons[4].click();
-    expect(billingApi.getOutstanding).toHaveBeenCalledWith(1, 10, '');
+    expect(billingApi.getOutstanding).toHaveBeenCalledWith(1, 100, '');
     expect(openDialog).toHaveBeenCalledTimes(5);
     expect(fixture.nativeElement.querySelectorAll('.quick-access-item')).toHaveLength(8);
     expect(text).toContain('Revenue');
@@ -231,5 +234,63 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.revenue-month-labels span')).toHaveLength(12);
     http.verify();
+  });
+
+  it('combines client search and filters and resets pagination when criteria change', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    const component = fixture.componentInstance;
+    const createClient = (
+      clientId: string,
+      companyName: string,
+      registrationStatus: string,
+      registeredAt: string,
+    ): ClientApprovalApplication => ({
+      clientId,
+      clientCode: clientId.toUpperCase(),
+      companyName,
+      contactPersonName: 'Alex Morgan',
+      mobileNumber: '1234567890',
+      email: 'alex@example.com',
+      companyAddress: '100 Market Street',
+      gstNumber: null,
+      businessCategory: 'Business services',
+      registrationStatus,
+      registeredAt,
+      updatedAt: null,
+      assignedReviewerUserId: null,
+      assignedReviewerName: null,
+      assignedReviewerEmail: null,
+      documents: [],
+    });
+
+    component.totalClients.set([
+      createClient('client-1', 'Northstar Services', 'Approved', '2026-12-20'),
+      createClient('client-2', 'Northstar Logistics', 'Pending', '2026-12-18'),
+      createClient('client-3', 'Other Services', 'Approved', '2026-11-20'),
+    ]);
+    component.totalClientsPage.set(2);
+    component.setTotalClientsStatusFilter('Approved');
+    expect(component.totalClientsPage()).toBe(1);
+
+    component.totalClientsPage.set(2);
+    component.setTotalClientsDateFrom('2026-12-01');
+    expect(component.totalClientsPage()).toBe(1);
+
+    component.setTotalClientsSearch('northstar');
+    expect(component.filteredTotalClients().map(client => client.clientId)).toEqual(['client-1']);
+    expect(component.visibleTotalClients().map(client => client.clientId)).toEqual(['client-1']);
+    fixture.destroy();
+  });
+
+  it('changes the page size and returns pagination to the first page', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    const component = fixture.componentInstance;
+    component.totalEmployeesPage.set(2);
+
+    component.setTotalEmployeesPageSize(25);
+
+    expect(component.totalEmployeesPageSize()).toBe(25);
+    expect(component.totalEmployeesPage()).toBe(1);
+    fixture.destroy();
   });
 });

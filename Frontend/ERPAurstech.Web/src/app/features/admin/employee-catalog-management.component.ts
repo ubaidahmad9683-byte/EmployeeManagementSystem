@@ -3,6 +3,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -11,6 +12,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { finalize } from 'rxjs';
 import { EmployeeCatalogName, EmployeeCatalogOption } from '../../core/employee-crm.models';
 import { EmployeeCrmService } from '../../core/employee-crm.service';
+import { DeleteConfirmationDialogComponent } from '../../core/delete-confirmation-dialog.component';
 import { NotificationService } from '../../core/notification.service';
 
 interface EmployeeCatalogTab {
@@ -25,6 +27,7 @@ interface EmployeeCatalogTab {
   standalone: true,
   imports: [
     MatButtonModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -38,6 +41,7 @@ interface EmployeeCatalogTab {
 export class EmployeeCatalogManagementComponent implements OnInit {
   private readonly crm = inject(EmployeeCrmService);
   private readonly notifications = inject(NotificationService);
+  private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
   private readonly formBuilder = inject(FormBuilder).nonNullable;
   private loadSequence = 0;
@@ -57,7 +61,6 @@ export class EmployeeCatalogManagementComponent implements OnInit {
   readonly error = signal('');
   readonly editorOpen = signal(false);
   readonly editingId = signal<string | null>(null);
-  readonly pendingDeleteId = signal<string | null>(null);
   readonly form = this.formBuilder.group({
     name: ['', [Validators.required, Validators.maxLength(200)]],
   });
@@ -73,7 +76,6 @@ export class EmployeeCatalogManagementComponent implements OnInit {
 
     this.selectedIndex.set(index);
     this.editorOpen.set(false);
-    this.pendingDeleteId.set(null);
     this.error.set('');
     this.loadOptions();
   }
@@ -82,14 +84,12 @@ export class EmployeeCatalogManagementComponent implements OnInit {
     this.editingId.set(null);
     this.form.reset({ name: '' });
     this.editorOpen.set(true);
-    this.pendingDeleteId.set(null);
   }
 
   startEdit(item: EmployeeCatalogOption): void {
     this.editingId.set(item.id);
     this.form.reset({ name: item.name });
     this.editorOpen.set(true);
-    this.pendingDeleteId.set(null);
   }
 
   cancelEditor(): void {
@@ -139,15 +139,25 @@ export class EmployeeCatalogManagementComponent implements OnInit {
   }
 
   confirmDelete(item: EmployeeCatalogOption): void {
-    this.pendingDeleteId.set(item.id);
     this.editorOpen.set(false);
+    const catalog = this.selectedCatalog();
+    this.dialog.open(DeleteConfirmationDialogComponent, {
+      width: 'min(440px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      panelClass: 'app-delete-confirmation-panel',
+      data: {
+        title: `Delete ${catalog.singular}?`,
+        question: `Are you sure you want to delete this ${catalog.singular.toLowerCase()}?`,
+        recordName: item.name,
+        impact: 'will be removed from Employee Catalogs.',
+      },
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed === true) this.deleteOption(item);
+    });
   }
 
-  cancelDelete(): void {
-    this.pendingDeleteId.set(null);
-  }
-
-  deleteOption(item: EmployeeCatalogOption): void {
+  private deleteOption(item: EmployeeCatalogOption): void {
     const catalog = this.selectedCatalog();
     this.error.set('');
     this.saving.set(true);
@@ -159,12 +169,13 @@ export class EmployeeCatalogManagementComponent implements OnInit {
       )
       .subscribe({
         next: () => {
-          this.pendingDeleteId.set(null);
           this.notifications.success(`${catalog.singular} deleted successfully.`, 3000);
           this.loadOptions();
         },
         error: (error: HttpErrorResponse) => {
-          this.error.set(this.mutationError(error, catalog.singular));
+          const message = this.mutationError(error, catalog.singular);
+          this.error.set(message);
+          this.notifications.error(message);
         },
       });
   }

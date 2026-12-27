@@ -23,20 +23,26 @@ export class ApproversService {
     );
   }
 
-  getEligibleEmployees(): Observable<ApproverEmployee[]> {
+  getActiveEmployees(): Observable<ApproverEmployee[]> {
     return this.http.get<{ employees?: ApproverEmployee[] } | ApproverEmployee[]>(`${this.baseUrl}/employees`).pipe(
       map(result => Array.isArray(result) ? result : (result.employees ?? [])),
     );
   }
 
-  createApprover(employeeCode: string): Observable<Approver> {
-    return this.http.post<Approver>(this.baseUrl, { employeeCode });
+  getEmployeeAccounts(): Observable<ApproverEmployee[]> {
+    return this.http.get<{ employees?: ApproverEmployee[] }>(this.baseUrl).pipe(
+      map(result => result.employees ?? []),
+    );
   }
 
-  updateApprover(currentApproverId: string, employeeCode: string): Observable<Approver> {
+  createApprover(employeeId: string): Observable<Approver> {
+    return this.http.post<Approver>(this.baseUrl, { employeeId });
+  }
+
+  updateApprover(currentApproverId: string, employeeId: string): Observable<Approver> {
     return this.http.put<Approver>(
       `${this.baseUrl}/${encodeURIComponent(currentApproverId)}`,
-      { employeeCode },
+      { employeeId },
     );
   }
 

@@ -31,6 +31,28 @@ module.exports.catalogGetAll = (req, res, next) => {
   if (!table) return problem(res, 404, "Catalog not found.");
   return catalogList(table, req, res, next);
 };
+module.exports.positionsList = async (req, res, next) => {
+  try {
+    const [rows] = await pool.execute(
+      "SELECT PositionId AS id, PositionName AS name FROM `Positions` WHERE IsActive = 1 ORDER BY PositionName",
+    );
+    res.json(rows);
+  } catch (error) { next(error); }
+};
+module.exports.employeesByPosition = async (req, res, next) => {
+  try {
+    const [positions] = await pool.execute(
+      "SELECT PositionId FROM `Positions` WHERE PositionId = ? LIMIT 1",
+      [req.params.positionId],
+    );
+    if (!positions.length) return problem(res, 404, "Position not found.");
+    const [rows] = await pool.execute(
+      "SELECT Id AS employeeId, EmployeeCode AS employeeCode, FullName AS employeeName, EmploymentStatus AS employmentStatus FROM `Employees` WHERE PositionId = ? ORDER BY FullName",
+      [req.params.positionId],
+    );
+    res.json(rows);
+  } catch (error) { next(error); }
+};
 module.exports.catalogGetById = async (req, res, next) => {
   const table = catalogTables[String(req.params.catalog).toLowerCase()];
   if (!table) return problem(res, 404, "Catalog not found.");

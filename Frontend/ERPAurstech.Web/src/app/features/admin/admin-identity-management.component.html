@@ -73,9 +73,9 @@
                   <ng-container matColumnDef="actions">
                     <th mat-header-cell *matHeaderCellDef aria-label="Actions"></th>
                     <td mat-cell *matCellDef="let user" class="row-actions">
-                      <button mat-icon-button type="button" aria-label="Edit user"
+                      <button mat-button class="btn btn-primary" type="button" aria-label="Edit user"
                         (click)="openUserDialog(user)">
-                        <mat-icon>edit</mat-icon>
+                        <mat-icon aria-hidden="true">edit</mat-icon>Edit
                       </button>
                     </td>
                   </ng-container>
@@ -128,14 +128,14 @@
                   <th mat-header-cell *matHeaderCellDef>Actions</th>
                   <td mat-cell *matCellDef="let role" class="row-actions">
                     @if (!role.isBuiltIn) {
-                      <button mat-icon-button type="button" aria-label="Rename role"
+                      <button mat-button class="btn btn-primary" type="button" aria-label="Edit role"
                         (click)="openRoleDialog(role)">
-                        <mat-icon>edit</mat-icon>
+                        <mat-icon aria-hidden="true">edit</mat-icon>Edit
                       </button>
-                      <button mat-icon-button type="button" aria-label="Delete role"
+                      <button mat-button class="btn btn-danger" type="button" aria-label="Delete role"
                         [disabled]="role.assignedUserCount > 0"
                         (click)="deleteRole(role)">
-                        <mat-icon>delete</mat-icon>
+                        <mat-icon aria-hidden="true">delete</mat-icon>Delete
                       </button>
                     }
                   </td>

@@ -296,7 +296,7 @@
 }
 
 .personal-form-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.35rem 0.75rem;
   margin-top: 0;
 }
@@ -386,6 +386,10 @@
 .work-experience-section .section-title {
   margin: 0;
   padding: 0;
+  background: transparent;
+}
+
+.work-experience-section > .editor-heading .section-title {
   background: transparent;
 }
 
@@ -687,7 +691,7 @@
 .employee-page.create-page {
   max-width: 1380px;
   border-radius: 0;
-  background: var(--info-soft);
+  background: var(--app-canvas);
   padding: 16px 20px 24px;
   font-family: Arial, Helvetica, sans-serif;
   color: var(--info);
@@ -721,7 +725,7 @@
   margin: 0 -18px 18px;
   border-radius: 8px 8px 0 0;
   padding: 8px 16px;
-  background: var(--info);
+  background: linear-gradient(110deg, var(--app-primary-dark), var(--app-primary));
   font-size: var(--font-size-tab);
 }
 
@@ -741,7 +745,7 @@
   min-height: 38px;
   margin-bottom: 10px;
   border-radius: 6px;
-  background: var(--info);
+  background: linear-gradient(110deg, var(--app-primary-dark), var(--app-primary));
   padding: 7px 12px;
   font-size: var(--font-size-body);
   font-weight: 800;
@@ -780,13 +784,27 @@
 }
 
 .personal-form-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--app-space-2) var(--app-space-3);
   align-items: stretch;
 }
 
-.personal-form-grid mat-form-field:nth-child(n+7) {
+.personal-form-grid mat-form-field:nth-child(n+7):not(.position-field):not(.qualification-field) {
   display: none;
+}
+
+.personal-form-grid > .first-name-field,
+.personal-form-grid > .last-name-field,
+.personal-form-grid > .email-field,
+.personal-form-grid > .mobile-number-field {
+  grid-column: span 3;
+}
+
+.personal-form-grid > .date-of-birth-field,
+.personal-form-grid > .gender-field,
+.personal-form-grid > .position-field,
+.personal-form-grid > .qualification-field {
+  grid-column: span 3;
 }
 
 .personal-form-grid mat-form-field,
@@ -804,52 +822,6 @@
 
 .personal-form-grid app-date-input {
   --app-control-height: var(--app-button-height);
-}
-
-.gender-field {
-  min-width: 0;
-  min-height: var(--app-control-height);
-  height: auto;
-  margin: 0;
-  border: 0;
-  padding: 0;
-  align-self: start;
-}
-
-.gender-field legend {
-  margin: 0 0 var(--app-space-1);
-  color: var(--app-label-color);
-  font-size: var(--app-label-font-size);
-  font-weight: var(--app-label-font-weight);
-  line-height: 1.2;
-}
-
-.gender-field legend span {
-  color: var(--danger-text);
-}
-
-.gender-options {
-  display: flex;
-  min-height: var(--app-control-height);
-  align-items: center;
-  gap: var(--app-space-4);
-  white-space: nowrap;
-}
-
-.gender-options label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--app-space-1);
-  color: var(--app-control-text);
-  font-size: var(--app-control-font-size);
-  cursor: pointer;
-}
-
-.gender-options input {
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  accent-color: var(--brand-primary);
 }
 
 .address-grid mat-form-field,
@@ -1093,7 +1065,7 @@
   min-height: 42px;
   margin: 0 -12px 10px;
   border-radius: 6px 6px 0 0;
-  background: var(--info);
+  background: linear-gradient(110deg, var(--app-primary-dark), var(--app-primary));
   padding: 6px 10px 6px 12px;
 }
 
@@ -1118,11 +1090,11 @@
   grid-template-columns: repeat(5, minmax(0, 1fr)) 90px;
   min-height: 34px;
   align-items: center;
-  border: 1px solid var(--info-border);
+  border: 1px solid var(--brand-border);
   border-bottom: 0;
   border-radius: 6px 6px 0 0;
-  background: var(--info-soft);
-  color: var(--info);
+  background: linear-gradient(110deg, var(--app-primary-dark), var(--app-primary));
+  color: var(--text-on-brand);
   font-size: var(--font-size-sm);
   font-weight: 800;
   text-align: center;
@@ -1354,7 +1326,7 @@
   }
 
   .personal-form-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .details-columns {
@@ -1477,5 +1449,28 @@
   .address-section .address-grid mat-form-field:nth-child(8),
   .present-address-section .address-grid mat-form-field:nth-child(8) {
     grid-column: span 12;
+  }
+}
+
+@media (max-width: 800px) {
+  .employee-page .personal-form-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .employee-page .personal-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .personal-form-grid > .first-name-field,
+  .personal-form-grid > .last-name-field,
+  .personal-form-grid > .email-field,
+  .personal-form-grid > .mobile-number-field,
+  .personal-form-grid > .date-of-birth-field,
+  .personal-form-grid > .gender-field,
+  .personal-form-grid > .position-field,
+  .personal-form-grid > .qualification-field {
+    grid-column: span 1;
   }
 }

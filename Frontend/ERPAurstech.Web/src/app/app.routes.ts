@@ -226,6 +226,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'project-management',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./features/admin/project-management.component').then(
+        (module) => module.ProjectManagementComponent,
+      ),
+  },
+  {
     path: 'billing-invoicing',
     canActivate: [adminGuard],
     loadComponent: () =>

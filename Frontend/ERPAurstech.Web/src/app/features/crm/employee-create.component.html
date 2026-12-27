@@ -1,9 +1,17 @@
 <section class="employee-page create-page" aria-labelledby="create-title">
+      @if (isEdit()) {
+        <a class="back-link" routerLink="/crm/employees" aria-label="Back to employee records">
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>Employee records
+        </a>
+      }
       @if (error()) {
         <div class="profile-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div>
       }
       @if (catalogError()) {
         <div class="profile-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ catalogError() }}</span></div>
+      }
+      @if (passportLoadWarning()) {
+        <div class="profile-check-status" role="status">Passport details could not be loaded. You can continue editing the employee profile.</div>
       }
       @if (duplicateChecking()) {
         <div class="profile-check-status" role="status">Checking email, mobile, PAN, and Aadhaar for duplicates...</div>
@@ -36,61 +44,75 @@
                   }
                 </aside>
                 <div class="form-grid personal-form-grid">
-              <mat-form-field appearance="outline">
-                <mat-label>Full name</mat-label>
-                <input matInput formControlName="fullName" autocomplete="name" required />
-                @if (form.controls.fullName.hasError('required') && form.controls.fullName.touched) {
-                  <mat-error>Name is required.</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Email address</mat-label>
-                <input matInput type="email" formControlName="email" autocomplete="email" required />
-                @if (form.controls.email.hasError('required') && form.controls.email.touched) {
-                  <mat-error>Email is required.</mat-error>
-                } @else if (form.controls.email.hasError('email')) {
-                  <mat-error>Enter a valid email address.</mat-error>
-                } @else if (duplicateFields().email) {
-                  <mat-error>This email address is already in use.</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Mobile number</mat-label>
-                <input matInput formControlName="mobileNumber" autocomplete="tel" required />
-                @if (form.controls.mobileNumber.hasError('required') && form.controls.mobileNumber.touched) {
-                  <mat-error>Mobile number is required.</mat-error>
-                } @else if (duplicateFields().mobileNumber) {
-                  <mat-error>This mobile number is already in use.</mat-error>
-                }
-              </mat-form-field>
-              <app-date-input label="Date of birth" formControlName="dateOfBirth" />
-              <fieldset class="gender-field" aria-label="Gender">
-                <legend>Gender <span aria-hidden="true">*</span></legend>
-                <div class="gender-options">
-                  @for (gender of ['Male', 'Female', 'Other']; track gender) {
-                    <label>
-                      <input
-                        type="radio"
-                        formControlName="gender"
-                        [value]="gender"
-                      />
-                      <span>{{ gender }}</span>
-                    </label>
-                  }
-                </div>
-              </fieldset>
-              <mat-form-field appearance="outline">
-                <mat-label>Qualification</mat-label>
-                <mat-select formControlName="qualificationId">
-                  <mat-option value="">Not specified</mat-option>
-                  @for (option of qualificationOptions(); track option.id) {
-                    <mat-option [value]="option.id">{{ option.name }}</mat-option>
-                  }
-                  @if (!qualificationOptions().length && !catalogsLoading()) {
-                    <mat-option disabled>No qualifications configured</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
+                  <mat-form-field appearance="outline" class="first-name-field">
+                    <mat-label>First Name</mat-label>
+                    <input matInput formControlName="firstName" autocomplete="given-name" required />
+                    @if (form.controls.firstName.hasError('required') && form.controls.firstName.touched) {
+                      <mat-error>First name is required.</mat-error>
+                    }
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="last-name-field">
+                    <mat-label>Last Name</mat-label>
+                    <input matInput formControlName="lastName" autocomplete="family-name" />
+                    @if (form.hasError('employeeNameTooLong') && (form.controls.firstName.touched || form.controls.lastName.touched)) {
+                      <mat-error>First and last name must be 160 characters or fewer.</mat-error>
+                    }
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="email-field">
+                    <mat-label>Email ID</mat-label>
+                    <input matInput type="email" formControlName="email" autocomplete="email" required />
+                    @if (form.controls.email.hasError('required') && form.controls.email.touched) {
+                      <mat-error>Email is required.</mat-error>
+                    } @else if (form.controls.email.hasError('email')) {
+                      <mat-error>Enter a valid email address.</mat-error>
+                    } @else if (duplicateFields().email) {
+                      <mat-error>This email address is already in use.</mat-error>
+                    }
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="mobile-number-field">
+                    <mat-label>Mobile Number</mat-label>
+                    <input matInput formControlName="mobileNumber" autocomplete="tel" required />
+                    @if (form.controls.mobileNumber.hasError('required') && form.controls.mobileNumber.touched) {
+                      <mat-error>Mobile number is required.</mat-error>
+                    } @else if (duplicateFields().mobileNumber) {
+                      <mat-error>This mobile number is already in use.</mat-error>
+                    }
+                  </mat-form-field>
+                  <app-date-input class="date-of-birth-field" label="Date of Birth" labelAbove formControlName="dateOfBirth" />
+                  <app-custom-search-dropdown
+                    class="gender-field"
+                    label="Gender"
+                    placeholder="Select Gender"
+                    [options]="['Male', 'Female', 'Other']"
+                    formControlName="gender"
+                  />
+                  <mat-form-field appearance="outline" class="position-field">
+                    <mat-label>Position</mat-label>
+                    <mat-select formControlName="positionId" required>
+                      <mat-option value="">Select position</mat-option>
+                      @for (option of positionOptions(); track option.id) {
+                        <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                      }
+                      @if (!positionOptions().length && !catalogsLoading()) {
+                        <mat-option disabled>No active positions configured</mat-option>
+                      }
+                    </mat-select>
+                    @if (form.controls.positionId.hasError('required') && form.controls.positionId.touched) {
+                      <mat-error>Select an employee position.</mat-error>
+                    }
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="qualification-field">
+                    <mat-label>Qualification</mat-label>
+                    <mat-select formControlName="qualificationId">
+                      <mat-option value="">Not specified</mat-option>
+                      @for (option of qualificationOptions(); track option.id) {
+                        <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                      }
+                      @if (!qualificationOptions().length && !catalogsLoading()) {
+                        <mat-option disabled>No qualifications configured</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
               <mat-form-field appearance="outline">
                 <mat-label>Total experience (years)</mat-label>
                 <input matInput type="number" min="0" max="999.99" step="0.1" formControlName="totalExperienceYears" />
@@ -299,8 +321,8 @@
                 <div class="identity-form-grid">
                 <mat-form-field appearance="outline">
                   <mat-label>Aadhaar Number</mat-label>
-                 <input matInput formControlName="aadhaarNumber" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12" required />
-                  <mat-hint>12 digits; do not include spaces.</mat-hint>
+                 <input matInput formControlName="aadhaarNumber" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12" [required]="!isEdit()" />
+                  <mat-hint>{{ isEdit() ? 'Masked for privacy; the saved value is retained.' : '12 digits; do not include spaces.' }}</mat-hint>
                   @if (form.controls.aadhaarNumber.hasError('required') && form.controls.aadhaarNumber.touched) {
                     <mat-error>Aadhaar card number is required.</mat-error>
                   } @else if (form.controls.aadhaarNumber.hasError('pattern')) {
@@ -311,8 +333,8 @@
                 </mat-form-field>
                 <mat-form-field appearance="outline">
                   <mat-label>PAN Number</mat-label>
-                  <input matInput formControlName="panNumber" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" required />
-                  <mat-hint>10-character PAN</mat-hint>
+                  <input matInput formControlName="panNumber" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" [required]="!isEdit()" />
+                  <mat-hint>{{ isEdit() ? 'Masked for privacy; the saved value is retained.' : '10-character PAN' }}</mat-hint>
                   @if (form.controls.panNumber.hasError('required') && form.controls.panNumber.touched) {
                     <mat-error>PAN card number is required.</mat-error>
                   } @else if (form.controls.panNumber.hasError('pattern')) {
@@ -349,7 +371,7 @@
                 <div class="passport-details-section">
                   <h2 class="section-title"><mat-icon aria-hidden="true">badge</mat-icon>Passport Details</h2>
                   @if (isEdit() && existingPassport()) {
-                    <button type="button" mat-stroked-button color="warn" (click)="deletePassportDetails()">
+                    <button type="button" mat-stroked-button class="btn btn-danger" (click)="deletePassportDetails()">
                       <mat-icon aria-hidden="true">delete</mat-icon>Delete Passport Details
                     </button>
                   }
@@ -587,8 +609,9 @@
                 <mat-icon aria-hidden="true">restart_alt</mat-icon>
                 {{ isEdit() ? 'Cancel' : 'Reset' }}
               </button>
-              <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
-                <mat-icon aria-hidden="true">check</mat-icon>
+              <button mat-flat-button color="primary" type="submit" [disabled]="saving()"
+                [class.btn]="isEdit()" [class.btn-primary]="isEdit()">
+                <mat-icon aria-hidden="true">{{ isEdit() ? 'edit' : 'check' }}</mat-icon>
                 {{ saving() ? (isEdit() ? 'Updating...' : 'Saving...') : (isEdit() ? 'Update Employee' : 'Save Employee') }}
               </button>
             </div>

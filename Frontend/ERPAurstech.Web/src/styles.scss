@@ -7,6 +7,54 @@
   box-shadow: var(--shadow-modal);
 }
 
+.performance-editor-dialog .mat-mdc-dialog-surface {
+  max-height: 92vh;
+  overflow: hidden;
+}
+
+.performance-review-dialog .mat-mdc-dialog-surface {
+  height: 100%;
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 96vh;
+  overflow: hidden;
+}
+
+.performance-review-dialog .performance-review-dialog-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 96vh;
+  overflow: hidden;
+  border: 0;
+  box-shadow: none;
+}
+
+.performance-editor-dialog .performance-editor-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 92vh;
+  overflow: hidden;
+  border: 0;
+  box-shadow: none;
+}
+
+.performance-editor-dialog .performance-editor-card > form {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: .5rem;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.performance-editor-dialog .rating-field .mat-mdc-form-field-subscript-wrapper {
+  display: none;
+}
+
+.performance-editor-dialog .performance-editor-card .criteria-table .mat-mdc-form-field {
+  margin-block-end: 0;
+}
+
 .cdk-overlay-dark-backdrop {
   background: rgb(15 23 42 / 45%);
 }
@@ -56,7 +104,7 @@ html {
   --text-secondary: #64748B;
   --text-muted: #475569;
   --text-on-brand: #FFFFFF;
-  --app-canvas: #F3F4F9;
+  --app-canvas: #FFFFFF;
   --surface: #FFFFFF;
   --surface-soft: #F5F6FA;
   --app-border: #E5E7EB;
@@ -120,7 +168,7 @@ html {
   --app-radius-lg: var(--radius-modal);
   --app-radius: var(--radius-card);
   --app-control-height: 42px;
-  --app-control-radius: var(--radius-input);
+  --app-control-radius: var(--app-radius-sm);
   --app-control-border: var(--app-border);
   --app-control-hover-border: #CBD5E1;
   --app-control-focus-border: var(--brand-primary);
@@ -130,6 +178,8 @@ html {
   --app-control-font-size: var(--font-base);
   --app-control-font-weight: 400;
   --app-control-inline-padding: 1rem;
+  --app-dropdown-control-background: var(--surface-soft);
+  --app-dropdown-menu-max-height: 280px;
   --app-space: 1rem;
   --app-space-1: 0.25rem;
   --app-space-2: 0.5rem;
@@ -155,10 +205,20 @@ html {
   --app-dialog-width: 720px;
   --app-dialog-max-height: calc(100dvh - 2rem);
   --app-dialog-padding: 1.25rem;
-  --app-dialog-header-height: 64px;
+  --app-dialog-header-height: 52px;
   --app-dialog-title-font-size: var(--font-xl);
   --app-dialog-title-font-weight: 600;
   --app-dialog-radius: var(--radius-modal);
+  --app-table-header-background: var(--brand-primary);
+  --app-table-header-color: var(--text-on-brand);
+  --app-table-header-height: 50px;
+  --app-table-cell-height: 56px;
+  --app-table-cell-padding: 0.45rem 0.55rem;
+  --app-table-font-size: 0.8125rem;
+  --app-table-header-font-size: 0.75rem;
+  --app-table-action-width: 92px;
+  --app-table-action-height: 30px;
+  --app-table-action-font-size: 0.75rem;
   --app-dropdown-menu-border: var(--app-control-hover-border);
   --app-dropdown-menu-radius: var(--radius-input);
   --app-dropdown-menu-shadow: var(--shadow-card);
@@ -473,7 +533,7 @@ textarea::selection {
 body .mat-mdc-select-panel.mdc-menu-surface,
 body .mat-mdc-autocomplete-panel {
   min-width: 180px;
-  max-height: 280px;
+  max-height: min(var(--app-dropdown-menu-max-height), 60vh);
   border: 1px solid var(--app-dropdown-menu-border);
   border-radius: var(--app-dropdown-menu-radius);
   background-color: var(--surface);
@@ -492,7 +552,7 @@ body .mat-mdc-select-panel-below div.mat-mdc-select-panel {
   z-index: 1;
   padding: 0.4rem;
   border-bottom: 1px solid var(--app-border);
-  background: var(--surface);
+  background: var(--app-dropdown-control-background);
 }
 
 .app-mat-select-search-input {
@@ -502,7 +562,7 @@ body .mat-mdc-select-panel-below div.mat-mdc-select-panel {
   border: 1px solid var(--app-control-border);
   border-radius: var(--app-control-radius);
   padding-inline: var(--app-control-inline-padding);
-  background: var(--surface-soft);
+  background: var(--app-dropdown-control-background);
   color: var(--app-control-text);
   font-family: var(--app-control-font);
   font-size: var(--app-control-font-size);
@@ -567,7 +627,7 @@ body .mat-mdc-option[aria-selected="true"] {
 }
 
 .cdk-overlay-pane.application-details-dialog {
-  --app-dialog-width: 640px;
+  --app-dialog-width: 720px;
 }
 
 .identity-user-dialog {
@@ -1859,7 +1919,8 @@ select {
 .mat-datepicker-content,
 .mat-calendar,
 .mat-mdc-checkbox,
-.mat-mdc-radio-button {
+.mat-mdc-radio-button,
+.mat-mdc-slide-toggle {
   font-family: var(--app-font);
 }
 
@@ -1881,10 +1942,22 @@ select {
   --mdc-radio-unselected-hover-icon-color: var(--app-primary);
 }
 
+.mat-mdc-slide-toggle {
+  --mdc-switch-selected-track-color: var(--app-primary);
+  --mdc-switch-selected-hover-track-color: var(--app-primary-dark);
+  --mdc-switch-selected-focus-track-color: var(--app-primary);
+  --mdc-switch-selected-handle-color: var(--surface);
+  --mdc-switch-unselected-track-color: var(--app-control-border);
+  --mdc-switch-unselected-hover-track-color: var(--app-control-hover-border);
+  --mdc-switch-unselected-handle-color: var(--surface);
+}
+
 .mat-mdc-checkbox .mdc-label,
-.mat-mdc-radio-button .mdc-label {
+.mat-mdc-radio-button .mdc-label,
+.mat-mdc-slide-toggle .mdc-label {
   color: var(--app-ink);
   font-size: var(--app-control-font-size);
+  font-weight: var(--app-control-font-weight);
 }
 
 .mat-datepicker-content {
@@ -2020,7 +2093,7 @@ select {
   text-align: left;
 }
 
-:where(input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)), textarea:not(.mat-mdc-input-element), select) {
+:where(input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)), textarea:not(.mat-mdc-input-element), select:not(.mat-mdc-input-element)) {
   box-sizing: border-box;
   min-height: var(--app-control-height);
   border: 1px solid var(--app-control-border);
@@ -2029,14 +2102,14 @@ select {
   transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
 }
 
-:where(input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)), select) {
+:where(input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)), select:not(.mat-mdc-input-element)) {
   height: var(--app-control-height);
   padding: 0 0.72rem;
 }
 
-select:not([multiple]):not([size]) {
+select:not(.mat-mdc-input-element):not([multiple]):not([size]) {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 5'%3E%3Cpath fill='%238b96a8' d='M0 0l5 5 5-5z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 5'%3E%3Cpath fill='%2364748b' d='M0 0l5 5 5-5z'/%3E%3C/svg%3E");
   background-position: right 0.875rem center;
   background-repeat: no-repeat;
   background-size: 0.75rem 0.375rem;
@@ -2054,17 +2127,17 @@ select:not([multiple]):not([size]) {
   text-align: left;
 }
 
-:where(input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)), textarea:not(.mat-mdc-input-element), select):hover:not(:disabled):not([readonly]) {
+:where(input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)), textarea:not(.mat-mdc-input-element), select:not(.mat-mdc-input-element)):hover:not(:disabled):not([readonly]) {
   border-color: var(--app-control-hover-border);
 }
 
-:where(input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)), textarea:not(.mat-mdc-input-element), select):focus {
+:where(input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)), textarea:not(.mat-mdc-input-element), select:not(.mat-mdc-input-element)):focus {
   border-color: var(--app-control-focus-border);
   box-shadow: var(--app-focus-ring);
   outline: none;
 }
 
-:where(input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea:not(.mat-mdc-input-element), select:not([multiple]):not([size])) {
+:where(input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea:not(.mat-mdc-input-element), select:not(.mat-mdc-input-element):not([multiple]):not([size])) {
   box-sizing: border-box;
   height: var(--app-control-height) !important;
   min-height: var(--app-control-height) !important;
@@ -2090,12 +2163,12 @@ select[size] {
   padding: 0.45rem 0.72rem;
 }
 
-:where(.search-field, .records-search, .attendance-search, .search-control):focus-within {
+:where(.search-field:not(.mat-mdc-form-field), .records-search, .attendance-search, .search-control):focus-within {
   border-color: var(--app-control-focus-border);
   box-shadow: var(--app-focus-ring);
 }
 
-:where(input:not(.mat-mdc-input-element):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea:not(.mat-mdc-input-element), select):disabled {
+:where(input:not(.mat-mdc-input-element):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea:not(.mat-mdc-input-element), select:not(.mat-mdc-input-element)):disabled {
   background-color: var(--app-control-disabled-bg);
   color: #8792a3;
   cursor: not-allowed;
@@ -2107,8 +2180,8 @@ textarea:not(.mat-mdc-input-element):read-only,
   background-color: var(--app-control-readonly-bg);
 }
 
-:where(input:not(.mat-mdc-input-element):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea:not(.mat-mdc-input-element), select).ng-invalid.ng-touched,
-:where(input:not(.mat-mdc-input-element):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea:not(.mat-mdc-input-element), select)[aria-invalid="true"] {
+:where(input:not(.mat-mdc-input-element):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea:not(.mat-mdc-input-element), select:not(.mat-mdc-input-element)).ng-invalid.ng-touched,
+:where(input:not(.mat-mdc-input-element):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea:not(.mat-mdc-input-element), select:not(.mat-mdc-input-element))[aria-invalid="true"] {
   border-color: var(--app-danger) !important;
   box-shadow: 0 0 0 2px rgb(184 74 80 / 12%);
 }
@@ -2597,6 +2670,66 @@ table tbody tr:last-child td,
   max-height: var(--app-dialog-max-height) !important;
 }
 
+.cdk-overlay-pane.performance-review-dialog:has(.mat-mdc-dialog-container) {
+  width: min(1040px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+  height: min(820px, 96vh) !important;
+  max-height: 96vh !important;
+}
+
+.cdk-overlay-pane.performance-review-dialog .mat-mdc-dialog-surface {
+  width: 100% !important;
+  height: 100%;
+  max-width: 100% !important;
+  max-height: 96vh;
+}
+
+.cdk-overlay-pane.report-metric-dialog-panel:has(.mat-mdc-dialog-container) {
+  width: min(1040px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+.report-metric-dialog-panel .mat-mdc-dialog-surface {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.cdk-overlay-pane.safety-editor-dialog {
+  width: min(1180px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+.cdk-overlay-pane.referral-editor-dialog {
+  width: min(1180px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+.cdk-overlay-pane.create-billing-dialog-panel {
+  width: min(1100px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+.cdk-overlay-pane.project-editor-dialog,
+.cdk-overlay-pane.project-details-dialog {
+  width: min(1100px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+.create-billing-dialog-panel .mat-mdc-dialog-surface {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 92vh;
+  overflow: hidden;
+}
+
+.safety-editor-dialog .mat-mdc-dialog-surface {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 92vh;
+  overflow: hidden;
+  background: #fff !important;
+}
+
 .mat-mdc-dialog-title,
 [mat-dialog-title],
 .dialog-heading,
@@ -2610,7 +2743,7 @@ table tbody tr:last-child td,
   gap: var(--app-space-2);
   border-bottom: 1px solid var(--app-border);
   margin: 0;
-  padding: 1rem var(--app-dialog-padding) !important;
+  padding: 0.375rem var(--app-dialog-padding) !important;
   background: var(--app-primary);
   color: var(--text-on-brand) !important;
   border-bottom-color: rgb(255 255 255 / 24%);
@@ -2623,6 +2756,51 @@ table tbody tr:last-child td,
   border-bottom-color: rgb(255 255 255 / 24%);
   background: var(--app-primary);
   color: #fff;
+}
+
+/* Shared modal-header theme for dialogs that use custom/header markup instead of mat-dialog-title. */
+body .cdk-overlay-pane :is(
+  .dialog-heading,
+  .history-dialog-heading,
+  .requirement-dialog-heading,
+  .editor-card > .section-heading,
+  .project-dialog > header,
+  .project-details-dialog > header,
+  .create-billing-dialog-header,
+  .billing-page .dialog-header
+) {
+  background: var(--app-primary) !important;
+  color: #fff !important;
+}
+
+body .cdk-overlay-pane :is(
+  .dialog-heading,
+  .history-dialog-heading,
+  .requirement-dialog-heading,
+  .editor-card > .section-heading,
+  .project-dialog > header,
+  .project-details-dialog > header,
+  .create-billing-dialog-header,
+  .billing-page .dialog-header
+) :is(h1,h2,h3,p,span,strong,mat-icon,.mat-icon) {
+  color: #fff !important;
+}
+
+body .cdk-overlay-pane :is(
+  .dialog-heading,
+  .history-dialog-heading,
+  .requirement-dialog-heading,
+  .editor-card > .section-heading,
+  .project-dialog > header,
+  .project-details-dialog > header,
+  .create-billing-dialog-header
+) {
+  min-height: var(--app-dialog-header-height);
+  align-items: center;
+  margin: 0;
+  padding: 1rem var(--app-dialog-padding) !important;
+  border-bottom: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 0;
 }
 
 .client-overview-applications-dialog .mat-mdc-dialog-title {
@@ -3111,6 +3289,59 @@ body :is(main, .portal-main, .main-content, .dashboard, .admin-module, .crm-page
   background: var(--app-canvas) !important;
 }
 
+.submission-paginator {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: -1px;
+  border: 1px solid var(--app-border);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  padding: 0.55rem 0.9rem;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-family);
+  font-size: var(--font-sm);
+}
+
+.submission-paginator .results-range {
+  font-size: var(--font-sm);
+}
+
+.submission-paginator .paginator-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.submission-paginator .page-size-control {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+
+.submission-paginator .page-size-control select {
+  width: 70px;
+  height: 34px;
+  min-height: 34px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-button);
+  padding: 0 0.55rem;
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+@media (max-width: 640px) {
+  body .submission-paginator {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 body :is(
   .mat-mdc-card,
   .content-card,
@@ -3178,6 +3409,17 @@ body :is(table tbody tr:hover, .mat-mdc-row:hover, .records-table-wrap tbody tr:
   background: var(--surface-soft) !important;
 }
 
+/* Global table body text: keep data readable consistently across modules. */
+body :is(table tbody td, .mat-mdc-cell, .mdc-data-table__cell) {
+  color: #000 !important;
+}
+body :is(table tbody td, .mat-mdc-cell, .mdc-data-table__cell)
+  :is(strong, b, small, p):not(.status-pill),
+body :is(table tbody td, .mat-mdc-cell, .mdc-data-table__cell)
+  span:not(.mat-icon):not(.mdc-button__label) {
+  color: #000 !important;
+}
+
 body .dashboard-detail-status[data-status="active"] {
   background: var(--success-text) !important;
   color: var(--text-on-brand) !important;
@@ -3185,6 +3427,11 @@ body .dashboard-detail-status[data-status="active"] {
 
 body .dashboard-detail-status[data-status^="pending"] {
   background: var(--warning-text) !important;
+  color: var(--text-on-brand) !important;
+}
+
+body table.dashboard-detail-grid tbody td span.dashboard-detail-status[data-status="active"],
+body table.dashboard-detail-grid tbody td span.dashboard-detail-status[data-status^="pending"] {
   color: var(--text-on-brand) !important;
 }
 
@@ -3263,8 +3510,7 @@ body .mat-mdc-form-field .mat-mdc-select-arrow svg {
 }
 
 body :is(
-  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
-  select:not([multiple]):not([size]):not(:where(.page-size-control select))
+  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not(.app-mat-select-search-input):not(.searchable-dropdown-search input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input))
 ) {
   box-sizing: border-box !important;
   width: 100% !important;
@@ -3282,7 +3528,24 @@ body :is(
   text-align: left !important;
 }
 
-body select:not([multiple]):not([size]) {
+body select:not(.mat-mdc-input-element):not([multiple]):not([size]):not(:where(.page-size-control select)) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: var(--app-control-height) !important;
+  min-height: var(--app-control-height) !important;
+  border: 1px solid var(--app-control-border) !important;
+  border-radius: var(--app-control-radius) !important;
+  padding: 0 var(--app-control-inline-padding) !important;
+  background-color: var(--app-dropdown-control-background) !important;
+  color: var(--app-control-text) !important;
+  font-family: var(--app-control-font) !important;
+  font-size: var(--app-control-font-size) !important;
+  font-weight: var(--app-control-font-weight) !important;
+  line-height: 1.5 !important;
+  text-align: left !important;
+}
+
+body select:not(.mat-mdc-input-element):not([multiple]):not([size]) {
   padding-right: 2.75rem !important;
   padding-left: var(--app-control-inline-padding) !important;
 }
@@ -3295,7 +3558,7 @@ body select[size] {
   border: 1px solid var(--app-control-border) !important;
   border-radius: var(--app-control-radius) !important;
   padding: 0.45rem var(--app-control-inline-padding) !important;
-  background-color: var(--surface-soft) !important;
+  background-color: var(--app-dropdown-control-background) !important;
   color: var(--app-control-text) !important;
   font-family: var(--app-control-font) !important;
   font-size: var(--app-control-font-size) !important;
@@ -3323,16 +3586,16 @@ body textarea:not(.mat-mdc-input-element) {
 body :is(
   input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
   textarea:not(.mat-mdc-input-element),
-  select
+  select:not(.mat-mdc-input-element)
 )::placeholder {
   color: var(--app-control-placeholder) !important;
   opacity: 1;
 }
 
 body :is(
-  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)),
   textarea:not(.mat-mdc-input-element),
-  select
+  select:not(.mat-mdc-input-element)
 ):focus {
   border-color: var(--app-control-focus-border) !important;
   box-shadow: var(--app-focus-ring) !important;
@@ -3340,7 +3603,15 @@ body :is(
 }
 
 body :is(
-  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
+  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)),
+  textarea:not(.mat-mdc-input-element),
+  select:not(.mat-mdc-input-element)
+):not(:disabled):hover {
+  border-color: var(--app-control-hover-border) !important;
+}
+
+body :is(
+  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)),
   textarea:not(.mat-mdc-input-element),
   select:not(.mat-mdc-input-element)
 ):disabled {
@@ -3350,20 +3621,19 @@ body :is(
 }
 
 body :is(
-  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
-  textarea:not(.mat-mdc-input-element),
-  select:not(.mat-mdc-input-element)
+  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)),
+  textarea:not(.mat-mdc-input-element)
 ):read-only {
   background-color: var(--app-control-readonly-bg) !important;
 }
 
 body :is(
-  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
+  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)),
   textarea:not(.mat-mdc-input-element),
   select:not(.mat-mdc-input-element)
 ).ng-invalid.ng-touched,
 body :is(
-  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]),
+  input:not(.mat-mdc-input-element):not(.custom-dropdown-input):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"]):not(:where(.search-field input, .records-search input, .attendance-search input, .search-control input)),
   textarea:not(.mat-mdc-input-element),
   select:not(.mat-mdc-input-element)
 )[aria-invalid="true"] {
@@ -3380,13 +3650,17 @@ body .mat-mdc-form-field .mat-mdc-floating-label {
   font-weight: var(--app-label-font-weight) !important;
 }
 
+body .mat-mdc-form-field-required-marker {
+  color: var(--app-danger) !important;
+}
+
 body :is(.mat-mdc-form-field-error, .validation-error, .error-text, .field-error, .form-error, .invalid-feedback) {
   color: var(--app-danger) !important;
   font-size: var(--app-validation-font-size) !important;
   line-height: var(--app-validation-line-height) !important;
 }
 
-body :is(button, input[type="button"], input[type="submit"], input[type="reset"], .mat-mdc-button-base):not(.mat-mdc-icon-button):not(.mat-mdc-button-toggle-button):not(.pill-button):not(.badge):not(.icon-button):not(.clear-icon):not(.page-tab):not(.admin-metric-card-button):not(.searchable-dropdown-option):not(.dropdown-option):not(.selected-files button) {
+body :is(button, input[type="button"], input[type="submit"], input[type="reset"], .mat-mdc-button-base):not(.mat-mdc-icon-button):not(.mat-mdc-button-toggle-button):not(.mat-calendar-body-cell):not(.pill-button):not(.badge):not(.icon-button):not(.clear-icon):not(.page-tab):not(.admin-metric-card-button):not(.searchable-dropdown-option):not(.dropdown-option):not(.selected-files button) {
   box-sizing: border-box;
   min-height: var(--app-button-height) !important;
   min-width: var(--app-button-min-width);
@@ -3400,7 +3674,7 @@ body :is(button, input[type="button"], input[type="submit"], input[type="reset"]
 
 body .page-size-control select:not([multiple]):not([size]) {
   box-sizing: border-box !important;
-  width: 70px !important;
+  width: 90px !important;
   height: var(--app-control-height) !important;
   min-height: var(--app-control-height) !important;
   border: 1px solid var(--app-control-border) !important;
@@ -3464,3 +3738,1145 @@ body input[type="file"]::file-selector-button {
   cursor: pointer;
 }
 
+body input[type="file"]:not(:disabled):hover {
+  border-color: var(--app-control-hover-border) !important;
+}
+
+body input[type="file"]:focus-visible {
+  border-color: var(--app-control-focus-border) !important;
+  box-shadow: var(--app-focus-ring) !important;
+  outline: none !important;
+}
+
+body input[type="file"]::file-selector-button:hover {
+  border-color: var(--app-control-focus-border);
+  background-color: var(--app-primary-soft);
+}
+
+body input[type="file"]:disabled {
+  background-color: var(--app-control-disabled-bg) !important;
+  color: var(--text-secondary) !important;
+  cursor: not-allowed;
+}
+
+body :is(
+  .field-grid,
+  .form-grid,
+  .filter-grid,
+  .client-form-grid,
+  .document-upload-grid,
+  .address-grid,
+  .contact-grid,
+  .edit-grid,
+  .client-enquiry-edit-grid,
+  .application-edit-grid,
+  .client-requirement-grid,
+  .dialog-fields,
+  .approver-dialog-fields
+) {
+  align-items: start;
+  gap: var(--app-space-3) !important;
+}
+
+body :is(
+  .field-grid,
+  .form-grid,
+  .filter-grid,
+  .client-form-grid,
+  .document-upload-grid,
+  .address-grid,
+  .contact-grid,
+  .edit-grid,
+  .client-enquiry-edit-grid,
+  .application-edit-grid,
+  .client-requirement-grid,
+  .dialog-fields,
+  .approver-dialog-fields
+) > * {
+  min-width: 0;
+}
+
+body :is(
+  .field-grid,
+  .form-grid,
+  .filter-grid,
+  .client-form-grid,
+  .document-upload-grid,
+  .address-grid,
+  .contact-grid,
+  .edit-grid,
+  .client-enquiry-edit-grid,
+  .application-edit-grid,
+  .client-requirement-grid,
+  .dialog-fields,
+  .approver-dialog-fields
+) label {
+  min-width: 0;
+  gap: var(--app-space-1);
+}
+
+body label:has(> .required) {
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  column-gap: var(--app-space-1);
+  row-gap: var(--app-space-1);
+}
+
+body label:has(> .required) > :is(
+  input,
+  select,
+  textarea,
+  app-date-input,
+  mat-form-field,
+  .mat-mdc-form-field,
+  .custom-dropdown
+) {
+  grid-column: 1 / -1;
+}
+
+body .create-billing-dialog-header .icon-button {
+  border: 1px solid rgb(255 255 255 / 32%) !important;
+  background: var(--app-primary) !important;
+  color: var(--text-on-brand) !important;
+}
+
+body .create-billing-dialog-header .icon-button:hover:not(:disabled) {
+  background: var(--app-primary-dark) !important;
+}
+
+body :is(
+  .filter-card,
+  .filter-grid,
+  .secondary-filter-row,
+  .attendance-filters,
+  .availability-filters,
+  .filters,
+  .referral-table-filters,
+  .project-toolbar,
+  .requirements-toolbar,
+  .candidate-toolbar,
+  .records-tools,
+  .submission-toolbar
+) {
+  align-items: end;
+  column-gap: var(--app-space-3) !important;
+  row-gap: var(--app-space-3) !important;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) {
+  border-collapse: collapse !important;
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-sm) !important;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) :is(
+  th,
+  .mat-mdc-header-cell,
+  .mdc-data-table__header-cell,
+  [role="columnheader"]
+),
+body [role="columnheader"] {
+  height: var(--app-table-header-height) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--divider-color) !important;
+  padding: var(--app-table-cell-padding) !important;
+  background: var(--app-table-header-background) !important;
+  color: var(--app-table-header-color) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--app-table-header-font-size) !important;
+  font-weight: 600 !important;
+  letter-spacing: normal !important;
+  text-align: left !important;
+  vertical-align: middle !important;
+  white-space: nowrap;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) :is(thead, .mat-mdc-header-row, .mdc-data-table__header-row) {
+  height: var(--app-table-header-height) !important;
+  min-height: var(--app-table-header-height) !important;
+  background: var(--app-table-header-background) !important;
+  color: var(--app-table-header-color) !important;
+}
+
+body :is(.mat-mdc-table .mat-mdc-header-row, .mdc-data-table__header-row) {
+  height: var(--app-table-header-height) !important;
+  min-height: var(--app-table-header-height) !important;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) :is(
+  th,
+  .mat-mdc-header-cell,
+  .mdc-data-table__header-cell,
+  [role="columnheader"]
+) :is(button, .mat-sort-header-content, .mat-sort-header-arrow, mat-icon),
+body [role="columnheader"] :is(button, .mat-sort-header-content, .mat-sort-header-arrow, mat-icon) {
+  color: var(--app-table-header-color) !important;
+  font: inherit !important;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) :is(td, .mat-mdc-cell) {
+  height: var(--app-table-cell-height) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--divider-color) !important;
+  padding: var(--app-table-cell-padding) !important;
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--app-table-font-size) !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+  vertical-align: middle !important;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) :is(td, .mat-mdc-cell) :is(strong, b) {
+  color: var(--text-primary) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--app-table-font-size) !important;
+  font-weight: 700 !important;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) :is(td, .mat-mdc-cell) small {
+  color: var(--text-secondary) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--app-table-header-font-size) !important;
+  font-weight: 400 !important;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) :is(tbody tr, .mat-mdc-row) {
+  background: var(--surface) !important;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) :is(tbody tr:hover, .mat-mdc-row:hover) > :is(td, .mat-mdc-cell) {
+  background: var(--surface-soft) !important;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) :is(tbody tr:last-child td, .mat-mdc-row:last-child .mat-mdc-cell) {
+  border-bottom: 0 !important;
+}
+
+body :is(table, table[mat-table], .mat-mdc-table) :is(td, .mat-mdc-cell) button:not(.mat-mdc-icon-button) {
+  border-radius: var(--radius-pill) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-sm) !important;
+  font-weight: 600 !important;
+}
+
+body :is(
+  .submission-paginator,
+  .mat-mdc-paginator,
+  .table-pagination,
+  .records-pagination,
+  .attendance-pagination,
+  .dashboard-detail-pagination,
+  .clients-dialog-pagination,
+  .applications-dialog-pagination,
+  .summary-details-pagination,
+  .list-footer:has(.pagination)
+) {
+  min-height: 60px !important;
+  border: 1px solid var(--brand-primary) !important;
+  border-radius: 0 0 var(--radius-card) var(--radius-card) !important;
+  padding: 0.55rem 0.9rem !important;
+  background: var(--brand-primary) !important;
+  color: var(--text-on-brand) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-sm) !important;
+}
+
+body :is(
+  .submission-paginator,
+  .mat-mdc-paginator,
+  .table-pagination,
+  .records-pagination,
+  .attendance-pagination,
+  .dashboard-detail-pagination,
+  .clients-dialog-pagination,
+  .applications-dialog-pagination,
+  .summary-details-pagination,
+  .list-footer:has(.pagination)
+) :is(span, small, .mat-mdc-paginator-range-label, .mat-mdc-paginator-page-size-label) {
+  color: var(--text-on-brand) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-sm) !important;
+}
+
+body :is(
+  .submission-paginator,
+  .mat-mdc-paginator,
+  .table-pagination,
+  .records-pagination,
+  .attendance-pagination,
+  .dashboard-detail-pagination,
+  .clients-dialog-pagination,
+  .applications-dialog-pagination,
+  .summary-details-pagination,
+  .list-footer:has(.pagination)
+) button {
+  border: 1px solid rgb(255 255 255 / 55%) !important;
+  border-radius: var(--radius-button) !important;
+  background: transparent !important;
+  color: var(--text-on-brand) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-sm) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+body :is(
+  .submission-paginator,
+  .mat-mdc-paginator,
+  .table-pagination,
+  .records-pagination,
+  .attendance-pagination,
+  .dashboard-detail-pagination,
+  .clients-dialog-pagination,
+  .applications-dialog-pagination,
+  .summary-details-pagination,
+  .list-footer:has(.pagination)
+) button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 12%) !important;
+  color: var(--text-on-brand) !important;
+}
+
+body :is(
+  .submission-paginator,
+  .mat-mdc-paginator,
+  .table-pagination,
+  .records-pagination,
+  .attendance-pagination,
+  .dashboard-detail-pagination,
+  .clients-dialog-pagination,
+  .applications-dialog-pagination,
+  .summary-details-pagination,
+  .list-footer:has(.pagination)
+) button:disabled {
+  color: rgb(255 255 255 / 55%) !important;
+  opacity: 1 !important;
+}
+
+body :is(.submission-paginator, .mat-mdc-paginator) button.mat-mdc-icon-button {
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+}
+
+body :is(.submission-paginator, .mat-mdc-paginator) .page-arrow,
+body .mat-mdc-paginator :is(.mat-mdc-paginator-navigation-previous, .mat-mdc-paginator-navigation-next) {
+  border-color: rgb(255 255 255 / 55%) !important;
+  background: transparent !important;
+  color: var(--text-on-brand) !important;
+}
+
+body :is(.submission-paginator, .mat-mdc-paginator) .page-arrow:disabled,
+body .mat-mdc-paginator :is(.mat-mdc-paginator-navigation-previous, .mat-mdc-paginator-navigation-next):disabled {
+  color: var(--text-on-brand) !important;
+  opacity: 1 !important;
+}
+
+body :is(.submission-paginator, .list-footer:has(.pagination)) :is(.current-page, .pagination > span) {
+  display: inline-grid !important;
+  min-width: 32px !important;
+  height: 34px !important;
+  place-items: center !important;
+  border: 1px solid var(--brand-hover) !important;
+  border-radius: var(--radius-button) !important;
+  background: var(--brand-hover) !important;
+  color: var(--text-on-brand) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-base) !important;
+  font-weight: 700 !important;
+}
+
+body .submission-paginator .page-size-control,
+body .submission-paginator .page-size-control > span {
+  color: var(--text-on-brand) !important;
+}
+
+body .submission-paginator .page-size-control select:not([multiple]):not([size]) {
+  border-color: rgb(255 255 255 / 55%) !important;
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+}
+
+body .submission-paginator .page-size-control option {
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+}
+
+body :is(.dashboard-detail-pagination, .clients-dialog-pagination) .page-size-control,
+body :is(.dashboard-detail-pagination, .clients-dialog-pagination) .page-size-control > span {
+  color: var(--text-on-brand) !important;
+}
+
+body :is(.dashboard-detail-pagination, .clients-dialog-pagination) .page-size-control select:not([multiple]):not([size]) {
+  border-color: rgb(255 255 255 / 55%) !important;
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+}
+
+body :is(.dashboard-detail-pagination, .clients-dialog-pagination) .page-size-control option {
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+}
+
+body .mat-mdc-paginator .mat-mdc-paginator-container {
+  min-height: 42px !important;
+  background: transparent !important;
+  color: var(--text-on-brand) !important;
+}
+
+body .mat-mdc-paginator .mat-mdc-paginator-page-size-label {
+  font-weight: 600 !important;
+}
+
+body .mat-mdc-paginator .mat-mdc-paginator-page-size-select {
+  flex: 0 0 90px !important;
+  width: 90px !important;
+}
+
+body .mat-mdc-paginator .mat-mdc-form-field .mat-mdc-text-field-wrapper {
+  border-radius: var(--app-control-radius) !important;
+  background: var(--surface) !important;
+}
+
+body .mat-mdc-paginator .mat-mdc-select-value,
+body .mat-mdc-paginator .mat-mdc-select-arrow {
+  color: var(--text-primary) !important;
+}
+
+body .mat-mdc-paginator .mat-mdc-form-field-infix {
+  color: var(--text-primary) !important;
+}
+
+body :is(
+  .filter-card,
+  .filter-grid,
+  .secondary-filter-row,
+  .attendance-filters,
+  .availability-filters,
+  .filters,
+  .referral-table-filters,
+  .project-toolbar,
+  .requirements-toolbar,
+  .candidate-toolbar,
+  .records-tools,
+  .submission-toolbar
+) > * {
+  min-width: 0;
+}
+
+body :is(
+  .filter-card,
+  .filter-grid,
+  .secondary-filter-row,
+  .attendance-filters,
+  .availability-filters,
+  .filters,
+  .referral-table-filters,
+  .project-toolbar,
+  .requirements-toolbar,
+  .candidate-toolbar,
+  .records-tools,
+  .submission-toolbar
+) :is(button, .mat-mdc-button-base):not(.mat-mdc-icon-button) {
+  height: var(--app-button-height) !important;
+  min-height: var(--app-button-height) !important;
+  align-self: end;
+}
+
+@media (max-width: 800px) {
+  body :is(
+    .filter-card,
+    .filter-grid,
+    .secondary-filter-row,
+    .attendance-filters,
+    .referral-table-filters,
+    .filters,
+    .project-toolbar,
+    .requirements-toolbar,
+    .candidate-toolbar,
+    .submission-toolbar
+  ) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  body .filter-card .filter-actions {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 640px) {
+  body :is(
+    .filter-card,
+    .filter-grid,
+    .secondary-filter-row,
+    .attendance-filters,
+    .referral-table-filters,
+    .filters,
+    .project-toolbar,
+    .requirements-toolbar,
+    .candidate-toolbar,
+    .submission-toolbar
+  ) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  body .filter-card .filter-actions {
+    width: 100%;
+    justify-self: stretch;
+  }
+
+  body .filter-card .filter-actions button {
+    flex: 1;
+  }
+}
+
+body select:disabled {
+  background-color: var(--app-control-disabled-bg) !important;
+}
+
+body .mat-mdc-form-field:has(.mat-mdc-select) .mat-mdc-text-field-wrapper {
+  background: var(--app-dropdown-control-background) !important;
+}
+
+body .mat-mdc-form-field:has(.mat-mdc-select-disabled) .mat-mdc-text-field-wrapper {
+  background: var(--app-control-disabled-bg) !important;
+}
+
+body .mat-mdc-form-field:has(.mat-mdc-select) .mat-mdc-select-value {
+  color: var(--app-control-text) !important;
+  font-family: var(--app-control-font) !important;
+  font-size: var(--app-control-font-size) !important;
+  font-weight: var(--app-control-font-weight) !important;
+}
+
+body .mat-mdc-form-field:has(.mat-mdc-select) .mat-mdc-select-arrow,
+body .mat-mdc-form-field:has(.mat-mdc-select) .mat-mdc-select-arrow svg {
+  width: 0.75rem !important;
+  height: 0.375rem !important;
+  color: var(--app-control-placeholder) !important;
+}
+
+body .mat-mdc-select-panel.mdc-menu-surface,
+body .mat-mdc-autocomplete-panel {
+  max-height: min(var(--app-dropdown-menu-max-height), 60vh) !important;
+}
+
+body .mat-mdc-select-panel.mdc-menu-surface {
+  border-radius: var(--app-dropdown-menu-radius) !important;
+}
+
+body :is(table th, .mat-mdc-header-cell, [role="columnheader"]) {
+  text-transform: none !important;
+}
+
+body :is(table th, .mat-mdc-header-cell, [role="columnheader"])::first-letter {
+  text-transform: uppercase !important;
+}
+
+body .btn {
+  display: inline-flex !important;
+  min-height: 36px;
+  width: auto !important;
+  height: auto !important;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--radius-button) !important;
+  font-family: var(--app-control-font) !important;
+  font-size: var(--font-sm) !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+body .btn + .btn {
+  margin-inline-start: 0.5rem;
+}
+
+body table td:has(button:is(.btn-info, .btn-primary, .btn-danger)) button:is(.btn-info, .btn-primary, .btn-danger) {
+  --app-button-padding-x: 0.5rem;
+  width: var(--app-table-action-width) !important;
+  min-width: var(--app-table-action-width) !important;
+  max-width: var(--app-table-action-width) !important;
+  height: var(--app-table-action-height) !important;
+  min-height: var(--app-table-action-height) !important;
+  padding: 0 0.45rem !important;
+  font-size: var(--app-table-action-font-size) !important;
+  line-height: 1.1 !important;
+}
+
+body table th.mat-column-actions,
+body table td.mat-column-actions,
+body table td:has(button) {
+  text-align: center !important;
+}
+
+body table td:has(button) {
+  white-space: nowrap !important;
+}
+
+body table :is(div, span):has(> button.btn + button.btn) {
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.5rem !important;
+  white-space: nowrap !important;
+}
+
+body table :is(div, span):has(> button.btn + button.btn) > button.btn {
+  flex: 0 0 auto;
+  margin: 0 !important;
+}
+
+body :is(.table-wrap, .table-scroll, .records-table-wrap, .table-responsive):has(> table) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+body .mat-mdc-tab-group,
+body .mat-mdc-tab-group :is(.mat-mdc-tab-body-wrapper, .mat-mdc-tab-body, .mat-mdc-tab-body-content) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+body .btn.btn-danger {
+  border-color: #dc3545 !important;
+  background-color: #dc3545 !important;
+  color: #fff !important;
+}
+
+body .btn.btn-danger:not(:disabled):hover {
+  border-color: #bb2d3b !important;
+  background-color: #bb2d3b !important;
+  box-shadow: 0 2px 6px rgb(220 53 69 / 25%);
+}
+
+body .btn.btn-danger:not(:disabled):active {
+  border-color: #a52834 !important;
+  background-color: #a52834 !important;
+}
+
+body .btn.btn-secondary {
+  border-color: #6c757d !important;
+  background-color: #6c757d !important;
+  color: #fff !important;
+}
+
+body .btn.btn-secondary:not(:disabled):hover {
+  border-color: #5c636a !important;
+  background-color: #5c636a !important;
+}
+
+body .btn.btn-secondary:not(:disabled):active {
+  border-color: #565e64 !important;
+  background-color: #565e64 !important;
+}
+
+body .btn.btn-primary {
+  border-color: var(--brand-primary) !important;
+  background-color: var(--brand-primary) !important;
+  color: #fff !important;
+}
+
+body .btn.btn-primary:not(:disabled):hover {
+  border-color: var(--brand-hover) !important;
+  background-color: var(--brand-hover) !important;
+  box-shadow: 0 2px 6px rgb(80 70 199 / 25%);
+}
+
+body .btn.btn-primary:not(:disabled):active {
+  border-color: #3730a3 !important;
+  background-color: #3730a3 !important;
+}
+
+body .btn.btn-info {
+  border-color: #0f766e !important;
+  background-color: #0f766e !important;
+  color: #fff !important;
+}
+
+body .btn.btn-info:not(:disabled):hover {
+  border-color: #115e59 !important;
+  background-color: #115e59 !important;
+  box-shadow: 0 2px 6px rgb(15 118 110 / 25%);
+}
+
+body .btn.btn-info:not(:disabled):active {
+  border-color: #0a514c !important;
+  background-color: #0a514c !important;
+}
+
+body .btn.btn-danger:focus-visible,
+body .btn.btn-secondary:focus-visible,
+body .btn.btn-primary:focus-visible,
+body .btn.btn-info:focus-visible {
+  outline: 3px solid rgb(80 70 199 / 35%);
+  outline-offset: 2px;
+}
+
+body .app-delete-confirmation-panel .mat-mdc-dialog-surface {
+  overflow: hidden;
+  border-radius: var(--radius-modal) !important;
+  padding: 0 !important;
+  background: var(--brand-primary) !important;
+  color: var(--text-on-brand) !important;
+}
+
+body .cdk-overlay-pane.app-delete-confirmation-panel {
+  width: min(420px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+body .app-details-dialog-panel .mat-mdc-dialog-surface {
+  display: flex;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-modal) !important;
+  padding: 0 !important;
+  background: #fff;
+  color: var(--text-primary);
+}
+
+body .app-details-dialog-panel :is(.dialog-header, .details-header, .details-heading, .history-dialog-heading, .report-detail-dialog-heading, h2[mat-dialog-title], .mat-mdc-dialog-title) {
+  display: flex;
+  min-height: var(--app-dialog-header-height);
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  border: 0;
+  padding: 0.75rem 1.25rem;
+  background: var(--brand-primary) !important;
+  color: #fff !important;
+  font-family: var(--app-control-font);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+body .app-details-dialog-panel h2.compact-public-submission-dialog-title[mat-dialog-title] {
+  min-height: 52px;
+  padding-block: 0.375rem !important;
+}
+
+body .app-details-dialog-panel :is(.dialog-header h2, .details-header h2, .details-heading h2, .history-dialog-heading h2, .report-detail-dialog-heading h2, h2[mat-dialog-title]) {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  color: #fff !important;
+  font: inherit;
+}
+
+body .app-details-dialog-panel :is(.dialog-header p, .details-header p, .details-heading p, .history-dialog-heading p, .report-detail-dialog-heading p) {
+  margin: 0.2rem 0 0;
+  color: rgb(255 255 255 / 82%) !important;
+}
+
+body .app-details-dialog-panel :is(.dialog-header mat-icon, .details-header mat-icon, .details-heading mat-icon, .history-dialog-heading mat-icon, .report-detail-dialog-heading mat-icon, h2[mat-dialog-title] mat-icon) {
+  flex: 0 0 auto;
+  color: #fff !important;
+}
+
+body .app-details-dialog-panel :is(.dialog-header button, .details-header button, .details-heading button, .history-dialog-heading button, .report-detail-dialog-heading button, h2[mat-dialog-title] button) {
+  flex: 0 0 auto;
+  color: #fff !important;
+}
+
+body .app-details-dialog-panel :is(.dialog-header button mat-icon, .details-header button mat-icon, .details-heading button mat-icon, .history-dialog-heading button mat-icon, .report-detail-dialog-heading button mat-icon, h2[mat-dialog-title] button mat-icon) {
+  color: #fff !important;
+}
+
+body .app-details-dialog-panel .mat-mdc-dialog-content,
+body .app-details-dialog-panel :is(.dialog-body, .details-body, .project-details-body) {
+  min-height: 0;
+  max-height: unset;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 1rem 1.25rem !important;
+  color: var(--text-primary);
+}
+
+body .app-details-dialog-panel .report-detail-dialog {
+  display: flex;
+  max-height: calc(100vh - 24px);
+  flex-direction: column;
+  overflow: hidden;
+}
+
+body .app-details-dialog-panel .report-detail-table-wrap {
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem 1.25rem;
+}
+
+body .app-details-dialog-panel :is(.detail-section, .detail-grid > div, .project-overview > article, .detail-field, .application-details-card, .clients-dialog-card, .summary-details-item, .requirement-company-summary) {
+  min-width: 0;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-card);
+  padding: 0.85rem;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+
+body .app-details-dialog-panel .detail-section + .detail-section {
+  margin-top: 0.9rem;
+  border-top: 1px solid var(--divider-color);
+}
+
+body .app-details-dialog-panel :is(.detail-grid, .project-overview, .detail-fields-grid) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+body .app-details-dialog-panel :is(.detail-grid dt, .project-overview article > span, .detail-field small, .application-details-fields th) {
+  color: #6c757d !important;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+body .app-details-dialog-panel :is(.detail-grid dd, .project-overview article > strong, .detail-field strong, .application-details-fields td) {
+  overflow-wrap: anywhere;
+  color: var(--text-primary) !important;
+  font-weight: 600;
+}
+
+body .app-details-dialog-panel .details-status-badge {
+  display: inline-flex;
+  min-height: 1.5rem;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  padding: 0.15rem 0.6rem;
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+body .app-details-dialog-panel .details-status-badge.status-active,
+body .app-details-dialog-panel .details-status-badge.status-approved {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+body .app-details-dialog-panel :is(.detail-list article, .application-details-card, .clients-dialog-card, .summary-details-item) {
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-card);
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+
+body .app-details-dialog-panel :is(.dialog-footer, mat-dialog-actions) {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  border-top: 1px solid var(--divider-color);
+  padding: 0.75rem 1.25rem !important;
+  background: #fff;
+}
+
+@media (max-width: 600px) {
+  body .app-details-dialog-panel .mat-mdc-dialog-surface {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+
+  body .app-details-dialog-panel :is(.detail-grid, .project-overview, .detail-fields-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body .app-details-dialog-panel :is(.dialog-header, .details-header, .details-heading, .history-dialog-heading, .report-detail-dialog-heading, h2[mat-dialog-title], .mat-mdc-dialog-title) {
+    padding-inline: 1rem;
+  }
+
+  body .app-details-dialog-panel .mat-mdc-dialog-content,
+  body .app-details-dialog-panel :is(.dialog-body, .details-body, .project-details-body) {
+    padding-inline: 1rem !important;
+  }
+
+  body .app-details-dialog-panel .report-detail-table-wrap {
+    padding-inline: 1rem;
+  }
+}
+
+body .cdk-overlay-pane.performance-review-dialog .mat-mdc-dialog-surface,
+body .cdk-overlay-pane.performance-review-dialog .performance-review-dialog-content,
+body .cdk-overlay-pane.performance-review-dialog .mat-mdc-dialog-content,
+body .cdk-overlay-pane.performance-review-dialog mat-dialog-actions {
+  background: var(--brand-primary) !important;
+  color: #fff !important;
+}
+
+body .cdk-overlay-pane.performance-review-dialog .performance-review-summary > div,
+body .cdk-overlay-pane.performance-review-dialog .performance-review-ratings .detail-grid > div {
+  border-color: rgb(255 255 255 / 35%) !important;
+  background: rgb(255 255 255 / 8%) !important;
+  box-shadow: none !important;
+}
+
+body .cdk-overlay-pane.performance-review-dialog .performance-review-summary :is(span, strong),
+body .cdk-overlay-pane.performance-review-dialog .performance-review-ratings :is(h3, .detail-grid > div, .detail-grid span, .detail-grid strong, .detail-grid small),
+body .cdk-overlay-pane.performance-review-dialog .performance-review-comments,
+body .cdk-overlay-pane.performance-review-dialog .performance-review-comments strong,
+body .cdk-overlay-pane.performance-review-dialog .performance-review-summary .status-pill,
+body .cdk-overlay-pane.performance-review-dialog mat-dialog-actions button {
+  color: #fff !important;
+}
+
+body .cdk-overlay-pane.performance-review-dialog .performance-review-summary .status-pill {
+  border: 1px solid rgb(255 255 255 / 35%);
+  background: rgb(255 255 255 / 16%) !important;
+}
+
+body .btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+body .btn mat-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+@media (max-width: 600px) {
+  body .btn {
+    min-height: 44px;
+    padding-inline: 0.65rem !important;
+  }
+}
+
+body :is(.records-search, .attendance-search, .search-control) {
+  border-color: var(--app-control-border) !important;
+  background: var(--surface-soft) !important;
+  color: var(--app-control-text) !important;
+  font-family: var(--app-control-font) !important;
+  font-size: var(--app-control-font-size) !important;
+}
+
+body input[type="checkbox"],
+body input[type="radio"] {
+  accent-color: var(--app-primary);
+}
+
+body :is(
+  .mat-mdc-form-field:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-text-field-wrapper,
+  .searchable-dropdown-search,
+  .app-mat-select-search,
+  select:not(:disabled),
+  .custom-dropdown
+) {
+  background: var(--app-dropdown-control-background) !important;
+}
+
+body :is(
+  .mat-mdc-form-field:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-value,
+  .mat-mdc-form-field:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-arrow,
+  .mat-mdc-form-field:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-arrow svg,
+  .custom-dropdown-input,
+  .app-mat-select-search-input,
+  .searchable-dropdown-search input,
+  select:not(:disabled)
+) {
+  color: var(--app-control-text) !important;
+}
+
+body :is(
+  .mat-mdc-select-panel,
+  .mat-mdc-autocomplete-panel,
+  .dropdown-menu,
+  .searchable-dropdown-panel
+) {
+  background: var(--surface) !important;
+  color: var(--app-control-text) !important;
+}
+
+body :is(
+  .mat-mdc-select-panel .mat-mdc-option:not(.mdc-list-item--disabled),
+  .mat-mdc-autocomplete-panel .mat-mdc-option:not(.mdc-list-item--disabled),
+  .dropdown-option,
+  .searchable-dropdown-option:not(:disabled),
+  .app-mat-select-no-results,
+  .searchable-dropdown-empty,
+  select:not(:disabled) option
+) {
+  color: var(--app-control-text) !important;
+}
+
+body :is(
+  .mat-mdc-select-panel .mat-mdc-option:hover:not(.mdc-list-item--disabled),
+  .mat-mdc-select-panel .mat-mdc-option.mat-mdc-option-active,
+  .mat-mdc-select-panel .mat-mdc-option.mdc-list-item--selected,
+  .mat-mdc-autocomplete-panel .mat-mdc-option:hover:not(.mdc-list-item--disabled),
+  .mat-mdc-autocomplete-panel .mat-mdc-option.mat-mdc-option-active,
+  .mat-mdc-autocomplete-panel .mat-mdc-option.mdc-list-item--selected,
+  .dropdown-option:hover,
+  .dropdown-option.selected,
+  .searchable-dropdown-option:hover:not(:disabled),
+  .searchable-dropdown-option:focus-visible,
+  .searchable-dropdown-option.selected,
+  select:not(:disabled) option:checked,
+  select:not(:disabled) option:hover
+) {
+  background: var(--brand-soft) !important;
+  color: var(--app-primary) !important;
+}
+
+body :is(.app-mat-select-search-input, .searchable-dropdown-search input) {
+  border-color: var(--app-control-border) !important;
+  background: var(--app-dropdown-control-background) !important;
+  color: var(--app-control-text) !important;
+}
+
+body :is(.app-mat-select-search-input, .searchable-dropdown-search input)::placeholder,
+body .custom-dropdown-input.placeholder {
+  color: var(--app-control-placeholder) !important;
+}
+
+body .custom-dropdown {
+  background: var(--app-dropdown-control-background) !important;
+  color: var(--app-control-text) !important;
+}
+
+body .custom-dropdown.disabled {
+  background: var(--app-control-disabled-bg) !important;
+  color: var(--app-control-placeholder) !important;
+}
+
+body .custom-dropdown .arrow {
+  border-top-color: var(--app-control-placeholder) !important;
+}
+
+body .custom-dropdown.disabled .arrow {
+  border-top-color: var(--app-control-placeholder) !important;
+}
+
+body .custom-dropdown .clear-icon {
+  color: var(--app-control-placeholder) !important;
+}
+
+body select:not(:disabled):not([multiple]):not([size]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 5'%3E%3Cpath fill='%2364748B' d='M0 0l5 5 5-5z'/%3E%3C/svg%3E") !important;
+}
+
+body .mat-mdc-paginator .mat-mdc-form-field:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-text-field-wrapper {
+  background: var(--app-dropdown-control-background) !important;
+}
+
+body .mat-mdc-paginator .mat-mdc-form-field:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-value,
+body .mat-mdc-paginator .mat-mdc-form-field:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-arrow,
+body .mat-mdc-paginator .mat-mdc-form-field:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-arrow svg {
+  color: var(--app-control-text) !important;
+}
+
+body .mat-mdc-select-panel.report-detail-status-panel,
+body .mat-mdc-select-panel.dashboard-detail-status-panel,
+body .mat-mdc-select-panel.report-detail-status-panel .app-mat-select-search,
+body .mat-mdc-select-panel.dashboard-detail-status-panel .app-mat-select-search {
+  background: var(--surface) !important;
+}
+
+body .mat-mdc-select-panel.report-detail-status-panel .mat-mdc-option:not(.mdc-list-item--disabled),
+body .mat-mdc-select-panel.dashboard-detail-status-panel .mat-mdc-option:not(.mdc-list-item--disabled) {
+  background: transparent !important;
+  color: var(--app-control-text) !important;
+}
+
+body .mat-mdc-select-panel.report-detail-status-panel .mat-mdc-option .mdc-list-item__primary-text,
+body .mat-mdc-select-panel.dashboard-detail-status-panel .mat-mdc-option .mdc-list-item__primary-text,
+body .mat-mdc-select-panel.report-detail-status-panel .app-mat-select-no-results,
+body .mat-mdc-select-panel.dashboard-detail-status-panel .app-mat-select-no-results {
+  color: var(--app-control-text) !important;
+}
+
+body .mat-mdc-select-panel.report-detail-status-panel .mat-mdc-option:hover:not(.mdc-list-item--disabled),
+body .mat-mdc-select-panel.report-detail-status-panel .mat-mdc-option.mat-mdc-option-active,
+body .mat-mdc-select-panel.report-detail-status-panel .mat-mdc-option.mdc-list-item--selected,
+body .mat-mdc-select-panel.dashboard-detail-status-panel .mat-mdc-option:hover:not(.mdc-list-item--disabled),
+body .mat-mdc-select-panel.dashboard-detail-status-panel .mat-mdc-option.mat-mdc-option-active,
+body .mat-mdc-select-panel.dashboard-detail-status-panel .mat-mdc-option.mdc-list-item--selected {
+  background: var(--brand-soft) !important;
+  color: var(--app-primary) !important;
+}
+
+body .mat-mdc-select-panel.report-detail-status-panel .app-mat-select-search-input,
+body .mat-mdc-select-panel.dashboard-detail-status-panel .app-mat-select-search-input {
+  background: var(--app-dropdown-control-background) !important;
+  color: var(--app-control-text) !important;
+}
+
+body .mat-mdc-select-panel.report-detail-status-panel .app-mat-select-search-input::placeholder,
+body .mat-mdc-select-panel.dashboard-detail-status-panel .app-mat-select-search-input::placeholder {
+  color: var(--app-control-placeholder) !important;
+}
+
+body .mat-mdc-form-field.report-detail-status-filter:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-text-field-wrapper {
+  background: var(--surface-soft) !important;
+}
+
+body .mat-mdc-form-field.dashboard-detail-status-filter:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-text-field-wrapper {
+  background: var(--surface-soft) !important;
+}
+
+body .mat-mdc-form-field.report-detail-status-filter:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-value {
+  color: var(--app-control-text) !important;
+}
+
+body .mat-mdc-form-field.dashboard-detail-status-filter:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-value {
+  color: var(--app-control-text) !important;
+}
+
+body .mat-mdc-form-field.report-detail-status-filter:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-arrow,
+body .mat-mdc-form-field.report-detail-status-filter:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-arrow svg {
+  color: var(--app-control-placeholder) !important;
+}
+
+body .mat-mdc-form-field.dashboard-detail-status-filter:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-arrow,
+body .mat-mdc-form-field.dashboard-detail-status-filter:has(.mat-mdc-select):not(:has(.mat-mdc-select-disabled)) .mat-mdc-select-arrow svg {
+  color: var(--app-control-placeholder) !important;
+}
+
+body .report-detail-paginator .mat-mdc-paginator-icon,
+body .report-detail-paginator .mat-mdc-paginator-icon path {
+  fill: #fff !important;
+}
+
+body .dashboard-detail-pagination label.page-size-control select:not([multiple]):not([size]),
+body .clients-dialog-pagination label.page-size-control select:not([multiple]):not([size]) {
+  background-color: var(--app-dropdown-control-background) !important;
+  color: var(--app-control-text) !important;
+}
+
+body .dashboard-detail-pagination label.page-size-control select option,
+body .clients-dialog-pagination label.page-size-control select option {
+  background-color: var(--surface) !important;
+  color: var(--app-control-text) !important;
+}
+
+body .dashboard-detail-pagination label.page-size-control select option:checked,
+body .dashboard-detail-pagination label.page-size-control select option:hover,
+body .clients-dialog-pagination label.page-size-control select option:checked,
+body .clients-dialog-pagination label.page-size-control select option:hover {
+  background-color: var(--brand-soft) !important;
+  color: var(--app-primary) !important;
+}

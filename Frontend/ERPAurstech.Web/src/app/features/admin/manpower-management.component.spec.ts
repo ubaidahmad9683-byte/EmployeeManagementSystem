@@ -97,4 +97,93 @@ describe('ManpowerManagementComponent', () => {
     expect(dialog.open.mock.calls[0]?.[1]).not.toHaveProperty('maxHeight');
     expect(fixture.nativeElement.querySelector('form.editor-card')).toBeNull();
   });
+
+  it('saves edits through the selected manpower requirement API', () => {
+    const component = TestBed.createComponent(ManpowerManagementComponent).componentInstance;
+    http.expectOne(request => request.url === '/api/v1/admin/manpower/overview').flush({
+      weekStart: '2026-12-07',
+      weekEnd: '2026-12-13',
+      totalRequirements: 1,
+      newRequirements: 0,
+      pendingApprovals: 0,
+      approvedRequirements: 1,
+      totalRequired: 4,
+      totalAllocated: 2,
+      totalJoined: 1,
+      totalEmployees: 0,
+      availableEmployees: 0,
+      deployedEmployees: 0,
+      manpowerShortage: 2,
+      partiallyFulfilled: 0,
+      fullyFulfilled: 0,
+      pendingJoining: 0,
+      allocationWeeks: [],
+      requirements: [],
+      assignments: [],
+    });
+    http.expectOne(request => request.url === '/api/v1/admin/manpower/availability').flush({
+      weekStart: '2026-12-07',
+      rangeEnd: '2026-12-13',
+      page: 1,
+      pageSize: 50,
+      totalCount: 0,
+      items: [],
+    });
+
+    const requirement = {
+      id: 'requirement-1',
+      clientId: 'client-1',
+      clientName: 'Example Client',
+      jobRole: 'Security Officer',
+      requiredCount: 4,
+      requiredExperienceYears: 1,
+      workLocation: 'Bengaluru',
+      status: 'Approved',
+      submittedAt: '2026-12-01',
+      allocatedCount: 2,
+      joinedCount: 1,
+    };
+    component.editRequirement(requirement);
+    component.saveRequirementEdit(requirement);
+
+    const update = http.expectOne('/api/v1/admin/manpower/requirement-1/details');
+    expect(update.request.method).toBe('PUT');
+    expect(update.request.body).toMatchObject({
+      clientId: 'client-1',
+      jobRole: 'Security Officer',
+      requiredCount: 4,
+      requiredExperienceYears: 1,
+      workLocation: 'Bengaluru',
+    });
+    update.flush({});
+    http.expectOne(request => request.url === '/api/v1/admin/manpower/overview').flush({
+      weekStart: '2026-12-07',
+      weekEnd: '2026-12-13',
+      totalRequirements: 0,
+      newRequirements: 0,
+      pendingApprovals: 0,
+      approvedRequirements: 0,
+      totalRequired: 0,
+      totalAllocated: 0,
+      totalJoined: 0,
+      totalEmployees: 0,
+      availableEmployees: 0,
+      deployedEmployees: 0,
+      manpowerShortage: 0,
+      partiallyFulfilled: 0,
+      fullyFulfilled: 0,
+      pendingJoining: 0,
+      allocationWeeks: [],
+      requirements: [],
+      assignments: [],
+    });
+    http.expectOne(request => request.url === '/api/v1/admin/manpower/availability').flush({
+      weekStart: '2026-12-07',
+      rangeEnd: '2026-12-13',
+      page: 1,
+      pageSize: 50,
+      totalCount: 0,
+      items: [],
+    });
+  });
 });

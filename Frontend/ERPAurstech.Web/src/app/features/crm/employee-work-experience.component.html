@@ -261,7 +261,9 @@
             @if (!draftOnly()) {
               <div class="experience-action-buttons">
                 <button mat-button type="button" (click)="cancel()" [disabled]="saving()">Cancel</button>
-                <button mat-flat-button color="primary" type="submit" [disabled]="saving()" [attr.aria-busy]="saving()">
+                <button mat-flat-button color="primary" type="submit" [disabled]="saving()" [attr.aria-busy]="saving()"
+                  [class.btn]="persistedExperiences().length > 0"
+                  [class.btn-primary]="persistedExperiences().length > 0">
                   @if (saving()) {
                     <mat-spinner diameter="18"></mat-spinner>
                   } @else {

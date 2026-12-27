@@ -532,6 +532,8 @@ CREATE TABLE dbo.JobPosts
     Description nvarchar(max) NOT NULL,
     RequiredExperienceYears decimal(5,2) NULL,
     Location nvarchar(200) NOT NULL,
+    DepartmentId uniqueidentifier NULL,
+    DesignationId uniqueidentifier NULL,
     VacancyCount int NOT NULL,
     CompensationDescription nvarchar(250) NULL,
     EmploymentType nvarchar(40) NULL,
@@ -544,7 +546,9 @@ CREATE TABLE dbo.JobPosts
     CONSTRAINT CK_JobPosts_Vacancy CHECK (VacancyCount > 0),
     CONSTRAINT CK_JobPosts_Experience CHECK (RequiredExperienceYears IS NULL OR RequiredExperienceYears >= 0),
     CONSTRAINT CK_JobPosts_Status CHECK (Status IN (N'Draft',N'Published',N'Closed',N'Cancelled')),
-    CONSTRAINT FK_JobPosts_Creator FOREIGN KEY (CreatedByUserId) REFERENCES dbo.AspNetUsers(Id)
+    CONSTRAINT FK_JobPosts_Creator FOREIGN KEY (CreatedByUserId) REFERENCES dbo.AspNetUsers(Id),
+    CONSTRAINT FK_JobPosts_Department FOREIGN KEY (DepartmentId) REFERENCES dbo.Departments(Id),
+    CONSTRAINT FK_JobPosts_Designation FOREIGN KEY (DesignationId) REFERENCES dbo.Designations(Id)
 );
 CREATE INDEX IX_JobPosts_Status_PublishedAt ON dbo.JobPosts(Status, PublishedAt DESC);
 

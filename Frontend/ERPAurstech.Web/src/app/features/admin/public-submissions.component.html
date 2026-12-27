@@ -105,17 +105,17 @@
             <div class="table-wrap submission-table-wrap">
               <table class="submission-table requirements-table">
                 <thead>
-                  <tr><th>Company</th><th>Location</th><th>Contact person</th><th>Status</th><th>Submitted</th><th>Action</th></tr>
+                  <tr><th>Company</th><th>Mobile</th><th>Location</th><th>Contact person</th><th>Status</th><th>Submitted</th><th>Action</th></tr>
                 </thead>
                 <tbody>
                   @for (item of clientEnquiries(); track item.id) {
                     <tr>
                       <td>
                         <div class="company-cell">
-                          <span class="company-mark"><mat-icon>apartment</mat-icon></span>
-                          <span class="company-copy"><strong>{{ item.companyName }}</strong><small>{{ item.email }}</small></span>
+                          <span class="company-copy"><strong>{{ item.companyName }}</strong></span>
                         </div>
                       </td>
+                      <td><span class="submission-cell-value"><mat-icon aria-hidden="true">call</mat-icon><span>{{ item.contactNumber }}</span></span></td>
                       <td><span class="table-meta"><mat-icon>location_on</mat-icon>{{ item.location }}</span></td>
                       <td>
                         <span class="table-meta contact-meta">
@@ -128,8 +128,14 @@
                           <span class="status-dot"></span>{{ item.requirementAvailable ? 'Requirements available' : 'No requirements' }}
                         </span>
                       </td>
-                      <td><span class="table-meta submitted-meta"><mat-icon>calendar_today</mat-icon>{{ item.submittedAt | appDate:'dateTime' }}</span></td>
-                      <td><button mat-flat-button class="view-button" type="button" (click)="viewClientEnquiry(item)"><mat-icon>visibility</mat-icon>View</button></td>
+                      <td><span class="table-meta submitted-meta"><mat-icon>calendar_today</mat-icon>{{ item.submittedAt | appDate:'date' }}</span></td>
+                      <td class="action-cell">
+                        <div class="submission-actions">
+                          <button mat-flat-button class="btn btn-info" type="button" (click)="viewClientEnquiry(item)">
+                            <mat-icon aria-hidden="true">visibility</mat-icon>View
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   }
                 </tbody>
@@ -211,7 +217,7 @@
             <div class="table-wrap submission-table-wrap">
               <table class="submission-table candidate-table">
                 <thead>
-                  <tr><th>Name</th><th>Qualification</th><th>Experience</th><th>Contact</th><th>Submitted</th><th>Action</th></tr>
+                  <tr><th>Name</th><th>Qualification</th><th>Experience</th><th>Contact</th><th>Submitted</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
                   @for (item of employeeApplications(); track item.id) {
@@ -220,9 +226,13 @@
                       <td>{{ item.qualification }}</td>
                       <td><span class="status-pill">{{ item.experienceType }}</span></td>
                       <td><strong>{{ item.contactNumber }}</strong></td>
-                      <td>{{ item.submittedAt | appDate:'dateTime' }}</td>
+                      <td>{{ item.submittedAt | appDate:'date' }}</td>
                       <td class="action-cell">
-                        <button mat-flat-button class="view-button" type="button" (click)="viewEmployeeApplication(item)"><mat-icon>visibility</mat-icon>View</button>
+                        <div class="submission-actions">
+                          <button mat-flat-button class="btn btn-info" type="button" (click)="viewEmployeeApplication(item)">
+                            <mat-icon aria-hidden="true">visibility</mat-icon>View
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   }
@@ -316,13 +326,19 @@
 
       <ng-template #clientEnquiryDetails>
         @if (selectedClientEnquiry(); as item) {
-          <h2 mat-dialog-title>
-            <mat-icon aria-hidden="true">groups</mat-icon>
-            <span>Manpower Requirement Details</span>
+          <h2 mat-dialog-title class="compact-public-submission-dialog-title">
+            <span>{{ editingClientEnquiryId() === item.id ? 'Edit Manpower Requirement' : 'Manpower Requirement Details' }}</span>
             <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
               <mat-icon>close</mat-icon>
             </button>
           </h2>
+          @if (editingClientEnquiryId() === item.id) {
+            <mat-dialog-content>
+              <app-public-client-enquiry-edit-dialog
+                (saved)="clientEnquirySaved($event)"
+                (cancelled)="editingClientEnquiryId.set(null)" />
+            </mat-dialog-content>
+          } @else {
           <mat-dialog-content>
             <section class="requirement-company-summary">
               <span class="requirement-company-icon"><mat-icon>apartment</mat-icon></span>
@@ -356,8 +372,8 @@
                     @if (item.hasAadhaarCardPhoto) {
                       <span>Uploaded</span>
                       <span class="candidate-document-actions">
-                        <button mat-icon-button type="button" aria-label="View Aadhaar Card Photo" title="View" (click)="viewClientEnquiryIdentityDocument(item, 'aadhaar-card-photo')">
-                          <mat-icon>visibility</mat-icon>
+                        <button mat-button class="btn btn-info" type="button" aria-label="View Aadhaar Card Photo" title="View" (click)="viewClientEnquiryIdentityDocument(item, 'aadhaar-card-photo')">
+                          <mat-icon aria-hidden="true">visibility</mat-icon>View
                         </button>
                         <button mat-icon-button type="button" aria-label="Download Aadhaar Card Photo" title="Download" (click)="downloadClientEnquiryIdentityDocument(item, 'aadhaar-card-photo')">
                           <mat-icon>download</mat-icon>
@@ -374,8 +390,8 @@
                     @if (item.hasPanCardPhoto) {
                       <span>Uploaded</span>
                       <span class="candidate-document-actions">
-                        <button mat-icon-button type="button" aria-label="View PAN Card Photo" title="View" (click)="viewClientEnquiryIdentityDocument(item, 'pan-card-photo')">
-                          <mat-icon>visibility</mat-icon>
+                        <button mat-button class="btn btn-info" type="button" aria-label="View PAN Card Photo" title="View" (click)="viewClientEnquiryIdentityDocument(item, 'pan-card-photo')">
+                          <mat-icon aria-hidden="true">visibility</mat-icon>View
                         </button>
                         <button mat-icon-button type="button" aria-label="Download PAN Card Photo" title="Download" (click)="downloadClientEnquiryIdentityDocument(item, 'pan-card-photo')">
                           <mat-icon>download</mat-icon>
@@ -410,37 +426,34 @@
             }
           </mat-dialog-content>
           <mat-dialog-actions align="end">
-            @if (pendingClientEnquiryDeleteId() === item.id) {
-              <div class="delete-confirmation" role="group" [attr.aria-label]="'Confirm permanent deletion of ' + item.companyName">
-                <span>Permanently delete this manpower requirement?</span>
-                <button mat-button color="warn" type="button" [disabled]="deletingClientEnquiryId() === item.id" (click)="deleteClientEnquiry(item)">
-                  {{ deletingClientEnquiryId() === item.id ? 'Deleting…' : 'Delete permanently' }}
-                </button>
-                <button mat-button type="button" [disabled]="deletingClientEnquiryId() === item.id" (click)="cancelDeleteClientEnquiry()">
-                  Cancel
-                </button>
-              </div>
-            } @else {
-              <button mat-flat-button class="view-button" type="button" (click)="editClientEnquiry(item)">
-                <mat-icon>edit</mat-icon>Edit
-              </button>
-              <button mat-flat-button class="delete-submission-action" type="button" (click)="confirmDeleteClientEnquiry(item)">
-                <mat-icon>delete</mat-icon>Delete
-              </button>
-            }
             <button mat-stroked-button mat-dialog-close type="button">Close</button>
+            <button mat-flat-button color="primary" type="button" (click)="editClientEnquiry(item)">
+              <mat-icon>edit</mat-icon>Edit
+            </button>
+            <button mat-flat-button color="warn" type="button"
+              [disabled]="deletingClientEnquiryId() === item.id" (click)="confirmDeleteClientEnquiry(item)">
+              <mat-icon>delete</mat-icon>Delete
+            </button>
           </mat-dialog-actions>
+          }
         }
       </ng-template>
 
       <ng-template #employeeApplicationDetails>
         @if (selectedEmployeeApplication(); as item) {
-          <h2 mat-dialog-title>
-            <span>Candidate Application Details</span>
+          <h2 mat-dialog-title class="compact-public-submission-dialog-title">
+            <span>{{ editingEmployeeApplicationId() === item.id ? 'Edit Employee Application' : 'Candidate Application Details' }}</span>
             <button mat-icon-button type="button" mat-dialog-close aria-label="Close dialog">
               <mat-icon>close</mat-icon>
             </button>
           </h2>
+          @if (editingEmployeeApplicationId() === item.id) {
+            <mat-dialog-content>
+              <app-public-employee-application-edit-dialog
+                (saved)="employeeApplicationSaved($event)"
+                (cancelled)="editingEmployeeApplicationId.set(null)" />
+            </mat-dialog-content>
+          } @else {
           <mat-dialog-content>
             <div class="detail-grid">
               <div class="detail-field"><small>Name</small><strong>{{ item.fullName }}</strong></div>
@@ -467,8 +480,8 @@
                       @if (item.hasAadhaarCardPhoto) {
                         <span>Uploaded</span>
                         <span class="candidate-document-actions">
-                          <button mat-icon-button type="button" aria-label="View Aadhaar Card Photo" title="View" (click)="viewEmployeeIdentityCardPhoto(item, 'aadhaar-card-photo')">
-                            <mat-icon>visibility</mat-icon>
+                          <button mat-button class="btn btn-info" type="button" aria-label="View Aadhaar Card Photo" title="View" (click)="viewEmployeeIdentityCardPhoto(item, 'aadhaar-card-photo')">
+                            <mat-icon aria-hidden="true">visibility</mat-icon>View
                           </button>
                           <button mat-icon-button type="button" aria-label="Download Aadhaar Card Photo" title="Download" (click)="downloadEmployeeIdentityCardPhoto(item, 'aadhaar-card-photo')">
                             <mat-icon>download</mat-icon>
@@ -485,8 +498,8 @@
                       @if (item.hasPanCardPhoto) {
                         <span>Uploaded</span>
                         <span class="candidate-document-actions">
-                          <button mat-icon-button type="button" aria-label="View PAN Card Photo" title="View" (click)="viewEmployeeIdentityCardPhoto(item, 'pan-card-photo')">
-                            <mat-icon>visibility</mat-icon>
+                          <button mat-button class="btn btn-info" type="button" aria-label="View PAN Card Photo" title="View" (click)="viewEmployeeIdentityCardPhoto(item, 'pan-card-photo')">
+                            <mat-icon aria-hidden="true">visibility</mat-icon>View
                           </button>
                           <button mat-icon-button type="button" aria-label="Download PAN Card Photo" title="Download" (click)="downloadEmployeeIdentityCardPhoto(item, 'pan-card-photo')">
                             <mat-icon>download</mat-icon>
@@ -503,8 +516,8 @@
                       @if (item.resumeFileName) {
                         <span>Uploaded</span>
                         <span class="candidate-document-actions">
-                          <button mat-icon-button type="button" aria-label="View resume" title="View" (click)="viewEmployeeResume(item)">
-                            <mat-icon>visibility</mat-icon>
+                          <button mat-button class="btn btn-info" type="button" aria-label="View resume" title="View" (click)="viewEmployeeResume(item)">
+                            <mat-icon aria-hidden="true">visibility</mat-icon>View
                           </button>
                           <button mat-icon-button type="button" aria-label="Download resume" title="Download" (click)="downloadEmployeeResume(item)">
                             <mat-icon>download</mat-icon>
@@ -524,26 +537,16 @@
             }
           </mat-dialog-content>
           <mat-dialog-actions align="end">
-            @if (pendingDeleteId() === item.id) {
-              <div class="delete-confirmation" role="group" [attr.aria-label]="'Confirm permanent deletion of ' + item.fullName">
-                <span>Permanently delete this application?</span>
-                <button mat-button color="warn" type="button" [disabled]="deletingApplicationId() === item.id" (click)="deleteEmployeeApplication(item)">
-                  {{ deletingApplicationId() === item.id ? 'Deleting…' : 'Delete permanently' }}
-                </button>
-                <button mat-button type="button" [disabled]="deletingApplicationId() === item.id" (click)="cancelDeleteEmployeeApplication()">
-                  Cancel
-                </button>
-              </div>
-            } @else {
-              <button mat-flat-button class="view-button" type="button" (click)="editEmployeeApplication(item)">
-                <mat-icon>edit</mat-icon>Edit
-              </button>
-              <button mat-flat-button class="delete-submission-action" type="button" (click)="confirmDeleteEmployeeApplication(item)">
-                <mat-icon>delete</mat-icon>Delete
-              </button>
-            }
             <button mat-stroked-button mat-dialog-close type="button">Close</button>
+            <button mat-flat-button color="primary" type="button" (click)="editEmployeeApplication(item)">
+              <mat-icon>edit</mat-icon>Edit
+            </button>
+            <button mat-flat-button color="warn" type="button"
+              [disabled]="deletingApplicationId() === item.id" (click)="confirmDeleteEmployeeApplication(item)">
+              <mat-icon>delete</mat-icon>Delete
+            </button>
           </mat-dialog-actions>
+          }
         }
       </ng-template>
     </section>

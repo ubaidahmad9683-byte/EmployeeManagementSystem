@@ -3,6 +3,88 @@ const path = require("path");
 const pool = require("../config/database");
 
 const uploadRoot = process.env.UPLOAD_ROOT || "C:\\ERP\\Uploads";
+const reportDetailQueries = {
+  clients: `SELECT CompanyName AS record, ClientCode AS details,
+                   RegistrationStatus AS status, CreatedAt AS date
+            FROM \`Clients\` ORDER BY CreatedAt DESC LIMIT 1000`,
+  employees: `SELECT FullName AS record,
+                     CONCAT_WS(' | ', EmployeeCode, RegistrationStatus) AS details,
+                     EmploymentStatus AS status, CreatedAt AS date
+              FROM \`Employees\` ORDER BY CreatedAt DESC LIMIT 1000`,
+  publishedJobs: `SELECT JobTitle AS record,
+                         CONCAT('Location: ', Location, ' | Vacancies: ', VacancyCount) AS details,
+                         Status AS status, PublishedAt AS date
+                  FROM \`JobPosts\` WHERE Status = 'Published'
+                  ORDER BY PublishedAt DESC LIMIT 1000`,
+  jobApplications: `SELECT jp.JobTitle AS record, e.FullName AS details,
+                           ja.Status AS status, ja.AppliedAt AS date
+                    FROM \`JobApplications\` AS ja
+                    INNER JOIN \`JobPosts\` AS jp ON jp.Id = ja.JobPostId
+                    INNER JOIN \`Employees\` AS e ON e.Id = ja.EmployeeId
+                    ORDER BY ja.AppliedAt DESC LIMIT 1000`,
+  activeAssignments: `SELECT e.FullName AS record,
+                             CONCAT_WS(' | ', mr.JobRole, e.EmployeeCode) AS details,
+                             ea.Status AS status, ea.StartDate AS date
+                      FROM \`EmployeeAssignments\` AS ea
+                      INNER JOIN \`Employees\` AS e ON e.Id = ea.EmployeeId
+                      INNER JOIN \`ManpowerRequirements\` AS mr ON mr.Id = ea.ManpowerRequirementId
+                      WHERE ea.Status = 'Active'
+                      ORDER BY ea.StartDate DESC LIMIT 1000`,
+  invoices: `SELECT i.InvoiceNumber AS record, c.CompanyName AS details,
+                    i.Status AS status, i.InvoiceDate AS date,
+                    i.TotalAmount AS amount, i.CurrencyCode AS currency
+             FROM \`Invoices\` AS i
+             LEFT JOIN \`Clients\` AS c ON c.Id = i.ClientId
+             ORDER BY i.InvoiceDate DESC LIMIT 1000`,
+  invoicedTotal: `SELECT i.InvoiceNumber AS record, c.CompanyName AS details,
+                         i.Status AS status, i.InvoiceDate AS date,
+                         i.TotalAmount AS amount, i.CurrencyCode AS currency
+                  FROM \`Invoices\` AS i
+                  LEFT JOIN \`Clients\` AS c ON c.Id = i.ClientId
+                  ORDER BY i.InvoiceDate DESC LIMIT 1000`,
+  recordedPayments: `SELECT i.InvoiceNumber AS record,
+                            CONCAT_WS(' | ', c.CompanyName, p.Method) AS details,
+                            'Recorded' AS status, p.PaymentDate AS date,
+                            p.Amount AS amount, i.CurrencyCode AS currency
+                     FROM \`Payments\` AS p
+                     INNER JOIN \`Invoices\` AS i ON i.Id = p.InvoiceId
+                     LEFT JOIN \`Clients\` AS c ON c.Id = i.ClientId
+                     ORDER BY p.PaymentDate DESC LIMIT 1000`,
+  safetySlips: `SELECT s.SlipNumber AS record,
+                       CONCAT_WS(' | ', c.CompanyName, pr.Title) AS details,
+                       s.ApprovalStatus AS status, s.DocumentDate AS date
+                FROM \`SafetySlips\` AS s
+                LEFT JOIN \`PostRecords\` AS pr ON pr.Id = s.PostRecordId
+                LEFT JOIN \`Clients\` AS c ON c.Id = pr.ClientId
+                ORDER BY s.CreatedAt DESC LIMIT 1000`,
+  performanceSheets: `SELECT e.FullName AS record,
+                             CONCAT(DATE_FORMAT(ps.PeriodStart, '%Y-%m-%d'), ' to ',
+                                    DATE_FORMAT(ps.PeriodEnd, '%Y-%m-%d')) AS details,
+                             ps.Status AS status, ps.PeriodStart AS date
+                      FROM \`PerformanceSheets\` AS ps
+                      INNER JOIN \`Employees\` AS e ON e.Id = ps.EmployeeId
+                      ORDER BY ps.CreatedAt DESC LIMIT 1000`,
+  referrals: `SELECT ReferredName AS record, Category AS details,
+                     Status AS status, SubmittedAt AS date
+              FROM \`Referrals\` ORDER BY SubmittedAt DESC LIMIT 1000`,
+  manpowerRequirements: `SELECT mr.JobRole AS record,
+                                CONCAT_WS(' | ', c.CompanyName,
+                                          CONCAT('Required: ', mr.RequiredCount),
+                                          mr.WorkLocation) AS details,
+                                mr.Status AS status, mr.SubmittedAt AS date
+                         FROM \`ManpowerRequirements\` AS mr
+                         LEFT JOIN \`Clients\` AS c ON c.Id = mr.ClientId
+                         ORDER BY mr.SubmittedAt DESC LIMIT 1000`,
+  billingRecords: `SELECT b.BillingNumber AS record,
+                          CONCAT_WS(' | ', c.CompanyName,
+                                    CONCAT(DATE_FORMAT(b.PeriodStart, '%Y-%m-%d'), ' to ',
+                                           DATE_FORMAT(b.PeriodEnd, '%Y-%m-%d'))) AS details,
+                          b.Status AS status, b.BillingDate AS date,
+                          b.GrandTotal AS amount, b.CurrencyCode AS currency
+                   FROM \`BillingRecords\` AS b
+                   LEFT JOIN \`Clients\` AS c ON c.Id = b.ClientId
+                   ORDER BY b.BillingDate DESC LIMIT 1000`,
+};
 
 function escapeCsv(value) {
   const text = value == null ? "" : String(value);
@@ -67,6 +149,19 @@ async function report(req, res, next) {
       billingRecords: Number(row.billingRecords || 0),
     });
   } catch (error) { next(error); }
+}
+
+async function reportDetails(req, res, next) {
+  const query = Object.prototype.hasOwnProperty.call(reportDetailQueries, req.params.metricId)
+    ? reportDetailQueries[req.params.metricId]
+    : null;
+  if (!query) return res.status(404).json({ error: "Report metric not found." });
+  try {
+    const [rows] = await pool.execute(query);
+    res.json(rows);
+  } catch (error) {
+    next(error);
+  }
 }
 
 async function billingDashboard(req, res, next) {
@@ -485,4 +580,4 @@ async function uploadDocument(req, res, next) {
   } catch (error) { next(error); }
 }
 
-module.exports = { report, billingDashboard, revenueTrend, exportReport, outstanding, paymentReceipt, invoicePdf, billingPdf, safetySlipPdf, statusUpdate, sendAttachment, sendLinkedAttachment, sendDirectAttachment, publicResume, uploadDocument };
+module.exports = { report, reportDetails, billingDashboard, revenueTrend, exportReport, outstanding, paymentReceipt, invoicePdf, billingPdf, safetySlipPdf, statusUpdate, sendAttachment, sendLinkedAttachment, sendDirectAttachment, publicResume, uploadDocument };

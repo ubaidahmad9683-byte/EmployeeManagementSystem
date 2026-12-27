@@ -46,6 +46,32 @@ The API listens on `PORT` (default `8081`). `GET /api/v1/migration-status` check
 connectivity. The `../Database/migrate_sqlserver_to_mysql.js` script is a separate one-time data
 import utility and is not used by the running API.
 
+Project management reuses the existing `Projects` table and its `ClientId` foreign key to
+`Clients.Id`. Authenticated project options include the live client list; project queries accept
+`clientId` to return only that client's projects. Project create/update and billing project
+selection validate the client-project relationship against MySQL.
+
+Job posting department and designation relationships are added by
+`../Database/mysql/044_job_posting_classification.sql`; run it after the existing `JobPosts`,
+`Departments`, and `Designations` tables are available. Job posting updates preserve the existing
+status workflow, and deletion is refused while applications are linked to the posting.
+
+Employee positions are added by `../Database/mysql/040_employee_positions.sql`. The migration
+preserves `Employees.DesignationId`, seeds the standard positions, and assigns existing employees
+without a position from their designation (otherwise the Employee position). Run it against the
+application database before deploying this API version. The authenticated employee-catalog API
+provides active positions at `/api/v1/employee-catalogs/positions` and employees by position at
+`/api/v1/employee-catalogs/positions/:positionId/employees`. Approver options are restricted in
+the API to active employees whose position is Manager.
+
+Employee split-name fields are added by `../Database/mysql/041_employee_first_last_name.sql`.
+It backfills `FirstName` and `LastName` from existing `FullName` values and retains `FullName`
+for compatibility with other modules. Run it after the employee-position migration.
+
+Employee soft deletion is added by `../Database/mysql/042_employee_soft_delete.sql`. It retains
+employee rows and their related records, while removing deleted employees from the Employee
+Management list, profile, and export APIs. Run it after the split-name migration.
+
 ## Serving the Angular application
 
 Install the frontend dependencies from `../Frontend/ERPAurstech.Web`, then run

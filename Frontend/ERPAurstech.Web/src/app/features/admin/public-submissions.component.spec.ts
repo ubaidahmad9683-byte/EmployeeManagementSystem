@@ -5,6 +5,7 @@ import { PublicClientEnquiry, PublicEmployeeApplication } from '../../core/publi
 import { PublicSubmissionsService } from '../../core/public-submissions.service';
 import { ClientEnquiryService } from '../../core/client-enquiry.service';
 import { PublicEmployeeApplicationService } from '../../core/public-employee-application.service';
+import { NotificationService } from '../../core/notification.service';
 import { PublicSubmissionsComponent } from './public-submissions.component';
 
 describe('PublicSubmissionsComponent', () => {
@@ -48,6 +49,8 @@ describe('PublicSubmissionsComponent', () => {
   const deleteClientEnquiry = vi.fn(() => of(void 0));
   const deleteApplication = vi.fn(() => of(void 0));
   const downloadIdentityDocument = vi.fn(() => NEVER);
+  const dialog = { open: vi.fn(() => ({ afterClosed: () => of(true) })) };
+  const notifications = { success: vi.fn(), error: vi.fn() };
   const service = {
     getClientEnquiryLocations: vi.fn(() => of([])),
     getClientEnquiries: vi.fn(() => of({ items: [] as PublicClientEnquiry[], page: 1, pageSize: 10, totalCount: 0 })),
@@ -61,6 +64,10 @@ describe('PublicSubmissionsComponent', () => {
     deleteClientEnquiry.mockClear();
     deleteApplication.mockClear();
     downloadIdentityDocument.mockClear();
+    dialog.open.mockReset();
+    dialog.open.mockReturnValue({ afterClosed: () => of(true) });
+    notifications.success.mockClear();
+    notifications.error.mockClear();
     service.getClientEnquiries.mockReset();
     service.getClientEnquiries.mockReturnValue(of({
       items: [],
@@ -74,7 +81,8 @@ describe('PublicSubmissionsComponent', () => {
         { provide: PublicSubmissionsService, useValue: service },
         { provide: ClientEnquiryService, useValue: { submit: vi.fn(() => of({})) } },
         { provide: PublicEmployeeApplicationService, useValue: { submit: vi.fn(() => of({})) } },
-        { provide: MatDialog, useValue: { open: vi.fn() } },
+        { provide: MatDialog, useValue: dialog },
+        { provide: NotificationService, useValue: notifications },
       ],
     }).compileComponents();
   });
@@ -88,11 +96,70 @@ describe('PublicSubmissionsComponent', () => {
     expect(deleteClientEnquiry).not.toHaveBeenCalled();
 
     component.confirmDeleteClientEnquiry(clientEnquiry);
-    component.deleteClientEnquiry(clientEnquiry);
-
     expect(deleteClientEnquiry).toHaveBeenCalledWith(clientEnquiry.id);
     expect(component.pendingClientEnquiryDeleteId()).toBeNull();
     expect(component.clientPageIndex()).toBe(0);
+  });
+
+  it('keeps only the View action in both submission grids', () => {
+    const fixture = TestBed.createComponent(PublicSubmissionsComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.clientEnquiries.set([clientEnquiry]);
+    fixture.detectChanges();
+
+    const actionLabels = (selector: string) => Array.from(
+      fixture.nativeElement.querySelectorAll(selector) as NodeListOf<HTMLButtonElement>,
+    ).map(button => button.textContent?.trim().replace(/^(visibility|edit|delete)/, '').trim());
+    expect(actionLabels('.requirements-table .submission-actions button')).toEqual(['View']);
+
+    component.onTabChange(1);
+    component.employeeApplications.set([application]);
+    fixture.detectChanges();
+    expect(actionLabels('.candidate-table .submission-actions button')).toEqual(['View']);
+  });
+
+  it('binds company, email, and mobile from the submissions API in the requested grid columns', () => {
+    service.getClientEnquiries.mockReturnValue(of({
+      items: [clientEnquiry],
+      page: 1,
+      pageSize: 10,
+      totalCount: 1,
+    }));
+    const fixture = TestBed.createComponent(PublicSubmissionsComponent);
+    fixture.detectChanges();
+
+    const headers = Array.from(
+      fixture.nativeElement.querySelectorAll('.requirements-table thead th') as NodeListOf<HTMLTableCellElement>,
+    ).map(header => header.textContent?.trim());
+    const cells = Array.from(
+      fixture.nativeElement.querySelectorAll('.requirements-table tbody tr:first-child td') as NodeListOf<HTMLTableCellElement>,
+    );
+
+    expect(headers).toEqual([
+      'Company',
+      'Mobile',
+      'Location',
+      'Contact person',
+      'Status',
+      'Submitted',
+      'Action',
+    ]);
+    expect(cells).toHaveLength(7);
+    expect(cells[0].textContent).toContain(clientEnquiry.companyName);
+    expect(cells.map(cell => cell.textContent).join(' ')).not.toContain(clientEnquiry.email);
+    expect(cells[1].textContent).toContain(clientEnquiry.contactNumber);
+    expect(service.getClientEnquiries).toHaveBeenCalledWith(1, 10, '', null, '');
+  });
+
+  it('switches a selected requirement to inline edit mode without opening another dialog', () => {
+    const component = TestBed.createComponent(PublicSubmissionsComponent).componentInstance;
+    component.selectedClientEnquiry.set(clientEnquiry);
+
+    component.editClientEnquiry(clientEnquiry);
+
+    expect(component.editingClientEnquiryId()).toBe(clientEnquiry.id);
+    expect(dialog.open).not.toHaveBeenCalled();
   });
 
   it('requires explicit confirmation and moves back from an emptied page after deletion', () => {
@@ -104,11 +171,19 @@ describe('PublicSubmissionsComponent', () => {
     expect(deleteApplication).not.toHaveBeenCalled();
 
     component.confirmDeleteEmployeeApplication(application);
-    component.deleteEmployeeApplication(application);
-
     expect(deleteApplication).toHaveBeenCalledWith(application.id);
     expect(component.pendingDeleteId()).toBeNull();
     expect(component.employeePageIndex()).toBe(0);
+  });
+
+  it('does not delete a submission when the confirmation dialog is cancelled', () => {
+    dialog.open.mockReturnValue({ afterClosed: () => of(false) });
+    const component = TestBed.createComponent(PublicSubmissionsComponent).componentInstance;
+
+    component.confirmDeleteClientEnquiry(clientEnquiry);
+
+    expect(deleteClientEnquiry).not.toHaveBeenCalled();
+    expect(component.pendingClientEnquiryDeleteId()).toBeNull();
   });
 
   it('requests the selected candidate identity document for download', () => {

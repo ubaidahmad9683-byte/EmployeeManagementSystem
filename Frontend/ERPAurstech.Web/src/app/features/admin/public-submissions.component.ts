@@ -11,6 +11,8 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { RouterLink } from '@angular/router';
 import { AppDatePipe } from '../../core/app-date.pipe';
 import { PublicSubmissionsService } from '../../core/public-submissions.service';
+import { DeleteConfirmationDialogComponent } from '../../core/delete-confirmation-dialog.component';
+import { NotificationService } from '../../core/notification.service';
 import { PublicClientEnquiry, PublicEmployeeApplication } from '../../core/public-submissions.models';
 import { PublicClientEnquiryEditDialogComponent } from './public-client-enquiry-edit-dialog.component';
 import { PublicEmployeeApplicationEditDialogComponent } from './public-employee-application-edit-dialog.component';
@@ -34,6 +36,8 @@ type SubmissionSummaryKind = 'total' | 'available' | 'under-process' | 'closed';
     SearchableDropdownModule,
     MatTabsModule,
     RouterLink,
+    PublicClientEnquiryEditDialogComponent,
+    PublicEmployeeApplicationEditDialogComponent,
   ],
   templateUrl: './public-submissions.component.html',
   styleUrl: './public-submissions.component.scss',
@@ -41,6 +45,7 @@ type SubmissionSummaryKind = 'total' | 'available' | 'under-process' | 'closed';
 export class PublicSubmissionsComponent {
   private readonly service = inject(PublicSubmissionsService);
   private readonly dialog = inject(MatDialog);
+  private readonly notifications = inject(NotificationService);
   private readonly clientEnquiryService = inject(ClientEnquiryService);
   private readonly employeeApplicationService = inject(PublicEmployeeApplicationService);
 
@@ -59,6 +64,8 @@ export class PublicSubmissionsComponent {
   readonly locationError = signal('');
   readonly selectedClientEnquiry = signal<PublicClientEnquiry | null>(null);
   readonly selectedEmployeeApplication = signal<PublicEmployeeApplication | null>(null);
+  readonly editingClientEnquiryId = signal<string | null>(null);
+  readonly editingEmployeeApplicationId = signal<string | null>(null);
   readonly pendingClientEnquiryDeleteId = signal<string | null>(null);
   readonly deletingClientEnquiryId = signal<string | null>(null);
   readonly clientEnquiryActionError = signal('');
@@ -117,6 +124,7 @@ export class PublicSubmissionsComponent {
       ? this.dialog.open(this.summaryDetails, {
         width: '600px',
         maxWidth: '95vw',
+        panelClass: 'app-details-dialog-panel',
         ariaLabel: `${this.summaryDetailTitle()} submissions`,
       })
       : null;
@@ -184,43 +192,52 @@ export class PublicSubmissionsComponent {
 
   viewClientEnquiry(item: PublicClientEnquiry): void {
     this.selectedClientEnquiry.set(item);
+    this.editingClientEnquiryId.set(null);
     if (this.clientEnquiryDetails) {
       this.clientEnquiryDetailsRef = this.dialog.open(this.clientEnquiryDetails, {
         width: '520px',
         maxWidth: '95vw',
         maxHeight: 'calc(100vh - 48px)',
+        panelClass: 'app-details-dialog-panel',
         ariaLabel: 'Manpower Requirement Details',
+        data: item,
       });
     }
   }
 
   editClientEnquiry(item: PublicClientEnquiry): void {
-    this.dialog.open(PublicClientEnquiryEditDialogComponent, {
-      width: '760px',
-      maxWidth: '95vw',
-      data: item,
-      ariaLabel: `Edit manpower requirement for ${item.companyName}`,
-    }).afterClosed().subscribe((updated: PublicClientEnquiry | undefined) => {
-      if (!updated) return;
-      this.clientEnquiries.update(items =>
-        items.map(enquiry => enquiry.id === updated.id ? updated : enquiry),
-      );
-      if (this.selectedClientEnquiry()?.id === updated.id) {
-        this.selectedClientEnquiry.set(updated);
-      }
-      this.loadSummary();
-      this.load();
-    });
+    this.editingClientEnquiryId.set(item.id);
+  }
+
+  clientEnquirySaved(updated: PublicClientEnquiry): void {
+    this.clientEnquiries.update(items =>
+      items.map(enquiry => enquiry.id === updated.id ? updated : enquiry),
+    );
+    this.selectedClientEnquiry.set(updated);
+    this.editingClientEnquiryId.set(null);
+    this.loadSummary();
+    this.load();
+    this.notifications.success('Manpower requirement updated.');
   }
 
   confirmDeleteClientEnquiry(item: PublicClientEnquiry): void {
     this.clientEnquiryActionError.set('');
-    this.pendingClientEnquiryDeleteId.set(item.id);
-  }
-
-  cancelDeleteClientEnquiry(): void {
-    this.pendingClientEnquiryDeleteId.set(null);
-    this.clientEnquiryActionError.set('');
+    this.dialog.open(DeleteConfirmationDialogComponent, {
+      width: 'min(440px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      panelClass: 'app-delete-confirmation-panel',
+      data: {
+        title: 'Delete Manpower Requirement?',
+        question: 'Are you sure you want to delete this manpower requirement?',
+        recordName: item.companyName,
+        impact: 'will be permanently removed from Public Submissions',
+      },
+    }).afterClosed().subscribe(confirmed => {
+      if (confirmed !== true) return;
+      this.pendingClientEnquiryDeleteId.set(item.id);
+      this.deleteClientEnquiry(item);
+    });
   }
 
   deleteClientEnquiry(item: PublicClientEnquiry): void {
@@ -241,53 +258,66 @@ export class PublicSubmissionsComponent {
         }
         this.loadSummary();
         this.load();
+        this.notifications.success('Manpower requirement deleted.');
       },
       error: () => {
+        this.pendingClientEnquiryDeleteId.set(null);
         this.deletingClientEnquiryId.set(null);
         const message = 'Could not delete this manpower requirement. Please try again.';
         this.error.set(message);
         this.clientEnquiryActionError.set(message);
+        this.notifications.error(message);
       },
     });
   }
 
   viewEmployeeApplication(item: PublicEmployeeApplication): void {
     this.selectedEmployeeApplication.set(item);
+    this.editingEmployeeApplicationId.set(null);
     if (this.employeeApplicationDetails) {
       this.employeeApplicationDetailsRef = this.dialog.open(this.employeeApplicationDetails, {
         width: '760px',
         maxWidth: '95vw',
+        maxHeight: 'calc(100vh - 48px)',
+        panelClass: 'app-details-dialog-panel',
         ariaLabel: 'Candidate Application Details',
+        data: item,
       });
     }
   }
 
   editEmployeeApplication(item: PublicEmployeeApplication): void {
-    this.dialog.open(PublicEmployeeApplicationEditDialogComponent, {
-      width: '760px',
-      maxWidth: '95vw',
-      data: item,
-      ariaLabel: `Edit application for ${item.fullName}`,
-    }).afterClosed().subscribe((updated: PublicEmployeeApplication | undefined) => {
-      if (!updated) return;
-      this.employeeApplications.update(items =>
-        items.map(application => application.id === updated.id ? updated : application),
-      );
-      if (this.selectedEmployeeApplication()?.id === updated.id) {
-        this.selectedEmployeeApplication.set(updated);
-      }
-      this.load();
-    });
+    this.editingEmployeeApplicationId.set(item.id);
+  }
+
+  employeeApplicationSaved(updated: PublicEmployeeApplication): void {
+    this.employeeApplications.update(items =>
+      items.map(application => application.id === updated.id ? updated : application),
+    );
+    this.selectedEmployeeApplication.set(updated);
+    this.editingEmployeeApplicationId.set(null);
+    this.load();
+    this.notifications.success('Employee application updated.');
   }
 
   confirmDeleteEmployeeApplication(item: PublicEmployeeApplication): void {
     this.applicationActionError.set('');
-    this.pendingDeleteId.set(item.id);
-  }
-
-  cancelDeleteEmployeeApplication(): void {
-    this.pendingDeleteId.set(null);
-    this.applicationActionError.set('');
+    this.dialog.open(DeleteConfirmationDialogComponent, {
+      width: 'min(440px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      panelClass: 'app-delete-confirmation-panel',
+      data: {
+        title: 'Delete Employee Application?',
+        question: 'Are you sure you want to delete this employee application?',
+        recordName: item.fullName,
+        impact: 'will be permanently removed from Public Submissions. This action cannot be undone.',
+      },
+    }).afterClosed().subscribe(confirmed => {
+      if (confirmed !== true) return;
+      this.pendingDeleteId.set(item.id);
+      this.deleteEmployeeApplication(item);
+    });
   }
 
   deleteEmployeeApplication(item: PublicEmployeeApplication): void {
@@ -307,12 +337,15 @@ export class PublicSubmissionsComponent {
           this.employeePageIndex.update(index => index - 1);
         }
         this.load();
+        this.notifications.success('Employee application deleted.');
       },
       error: () => {
+        this.pendingDeleteId.set(null);
         this.deletingApplicationId.set(null);
         const message = 'Could not delete this application. Please try again.';
         this.error.set(message);
         this.applicationActionError.set(message);
+        this.notifications.error(message);
       },
     });
   }

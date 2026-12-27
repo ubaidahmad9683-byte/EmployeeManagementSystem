@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal, TemplateRef, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
@@ -8,12 +8,15 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
 import { AppDatePipe } from '../../core/app-date.pipe';
 import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
 import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
+import { AuthService } from '../../core/auth.service';
 
 const PERFORMANCE_CRITERIA = [
   { key: 'Attendance', label: 'Attendance' },
@@ -132,6 +135,24 @@ interface ReferralRecord {
   status: string;
   submittedAt: string;
   reviewedAt: string | null;
+  candidateEmail: string | null;
+  alternativeMobile: string | null;
+  gender: string | null;
+  dateOfBirth: string | null;
+  currentLocation: string | null;
+  preferredLocation: string | null;
+  highestQualification: string | null;
+  totalExperience: string | null;
+  relevantExperience: string | null;
+  currentCompany: string | null;
+  currentCTC: string | null;
+  expectedCTC: string | null;
+  noticePeriod: string | null;
+  skills: string | null;
+  designationAppliedFor: string | null;
+  jobPosition: string | null;
+  additionalComments: string | null;
+  stage: string;
   reward: {
     id: string;
     amount: number;
@@ -238,6 +259,8 @@ const SAFETY_CHECKLIST = [
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatDialogModule,
+    MatPaginatorModule,
     MatSelectModule,
     ReactiveFormsModule,
     SearchableDropdownModule,
@@ -246,12 +269,25 @@ const SAFETY_CHECKLIST = [
   styleUrl: './admin-brs-management.component.scss',
 })
 export class AdminBrsManagementComponent {
+  protected readonly Math = Math;
+  protected readonly Number = Number;
+  @ViewChild('safetyEditorDialog') private safetyEditorDialog!: TemplateRef<unknown>;
+  @ViewChild('performanceEditorDialog') private performanceEditorDialog!: TemplateRef<unknown>;
+  @ViewChild('performanceReviewDialog') private performanceReviewDialog!: TemplateRef<unknown>;
+  @ViewChild('referralEditorDialog') private referralEditorDialog!: TemplateRef<unknown>;
+
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly http = inject(HttpClient);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly permissions = inject(PermissionsService);
-  private readonly notifications = inject(NotificationService);
+  protected readonly notifications = inject(NotificationService);
+  private readonly dialog = inject(MatDialog);
+  private readonly auth = inject(AuthService);
+  private safetyEditorDialogRef: MatDialogRef<unknown> | null = null;
+  private performanceEditorDialogRef: MatDialogRef<unknown> | null = null;
+  private performanceReviewDialogRef: MatDialogRef<unknown> | null = null;
+  private referralEditorDialogRef: MatDialogRef<unknown> | null = null;
 
   protected readonly moduleKey = signal('safety-slip-management');
   protected readonly title = signal('Safety Slip Management');
@@ -268,8 +304,98 @@ export class AdminBrsManagementComponent {
   protected readonly activeTab = signal('slips');
   protected readonly search = signal('');
   protected readonly safetySlips = signal<SafetySlipRecord[]>([]);
+  protected readonly safetyStatusOptions = [
+    'Draft',
+    'Pending',
+    'Under Inspection',
+    'Active',
+    'Expired',
+    'Rejected',
+    'Closed',
+    'Cancelled',
+  ];
+  protected readonly safetyStatusFilter = signal('');
+  protected readonly safetyDocumentFilter = signal('all');
+  protected readonly safetyTypeFilter = signal('');
+  protected readonly safetyTypeOptions = computed(() =>
+    [...new Set(this.safetySlips()
+      .map(row => String(row.safetyType || '').trim())
+      .filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b)),
+  );
+  protected readonly safetyPageIndex = signal(0);
+  protected readonly safetyPageSize = signal(25);
+  protected readonly filteredSafetySlips = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    const status = this.safetyStatusFilter();
+    const documentFilter = this.safetyDocumentFilter();
+    const safetyType = this.safetyTypeFilter();
+    return this.safetySlips().filter(row => {
+      const matchesQuery = !query || [
+        row.slipNumber,
+        row.clientName,
+        row.projectSiteName,
+        row.employeeName,
+        row.employeeCode,
+        row.safetyType,
+        row.status,
+        row.approvalStatus,
+        row.departmentName,
+        row.workLocation,
+        row.supervisorName,
+        row.safetyOfficerName,
+        row.managerName,
+      ].some(value => String(value ?? '').toLowerCase().includes(query)) ||
+        row.documents.some(document => [
+          document.documentType,
+          document.originalFileName,
+          document.scanStatus,
+        ].some(value => String(value ?? '').toLowerCase().includes(query)));
+      const matchesStatus = !status || row.status === status;
+      const matchesDocuments = documentFilter === 'all' ||
+        (documentFilter === 'with' ? row.documentAvailable : !row.documentAvailable);
+      const matchesType = !safetyType || row.safetyType === safetyType;
+      return matchesQuery && matchesStatus && matchesDocuments && matchesType;
+    });
+  });
+  protected readonly visibleSafetySlips = computed(() => {
+    const start = this.safetyPageIndex() * this.safetyPageSize();
+    return this.filteredSafetySlips().slice(start, start + this.safetyPageSize());
+  });
   protected readonly performanceSheets = signal<PerformanceRecord[]>([]);
   protected readonly referrals = signal<ReferralRecord[]>([]);
+  protected readonly referralDashboard = signal<any | null>(null);
+  protected readonly referralResume = signal<File | null>(null);
+  protected readonly referralLink = signal(this.buildReferralLink());
+  protected readonly referralStatusFilter = signal('');
+  protected readonly referralDateFrom = signal('');
+  protected readonly referralDateTo = signal('');
+  protected readonly referralPageIndex = signal(0);
+  protected readonly referralPageSize = signal(10);
+  protected readonly filteredReferrals = computed(() => {
+    const query = this.search().trim().toLowerCase();
+    const status = this.referralStatusFilter();
+    const dateFrom = this.referralDateFrom();
+    const dateTo = this.referralDateTo();
+    return this.referrals().filter(row => {
+      const matchesQuery = !query || [
+        row.referredName,
+        row.candidateEmail,
+        row.referredContact,
+        row.jobPosition,
+        row.status,
+        row.category,
+      ].some(value => String(value ?? '').toLowerCase().includes(query));
+      const matchesStatus = !status || row.status === status || row.stage === status;
+      const date = String(row.submittedAt ?? '').slice(0, 10);
+      const matchesDate = (!dateFrom || date >= dateFrom) && (!dateTo || date <= dateTo);
+      return matchesQuery && matchesStatus && matchesDate;
+    });
+  });
+  protected readonly visibleReferrals = computed(() => {
+    const start = this.referralPageIndex() * this.referralPageSize();
+    return this.filteredReferrals().slice(start, start + this.referralPageSize());
+  });
   protected readonly employees = signal<EmployeeOption[]>([]);
   protected readonly clients = signal<ClientOption[]>([]);
   protected readonly departments = signal<DepartmentOption[]>([]);
@@ -286,7 +412,7 @@ export class AdminBrsManagementComponent {
     'Other Supporting Documents': [],
   });
   protected readonly editingPerformanceId = signal<string | null>(null);
-  protected readonly reviewingPerformanceId = signal<string | null>(null);
+  protected readonly reviewingPerformance = signal<PerformanceRecord | null>(null);
   protected readonly rewardReferralId = signal<string | null>(null);
   protected readonly historySlipId = signal<string | null>(null);
   protected readonly historyEntries = signal<SafetySlipHistoryEntry[]>([]);
@@ -393,11 +519,25 @@ export class AdminBrsManagementComponent {
   });
 
   protected readonly referralForm = this.fb.group({
-    referrerEmail: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
-    category: ['Water Bottle', Validators.required],
-    referredName: ['', [Validators.required, Validators.maxLength(160)]],
-    referredContact: ['', [Validators.pattern(/^[+]?[0-9\s()-]{7,20}$/)]],
-    details: ['', Validators.maxLength(2000)],
+    candidateFullName: ['', [Validators.required, Validators.maxLength(160)]],
+    candidateEmail: ['', [Validators.required, Validators.email, Validators.maxLength(256)]],
+    mobileNumber: ['', [Validators.required, Validators.pattern(/^[+]?[0-9\s()-]{7,20}$/)]],
+    alternativeMobileNumber: ['', [Validators.pattern(/^[+]?[0-9\s()-]{7,20}$/)]],
+    gender: ['', Validators.required],
+    dateOfBirth: ['', Validators.required],
+    currentLocation: ['', Validators.required],
+    preferredLocation: ['', Validators.required],
+    highestQualification: ['', Validators.required],
+    totalExperience: ['', Validators.required],
+    relevantExperience: ['', Validators.required],
+    currentCompany: [''],
+    currentCTC: [''],
+    expectedCTC: ['', Validators.required],
+    noticePeriod: ['', Validators.required],
+    skills: ['', [Validators.required, Validators.maxLength(2000)]],
+    designationAppliedFor: ['', [Validators.required, Validators.maxLength(200)]],
+    jobPosition: ['', [Validators.required, Validators.maxLength(200)]],
+    additionalComments: ['', Validators.maxLength(4000)],
   });
 
   protected readonly rewardForm = this.fb.group({
@@ -433,14 +573,34 @@ export class AdminBrsManagementComponent {
   }
 
   protected createLabel(): string {
-    if (this.moduleKey() === 'safety-slip-management') return 'Create safety slip';
-    if (this.moduleKey() === 'performance-management') return 'Create performance sheet';
+    if (this.moduleKey() === 'safety-slip-management') return 'Create Safety Slip';
+    if (this.moduleKey() === 'performance-management') return 'Create Performance Sheet';
     return 'Add referral';
   }
 
   protected setTab(tab: string): void {
     this.activeTab.set(tab);
     this.search.set('');
+  }
+
+  protected setSafetyStatusFilter(status: string): void {
+    this.safetyStatusFilter.set(status);
+    this.safetyPageIndex.set(0);
+  }
+
+  protected setSafetyDocumentFilter(filter: string): void {
+    this.safetyDocumentFilter.set(filter);
+    this.safetyPageIndex.set(0);
+  }
+
+  protected setSafetyTypeFilter(safetyType: string): void {
+    this.safetyTypeFilter.set(safetyType);
+    this.safetyPageIndex.set(0);
+  }
+
+  protected changeSafetyPage(event: PageEvent): void {
+    this.safetyPageIndex.set(event.pageIndex);
+    this.safetyPageSize.set(event.pageSize);
   }
 
   protected openEditor(): void {
@@ -456,19 +616,47 @@ export class AdminBrsManagementComponent {
       this.resetSafetyFiles();
     } else if (this.moduleKey() === 'performance-management') {
       this.resetPerformanceForm();
+      this.openPerformanceEditorDialog();
+      return;
     } else {
       this.referralForm.reset({
-        referrerEmail: '',
-        category: 'Water Bottle',
-        referredName: '',
-        referredContact: '',
-        details: '',
+        candidateFullName: '',
+        candidateEmail: '',
+        mobileNumber: '',
+        alternativeMobileNumber: '',
+        gender: '',
+        dateOfBirth: '',
+        currentLocation: '',
+        preferredLocation: '',
+        highestQualification: '',
+        totalExperience: '',
+        relevantExperience: '',
+        currentCompany: '',
+        currentCTC: '',
+        expectedCTC: '',
+        noticePeriod: '',
+        skills: '',
+        designationAppliedFor: '',
+        jobPosition: '',
+        additionalComments: '',
       });
+      this.referralResume.set(null);
     }
     this.editorOpen.set(true);
+    if (this.moduleKey() === 'safety-slip-management') {
+      this.openSafetyEditorDialog();
+    } else if (this.moduleKey() === 'refer-and-earn') {
+      this.openReferralEditorDialog();
+    }
   }
 
   protected cancelEditor(): void {
+    this.safetyEditorDialogRef?.close();
+    this.safetyEditorDialogRef = null;
+    this.performanceEditorDialogRef?.close();
+    this.performanceEditorDialogRef = null;
+    this.referralEditorDialogRef?.close();
+    this.referralEditorDialogRef = null;
     this.editorOpen.set(false);
     this.editingSafetyId.set(null);
     this.editingPerformanceId.set(null);
@@ -693,6 +881,7 @@ export class AdminBrsManagementComponent {
     });
     this.onSafetyProjectChange();
     this.editorOpen.set(true);
+    this.openSafetyEditorDialog();
     this.projectsLoading.set(true);
     this.http.get<ProjectSiteOption[]>('/api/v1/admin/safety-slips/projects', {
       params: { clientId: record.clientId },
@@ -765,11 +954,25 @@ export class AdminBrsManagementComponent {
     });
     this.performanceForm.controls.employeeId.disable();
     this.performanceForm.controls.clientId.disable();
-    this.editorOpen.set(true);
+    this.openPerformanceEditorDialog();
   }
 
   protected reviewPerformance(record: PerformanceRecord): void {
-    this.reviewingPerformanceId.update(current => current === record.id ? null : record.id);
+    if (this.performanceReviewDialogRef) return;
+    this.reviewingPerformance.set(record);
+    this.performanceReviewDialogRef = this.dialog.open(this.performanceReviewDialog, {
+      ariaLabelledBy: 'performance-review-title',
+      width: 'min(1040px, 98vw)',
+      height: 'min(820px, 96vh)',
+      maxWidth: '98vw',
+      maxHeight: '96vh',
+      panelClass: ['app-details-dialog-panel', 'performance-review-dialog'],
+      autoFocus: false,
+    });
+    this.performanceReviewDialogRef.afterClosed().subscribe(() => {
+      this.performanceReviewDialogRef = null;
+      this.reviewingPerformance.set(null);
+    });
   }
 
   protected approvePerformance(record: PerformanceRecord): void {
@@ -846,13 +1049,11 @@ export class AdminBrsManagementComponent {
     }
     const form = this.referralForm.getRawValue();
     this.saving.set(true);
-    this.http.post('/api/v1/admin/referrals', {
-      referrerEmail: form.referrerEmail.trim(),
-      category: form.category,
-      referredName: form.referredName.trim(),
-      referredContact: form.referredContact.trim() || null,
-      details: form.details.trim() || null,
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const data = new FormData();
+    Object.entries(form).forEach(([key, value]) => data.append(key, String(value ?? '').trim()));
+    const resume = this.referralResume();
+    if (resume) data.append('resume', resume, resume.name);
+    this.http.post('/api/v1/admin/referrals', data).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving.set(false);
         this.cancelEditor();
@@ -1063,7 +1264,108 @@ export class AdminBrsManagementComponent {
 
   protected updateSearch(event: Event): void {
     const input = event.currentTarget;
-    if (input instanceof HTMLInputElement) this.search.set(input.value);
+    if (input instanceof HTMLInputElement) {
+      this.search.set(input.value);
+      this.safetyPageIndex.set(0);
+      this.referralPageIndex.set(0);
+    }
+  }
+
+  protected setReferralStatusFilter(status: string): void {
+    this.referralStatusFilter.set(status);
+    this.referralPageIndex.set(0);
+  }
+
+  protected setReferralDateFrom(value: string): void {
+    this.referralDateFrom.set(value);
+    this.referralPageIndex.set(0);
+  }
+
+  protected setReferralDateTo(value: string): void {
+    this.referralDateTo.set(value);
+    this.referralPageIndex.set(0);
+  }
+
+  protected changeReferralPage(event: PageEvent): void {
+    this.referralPageIndex.set(event.pageIndex);
+    this.referralPageSize.set(event.pageSize);
+  }
+
+  protected async copyReferralLink(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.referralLink());
+      this.notifications.success('Referral link copied.', 2500);
+    } catch {
+      this.notifications.error('Referral link could not be copied.');
+    }
+  }
+
+  protected shareReferral(channel: 'whatsapp' | 'email' | 'native'): void {
+    const text = `Submit your referral: ${this.referralLink()}`;
+    if (channel === 'whatsapp') {
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    } else if (channel === 'email') {
+      window.location.href = `mailto:?subject=${encodeURIComponent('Employee referral')}&body=${encodeURIComponent(text)}`;
+    } else if (navigator.share) {
+      void navigator.share({ title: 'Employee referral', text, url: this.referralLink() });
+    } else {
+      void this.copyReferralLink();
+    }
+  }
+
+  protected exportReferrals(format: 'excel' | 'pdf'): void {
+    const rows = this.filteredReferrals();
+    if (format === 'pdf') {
+      window.print();
+      return;
+    }
+    const header = ['Candidate Name', 'Email', 'Mobile', 'Job Position', 'Referral Date', 'Status', 'Reward', 'Payment Status'];
+    const csvRows = rows.map(row => [
+      row.referredName,
+      row.candidateEmail || '',
+      row.referredContact || '',
+      row.jobPosition || '',
+      String(row.submittedAt || '').slice(0, 10),
+      row.status,
+      row.reward ? String(row.reward.amount) : '',
+      row.reward?.status || '',
+    ]);
+    this.downloadCsv('referrals.csv', [header, ...csvRows]);
+  }
+
+  protected selectReferralResume(event: Event): void {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) return;
+    const file = input.files?.[0] ?? null;
+    const allowed = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ];
+    if (file && (!allowed.includes(file.type) || file.size > 10 * 1024 * 1024)) {
+      this.notifications.error('Resume must be PDF, DOC or DOCX and no larger than 10 MB.');
+      input.value = '';
+      this.referralResume.set(null);
+      return;
+    }
+    this.referralResume.set(file);
+  }
+
+  private buildReferralLink(): string {
+    const token = this.auth.getAccessToken();
+    let reference = '';
+    if (token) {
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        reference = String(payload.sub || payload.email || '').trim();
+      } catch {
+        reference = '';
+      }
+    }
+    const code = reference
+      ? btoa(reference).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_').slice(-12)
+      : 'refer';
+    return `${window.location.origin}/refer-and-earn?ref=${encodeURIComponent(code)}`;
   }
 
   protected saveReward(): void {
@@ -1131,6 +1433,7 @@ export class AdminBrsManagementComponent {
         ? '/api/v1/admin/performance'
         : '/api/v1/admin/referrals';
     if (key === 'safety-slip-management') {
+      this.safetyPageIndex.set(0);
       this.http.get<SafetySlipRecord[]>(url).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: items => {
           this.safetySlips.set(items);
@@ -1163,6 +1466,11 @@ export class AdminBrsManagementComponent {
           this.loading.set(false);
         },
       });
+      this.http.get<any>('/api/v1/admin/referrals/dashboard')
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: dashboard => this.referralDashboard.set(dashboard),
+        });
     }
   }
 
@@ -1172,6 +1480,8 @@ export class AdminBrsManagementComponent {
       next: () => {
         this.saving.set(false);
         this.editorOpen.set(false);
+        this.performanceEditorDialogRef?.close();
+        this.performanceEditorDialogRef = null;
         this.editingPerformanceId.set(null);
         this.rewardReferralId.set(null);
         this.performanceForm.controls.employeeId.enable();
@@ -1201,6 +1511,62 @@ export class AdminBrsManagementComponent {
     this.cancelEditor();
     this.notifications.success(message, 3500);
     this.load();
+  }
+
+  private openSafetyEditorDialog(): void {
+    if (this.safetyEditorDialogRef || !this.safetyEditorDialog) return;
+    this.safetyEditorDialogRef = this.dialog.open(this.safetyEditorDialog, {
+      ariaLabelledBy: 'safety-editor-title',
+      width: 'min(1180px, 96vw)',
+      maxWidth: '96vw',
+      maxHeight: '92vh',
+      panelClass: 'safety-editor-dialog',
+      autoFocus: false,
+    });
+    this.safetyEditorDialogRef.afterClosed().subscribe(() => {
+      this.safetyEditorDialogRef = null;
+      this.editorOpen.set(false);
+      this.editingSafetyId.set(null);
+      this.resetSafetyFiles();
+    });
+  }
+
+  private openPerformanceEditorDialog(): void {
+    if (this.performanceEditorDialogRef || !this.performanceEditorDialog) return;
+    this.editorOpen.set(true);
+    this.performanceEditorDialogRef = this.dialog.open(this.performanceEditorDialog, {
+      ariaLabelledBy: 'performance-editor-title',
+      width: 'min(1180px, 96vw)',
+      maxWidth: '96vw',
+      maxHeight: '92vh',
+      panelClass: 'performance-editor-dialog',
+      autoFocus: false,
+    });
+    this.performanceEditorDialogRef.afterClosed().subscribe(() => {
+      this.performanceEditorDialogRef = null;
+      this.editorOpen.set(false);
+      this.editingPerformanceId.set(null);
+      this.performanceForm.controls.employeeId.enable();
+      this.performanceForm.controls.clientId.enable();
+    });
+  }
+
+  private openReferralEditorDialog(): void {
+    if (this.referralEditorDialogRef || !this.referralEditorDialog) return;
+    this.referralEditorDialogRef = this.dialog.open(this.referralEditorDialog, {
+      ariaLabelledBy: 'referral-editor-title',
+      width: 'min(1180px, 96vw)',
+      maxWidth: '96vw',
+      maxHeight: '92vh',
+      panelClass: 'referral-editor-dialog',
+      autoFocus: false,
+    });
+    this.referralEditorDialogRef.afterClosed().subscribe(() => {
+      this.referralEditorDialogRef = null;
+      this.editorOpen.set(false);
+      this.rewardReferralId.set(null);
+      this.referralResume.set(null);
+    });
   }
 
   private resetSafetyFiles(): void {

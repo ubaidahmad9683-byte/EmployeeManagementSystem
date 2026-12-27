@@ -31,6 +31,7 @@ import {
   UpdateAdminUser,
 } from '../../core/admin-identity.models';
 import { AdminIdentityService } from '../../core/admin-identity.service';
+import { DeleteConfirmationDialogComponent } from '../../core/delete-confirmation-dialog.component';
 import { AppDatePipe } from '../../core/app-date.pipe';
 import { NotificationService } from '../../core/notification.service';
 
@@ -198,8 +199,19 @@ export class AdminIdentityManagementComponent {
   }
 
   protected deleteRole(role: AdminRole): void {
-    this.confirm('Delete role', `Delete the unused role "${role.name}"?`).subscribe(confirmed => {
-      if (!confirmed) return;
+    this.dialog.open(DeleteConfirmationDialogComponent, {
+      width: 'min(440px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      panelClass: 'app-delete-confirmation-panel',
+      data: {
+        title: 'Delete Role?',
+        question: 'Are you sure you want to delete this role?',
+        recordName: role.name,
+        impact: 'will be removed from User & Role Management. Only unused roles can be deleted.',
+      },
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed !== true) return;
       this.identity.deleteRole(role.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.notifications.success('Role deleted.', 3000);

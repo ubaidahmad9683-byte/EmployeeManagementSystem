@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, inject, Output, signal } from '@angular/core';
 import {
   AbstractControl,
   FormArray,
@@ -12,7 +12,7 @@ import {
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -37,7 +37,6 @@ interface ClientEnquiryRequirementControls {
   standalone: true,
   imports: [
     MatButtonModule,
-    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -50,10 +49,12 @@ interface ClientEnquiryRequirementControls {
 })
 export class PublicClientEnquiryEditDialogComponent {
   readonly data = inject<PublicClientEnquiry>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject(MatDialogRef<PublicClientEnquiryEditDialogComponent, PublicClientEnquiry>);
   private readonly formBuilder = inject(FormBuilder).nonNullable;
   private readonly destroyRef = inject(DestroyRef);
   private readonly service = inject(PublicSubmissionsService);
+
+  @Output() readonly saved = new EventEmitter<PublicClientEnquiry>();
+  @Output() readonly cancelled = new EventEmitter<void>();
 
   readonly error = signal('');
   readonly saving = signal(false);
@@ -139,7 +140,7 @@ export class PublicClientEnquiryEditDialogComponent {
     this.service.updateClientEnquiry(this.data.id, request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: enquiry => this.dialogRef.close(enquiry),
+        next: enquiry => this.saved.emit(enquiry),
         error: error => {
           this.error.set(this.getErrorMessage(error));
           this.saving.set(false);

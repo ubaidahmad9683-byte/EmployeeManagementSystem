@@ -6,6 +6,7 @@ const authenticateJwt = require("../middleware/authenticateJwt");
 const authorizePermission = require("../middleware/authorizePermission");
 const multer = require("multer");
 const router = express.Router();
+const referrals = require("../controllers/referralController");
 const safetySlipUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 10 },
@@ -14,6 +15,20 @@ const safetySlipUpload = multer({
       return callback(new Error("Only PDF, JPEG, and PNG safety documents are allowed."));
     }
     callback(null, true);
+  },
+});
+const referralUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter(req, file, callback) {
+    const allowed = [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ];
+    return allowed.includes(file.mimetype)
+      ? callback(null, true)
+      : callback(new Error("Resume must be PDF, DOC, or DOCX."));
   },
 });
 
@@ -90,11 +105,18 @@ router.get(
   u.safetySlipPdf,
 );
 router.get("/performance", c.listPerformanceSheets);
-router.post("/performance", c.insert("PerformanceSheets"));
+router.post("/performance", c.createPerformanceSheet);
 router.put("/performance/:performanceSheetId", c.update("PerformanceSheets", "Id"));
 router.post("/performance/:performanceSheetId/review", u.statusUpdate("PerformanceSheets", "Id"));
 router.get("/referrals", c.listReferrals);
-router.post("/referrals/:referralId/review", u.statusUpdate("Referrals", "Id"));
+router.get("/referrals/dashboard", authorizePermission("Referral.Read", "All"), referrals.dashboard);
+router.post(
+  "/referrals",
+  authorizePermission("Referral.Create", "All"),
+  referralUpload.single("resume"),
+  referrals.create,
+);
+router.post("/referrals/:referralId/review", authorizePermission(["Referral.Update", "Referral.Approve"], "All"), referrals.review);
 router.post("/referrals/:referralId/reward", c.insert("ReferralRewards"));
 router.put("/referral-rewards/:rewardId", c.update("ReferralRewards", "Id"));
 module.exports = router;
