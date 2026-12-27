@@ -2,11 +2,21 @@
   @if (moduleKey() === 'safety-slip-management') {
   } @else {
     @if (moduleKey() === 'refer-and-earn') {
-      @if (canCreate()) {
+      @if (canCreate() || (!loading() && !loadError())) {
         <div class="referral-create-actions">
-          <button mat-flat-button color="primary" type="button" class="create-button" (click)="openEditor()">
-            <mat-icon>add</mat-icon>{{ createLabel() }}
-          </button>
+          @if (canCreate()) {
+            <button mat-flat-button color="primary" type="button" class="create-button" (click)="openEditor()">
+              <mat-icon>add</mat-icon>{{ createLabel() }}
+            </button>
+          }
+          @if (!loading() && !loadError()) {
+            <button mat-flat-button type="button" class="referral-export-excel" aria-label="Export referrals to Excel" (click)="exportReferrals('excel')">
+              <mat-icon aria-hidden="true">table_view</mat-icon>Excel
+            </button>
+            <button mat-flat-button type="button" class="referral-export-pdf" aria-label="Export referrals to PDF" (click)="exportReferrals('pdf')">
+              <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>PDF
+            </button>
+          }
         </div>
       }
     } @else {
@@ -822,158 +832,113 @@
     }
   } @else {
     @if (referralDashboard(); as dashboard) {
-      <section class="referral-dashboard-premium" aria-label="Referral dashboard">
-        <section class="referral-header">
-          <div class="referral-header-copy">
-            <span>Employee referral program</span>
-            <h2>Refer &amp; Earn</h2>
-            <p>Refer great candidates, help us grow, and earn rewards for every successful hire!</p>
-          </div>
-          <div class="referral-header-art" aria-hidden="true">
-            <mat-icon>redeem</mat-icon>
-          </div>
-          @if (canCreate()) {
-            <button mat-flat-button type="button" class="referral-header-action" (click)="openEditor()">
-              <mat-icon>add</mat-icon>Add Referral
-            </button>
-          }
-        </section>
-        <div class="referral-kpi-grid">
-          @for (card of [
-            ['Total Referrals', dashboard.cards.totalReferrals, 'groups', 'blue'],
-            ['Pending Referrals', dashboard.cards.pendingReferrals, 'schedule', 'amber'],
-            ['Under Review', dashboard.cards.underReview, 'rate_review', 'violet'],
-            ['Shortlisted', dashboard.cards.shortlistedCandidates, 'how_to_reg', 'cyan'],
-            ['Interview Scheduled', dashboard.cards.interviewScheduled, 'event', 'indigo'],
-            ['Selected', dashboard.cards.selectedCandidates, 'task_alt', 'green'],
-            ['Successfully Joined', dashboard.cards.successfullyJoined, 'verified', 'teal'],
-            ['Total Earnings', dashboard.cards.totalEarnings, 'account_balance_wallet', 'pink'],
-            ['Pending Payments', dashboard.cards.pendingPayments, 'pending_actions', 'orange'],
-            ['Paid Amount', dashboard.cards.paidAmount, 'payments', 'success']
-          ]; track card[0]) {
-            <article class="referral-kpi-card {{ card[3] }}">
-              <span class="referral-kpi-icon"><mat-icon>{{ card[2] }}</mat-icon></span>
-              <div><span>{{ card[0] }}</span><strong>{{ card[1] }}</strong></div>
-            </article>
-          }
-        </div>
-
-        <section class="referral-share-panel">
-          <div class="referral-share-copy">
-            <span class="referral-share-icon"><mat-icon>link</mat-icon></span>
-            <div><h3>Your Referral Link</h3><p>Share your unique link and invite candidates.</p></div>
-          </div>
-          <div class="referral-link-row">
-            <input [value]="referralLink()" readonly aria-label="Unique referral link">
-            <button mat-stroked-button type="button" (click)="copyReferralLink()"><mat-icon>content_copy</mat-icon>Copy</button>
-            <button mat-stroked-button type="button" (click)="shareReferral('whatsapp')"><mat-icon>chat</mat-icon>WhatsApp</button>
-            <button mat-stroked-button type="button" (click)="shareReferral('email')"><mat-icon>mail</mat-icon>Email</button>
-            <button mat-flat-button color="primary" type="button" (click)="shareReferral('native')"><mat-icon>share</mat-icon>Share</button>
-          </div>
-        </section>
-
-        <div class="referral-analytics-grid">
-          <section class="referral-analytics-card">
-            <div class="analytics-heading"><div><h3>Referral Status Overview</h3><p>Current hiring pipeline</p></div></div>
-            <div class="referral-status-chart">
-              @for (item of [
-                ['Pending', dashboard.cards.pendingReferrals, '#f59e0b'],
-                ['Under Review', dashboard.cards.underReview, '#5046c7'],
-                ['Shortlisted', dashboard.cards.shortlistedCandidates, '#0ea5e9'],
-                ['Interview', dashboard.cards.interviewScheduled, '#6366f1'],
-                ['Selected', dashboard.cards.selectedCandidates, '#22c55e'],
-                ['Joined', dashboard.cards.successfullyJoined, '#14b8a6']
-              ]; track item[0]) {
-                <div class="status-chart-row"><span>{{ item[0] }}</span><div><i [style.width.%]="dashboard.cards.totalReferrals ? (Number(item[1]) / dashboard.cards.totalReferrals * 100) : 0" [style.background]="item[2]"></i></div><strong>{{ item[1] }}</strong></div>
-              }
-            </div>
-          </section>
-          <section class="referral-analytics-card">
-            <div class="analytics-heading"><div><h3>Monthly Referral Performance</h3><p>Recent monthly volume</p></div></div>
-            <div class="monthly-chart">
-              @for (month of dashboard.monthly; track month.month) {
-                <div class="monthly-chart-column"><i [style.height.px]="Math.max(8, Number(month.referrals) * 18)"></i><span>{{ month.month.slice(5) }}</span><strong>{{ month.referrals }}</strong></div>
-              } @empty { <p class="empty-state">No monthly data available.</p> }
-            </div>
-          </section>
-          <section class="referral-analytics-card earnings-card">
-            <div class="analytics-heading"><div><h3>Earnings Summary</h3><p>Reward overview</p></div></div>
-            <div class="earnings-donut" [style.--earnings-progress]="dashboard.cards.totalEarnings ? (dashboard.cards.paidAmount / dashboard.cards.totalEarnings * 100) : 0">
-              <div><strong>{{ dashboard.cards.paidAmount }}</strong><span>Paid</span></div>
-            </div>
-            <div class="earnings-legend"><span><i></i>Paid {{ dashboard.cards.paidAmount }}</span><span><i></i>Pending {{ dashboard.cards.pendingPayments }}</span></div>
-          </section>
-        </div>
-
-        <section class="recent-referrals-panel">
-          <div class="analytics-heading recent-referrals-heading">
-            <div><h3>Recent Referrals</h3><p>Latest referral records and their current status.</p></div>
-            <button mat-stroked-button type="button" (click)="setTab('referrals')">View All <mat-icon>chevron_right</mat-icon></button>
-          </div>
-          <div class="table-scroll recent-referrals-table">
-            <table>
-              <thead><tr><th>#</th><th>Candidate Name</th><th>Referral Date</th><th>Position</th><th>Status</th><th>Earnings</th><th>Actions</th></tr></thead>
-              <tbody>
-                @for (row of referrals().slice(0, 5); track row.id; let index = $index) {
-                  <tr>
-                    <td>{{ index + 1 }}</td>
-                    <td><span class="candidate-avatar">{{ (row.referredName || 'C').slice(0, 2).toUpperCase() }}</span><strong>{{ row.referredName }}</strong></td>
-                    <td>{{ row.submittedAt | appDate }}</td>
-                    <td>{{ row.jobPosition || row.designationAppliedFor || '—' }}</td>
-                    <td><span class="status-pill {{ (row.stage || row.status).toLowerCase().replace(' ', '-') }}">{{ row.stage || row.status }}</span></td>
-                    <td>{{ row.reward ? row.reward.amount + ' ' + row.reward.currencyCode : '₹0' }}</td>
-                    <td><button mat-icon-button type="button" aria-label="View referral"><mat-icon>visibility</mat-icon></button><button mat-icon-button type="button" aria-label="More actions"><mat-icon>more_vert</mat-icon></button></td>
-                  </tr>
-                } @empty { <tr><td colspan="7"><p class="empty-state">No referrals available.</p></td></tr> }
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </section>
     }
 
     <ng-template #referralEditorDialog>
       <section class="workflow-card editor-card referral-editor-card">
         <div class="section-heading">
-          <div><p class="eyebrow">New referral</p><h2 id="referral-editor-title">{{ editorTitle() }}</h2></div>
-          <button mat-icon-button type="button" aria-label="Close referral form" (click)="cancelEditor()"><mat-icon>close</mat-icon></button>
+          <div>
+            @if (selectedReferral(); as record) {
+              <p class="eyebrow">{{ editingReferral() ? 'Edit referral' : 'Referral details' }}</p>
+              <h2 id="referral-editor-title">{{ editingReferral() ? 'Edit referral' : record.referredName }}</h2>
+            } @else {
+              <p class="eyebrow">New referral</p>
+              <h2 id="referral-editor-title">{{ editorTitle() }}</h2>
+            }
+          </div>
+          <button mat-icon-button type="button" aria-label="Close referral dialog" [disabled]="saving()" (click)="cancelEditor()"><mat-icon>close</mat-icon></button>
         </div>
-        <form [formGroup]="referralForm" (ngSubmit)="submitReferral()">
-          <div class="form-grid referral-form-grid">
-            <mat-form-field appearance="outline"><mat-label>Candidate Full Name</mat-label><input matInput formControlName="candidateFullName" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Email Address</mat-label><input matInput type="email" formControlName="candidateEmail" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Mobile Number</mat-label><input matInput type="tel" formControlName="mobileNumber" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Alternative Mobile Number</mat-label><input matInput type="tel" formControlName="alternativeMobileNumber"></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Gender</mat-label><mat-select formControlName="gender" required><mat-option value="Male">Male</mat-option><mat-option value="Female">Female</mat-option><mat-option value="Other">Other</mat-option></mat-select></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Date of Birth</mat-label><input matInput type="date" formControlName="dateOfBirth" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Current Location</mat-label><input matInput formControlName="currentLocation" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Preferred Location</mat-label><input matInput formControlName="preferredLocation" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Highest Qualification</mat-label><input matInput formControlName="highestQualification" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Total Experience</mat-label><input matInput formControlName="totalExperience" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Relevant Experience</mat-label><input matInput formControlName="relevantExperience" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Current Company</mat-label><input matInput formControlName="currentCompany"></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Current CTC</mat-label><input matInput formControlName="currentCTC"></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Expected CTC</mat-label><input matInput formControlName="expectedCTC" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Notice Period</mat-label><input matInput formControlName="noticePeriod" required></mat-form-field>
-            <mat-form-field appearance="outline" class="wide-field"><mat-label>Skills</mat-label><textarea matInput rows="2" formControlName="skills" required></textarea></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Designation Applied For</mat-label><input matInput formControlName="designationAppliedFor" required></mat-form-field>
-            <mat-form-field appearance="outline"><mat-label>Job Position</mat-label><input matInput formControlName="jobPosition" required></mat-form-field>
-            <mat-form-field appearance="outline" class="wide-field"><mat-label>Additional Comments</mat-label><textarea matInput rows="3" formControlName="additionalComments"></textarea></mat-form-field>
-            <label class="referral-resume-upload wide-field">
-              <mat-icon>upload_file</mat-icon>
-              <span>Resume Upload (PDF/DOC/DOCX)</span>
-              <input type="file" accept=".pdf,.doc,.docx" (change)="selectReferralResume($event)">
-              @if (referralResume(); as resume) { <small>{{ resume.name }}</small> }
-            </label>
-          </div>
-          <p class="field-help">New referrals start with Submitted status. Review status and earnings are tracked below.</p>
-          <div class="form-actions">
-            <button mat-button type="button" class="secondary-button" (click)="cancelEditor()">Cancel</button>
-            <button mat-flat-button color="primary" type="submit" [disabled]="referralForm.invalid || saving()">
-              {{ saving() ? 'Submitting…' : 'Submit Referral' }}
-            </button>
-          </div>
-        </form>
+        @if (selectedReferral(); as record) {
+          @if (!editingReferral()) {
+            <div class="referral-details-grid">
+              <div><span>Candidate name</span><strong>{{ record.referredName }}</strong></div>
+              <div><span>Candidate email</span><strong>{{ record.candidateEmail || '—' }}</strong></div>
+              <div><span>Mobile number</span><strong>{{ record.referredContact || '—' }}</strong></div>
+              <div><span>Alternative mobile</span><strong>{{ record.alternativeMobile || '—' }}</strong></div>
+              <div><span>Gender</span><strong>{{ record.gender || '—' }}</strong></div>
+              <div><span>Date of birth</span><strong>{{ record.dateOfBirth ? (record.dateOfBirth | appDate) : '—' }}</strong></div>
+              <div><span>Current location</span><strong>{{ record.currentLocation || '—' }}</strong></div>
+              <div><span>Preferred location</span><strong>{{ record.preferredLocation || '—' }}</strong></div>
+              <div><span>Highest qualification</span><strong>{{ record.highestQualification || '—' }}</strong></div>
+              <div><span>Total experience</span><strong>{{ record.totalExperience || '—' }}</strong></div>
+              <div><span>Relevant experience</span><strong>{{ record.relevantExperience || '—' }}</strong></div>
+              <div><span>Current company</span><strong>{{ record.currentCompany || '—' }}</strong></div>
+              <div><span>Current CTC</span><strong>{{ record.currentCTC || '—' }}</strong></div>
+              <div><span>Expected CTC</span><strong>{{ record.expectedCTC || '—' }}</strong></div>
+              <div><span>Notice period</span><strong>{{ record.noticePeriod || '—' }}</strong></div>
+              <div><span>Designation applied for</span><strong>{{ record.designationAppliedFor || '—' }}</strong></div>
+              <div><span>Job position</span><strong>{{ record.jobPosition || '—' }}</strong></div>
+              <div><span>Referral category</span><strong>{{ record.category || '—' }}</strong></div>
+              <div><span>Referrer</span><strong>{{ record.referrerEmail || '—' }}</strong></div>
+              <div><span>Submitted</span><strong>{{ record.submittedAt | appDate:'dateTime' }}</strong></div>
+              <div><span>Status</span><strong>{{ record.stage || record.status }}</strong></div>
+              <div class="wide-field"><span>Skills</span><strong>{{ record.skills || '—' }}</strong></div>
+              <div class="wide-field"><span>Additional comments</span><strong>{{ record.additionalComments ?? record.details ?? '—' }}</strong></div>
+            </div>
+            <div class="form-actions referral-details-actions">
+              @if (allows('Referral.Update')) {
+                <button mat-stroked-button type="button" [disabled]="!referralCanBeChanged(record) || saving()" (click)="startReferralEdit(record)">
+                  <mat-icon>edit</mat-icon>Edit
+                </button>
+              }
+              @if (allows('Referral.Delete')) {
+                <button mat-flat-button color="warn" type="button" [disabled]="!referralCanBeChanged(record) || saving()" (click)="deleteReferral(record)">
+                  <mat-icon>delete</mat-icon>Delete
+                </button>
+              }
+              <button mat-button type="button" class="secondary-button" [disabled]="saving()" (click)="cancelEditor()">Close</button>
+            </div>
+          }
+        }
+        @if (!selectedReferral() || editingReferral()) {
+          <form [formGroup]="referralForm" (ngSubmit)="submitReferral()">
+            <div class="form-grid referral-form-grid">
+              <mat-form-field appearance="outline"><mat-label>Candidate Full Name</mat-label><input matInput formControlName="candidateFullName" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Email Address</mat-label><input matInput type="email" formControlName="candidateEmail" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Mobile Number</mat-label><input matInput type="tel" formControlName="mobileNumber" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Alternative Mobile Number</mat-label><input matInput type="tel" formControlName="alternativeMobileNumber"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Gender</mat-label><mat-select formControlName="gender" required><mat-option value="Male">Male</mat-option><mat-option value="Female">Female</mat-option><mat-option value="Other">Other</mat-option></mat-select></mat-form-field>
+              <app-date-input label="Date of Birth" formControlName="dateOfBirth" required></app-date-input>
+              <mat-form-field appearance="outline"><mat-label>Current Location</mat-label><input matInput formControlName="currentLocation" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Preferred Location</mat-label><input matInput formControlName="preferredLocation" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Highest Qualification</mat-label><input matInput formControlName="highestQualification" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Total Experience</mat-label><input matInput formControlName="totalExperience" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Relevant Experience</mat-label><input matInput formControlName="relevantExperience" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Current Company</mat-label><input matInput formControlName="currentCompany"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Current CTC</mat-label><input matInput formControlName="currentCTC"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Expected CTC</mat-label><input matInput formControlName="expectedCTC" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Notice Period</mat-label><input matInput formControlName="noticePeriod" required></mat-form-field>
+              <mat-form-field appearance="outline" class="wide-field"><mat-label>Skills</mat-label><textarea matInput rows="2" formControlName="skills" required></textarea></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Designation Applied For</mat-label><input matInput formControlName="designationAppliedFor" required></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Job Position</mat-label><input matInput formControlName="jobPosition" required></mat-form-field>
+              <mat-form-field appearance="outline" class="wide-field"><mat-label>Additional Comments</mat-label><textarea matInput rows="3" formControlName="additionalComments"></textarea></mat-form-field>
+              @if (!selectedReferral()) {
+                <label class="referral-resume-upload wide-field">
+                  <mat-icon>upload_file</mat-icon>
+                  <span>Resume Upload (PDF/DOC/DOCX)</span>
+                  <input type="file" accept=".pdf,.doc,.docx" (change)="selectReferralResume($event)">
+                  @if (referralResume(); as resume) { <small>{{ resume.name }}</small> }
+                </label>
+              }
+            </div>
+            @if (selectedReferral()) {
+              <div class="form-actions">
+                <button mat-button type="button" class="secondary-button" [disabled]="saving()" (click)="cancelReferralEdit()">Cancel</button>
+                <button mat-flat-button color="primary" type="submit" [disabled]="referralForm.invalid || saving()">
+                  {{ saving() ? 'Saving…' : 'Save changes' }}
+                </button>
+              </div>
+            } @else {
+              <p class="field-help">New referrals start with Submitted status. Review status and earnings are tracked below.</p>
+              <div class="form-actions">
+                <button mat-button type="button" class="secondary-button" [disabled]="saving()" (click)="cancelEditor()">Cancel</button>
+                <button mat-flat-button color="primary" type="submit" [disabled]="referralForm.invalid || saving()">
+                  {{ saving() ? 'Submitting…' : 'Submit Referral' }}
+                </button>
+              </div>
+            }
+          </form>
+        }
       </section>
     </ng-template>
 
@@ -1010,18 +975,11 @@
       <div class="state-card error-state" role="alert">Unable to load referrals. Check your access and try again.</div>
     } @else {
       <section class="referral-management-table-panel">
-        <div class="referral-table-heading">
-          <div><h2>Recent Referrals</h2><p>Latest candidate referrals and their current status.</p></div>
-          <div class="referral-export-actions">
-            <button mat-stroked-button type="button" (click)="exportReferrals('excel')"><mat-icon>table_view</mat-icon>Excel</button>
-            <button mat-stroked-button type="button" (click)="exportReferrals('pdf')"><mat-icon>picture_as_pdf</mat-icon>PDF</button>
-          </div>
-        </div>
         <div class="referral-table-filters">
           <mat-form-field appearance="outline" class="referral-search"><mat-label>Search candidates…</mat-label><input matInput (input)="updateSearch($event)"><mat-icon matSuffix>search</mat-icon></mat-form-field>
           <mat-form-field appearance="outline"><mat-label>Status</mat-label><mat-select [value]="referralStatusFilter()" (selectionChange)="setReferralStatusFilter($event.value)"><mat-option value="">All statuses</mat-option><mat-option value="Submitted">Pending</mat-option><mat-option value="Under Review">Under Review</mat-option><mat-option value="Shortlisted">Shortlisted</mat-option><mat-option value="Interview Scheduled">Interview Scheduled</mat-option><mat-option value="Approved">Selected</mat-option><mat-option value="Successfully Joined">Successfully Joined</mat-option><mat-option value="Rejected">Rejected</mat-option></mat-select></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>From date</mat-label><input matInput type="date" [value]="referralDateFrom()" (change)="setReferralDateFrom($any($event.target).value)"></mat-form-field>
-          <mat-form-field appearance="outline"><mat-label>To date</mat-label><input matInput type="date" [value]="referralDateTo()" (change)="setReferralDateTo($any($event.target).value)"></mat-form-field>
+          <app-date-input label="From date" [formControl]="referralDateFromControl"></app-date-input>
+          <app-date-input label="To date" [formControl]="referralDateToControl"></app-date-input>
         </div>
         <div class="table-scroll referral-table-scroll">
           <table class="records-table referral-records-premium">
@@ -1037,7 +995,7 @@
                   <td><span class="status-pill {{ row.status.toLowerCase().replace(' ', '-') }}">{{ row.stage || row.status }}</span></td>
                   <td>{{ row.reward ? row.reward.amount + ' ' + row.reward.currencyCode : '—' }}</td>
                   <td><span class="status-pill">{{ row.reward?.status || 'Pending' }}</span></td>
-                  <td><div class="referral-row-actions"><button mat-button class="btn btn-info" type="button" aria-label="View referral" (click)="notifications.success(row.referredName + ' · ' + (row.jobPosition || 'Referral'), 2500)"><mat-icon aria-hidden="true">visibility</mat-icon>View</button><button mat-button class="btn btn-primary" type="button" aria-label="Edit referral" disabled><mat-icon aria-hidden="true">edit</mat-icon>Edit</button><button mat-button class="btn btn-danger" type="button" aria-label="Delete referral" disabled><mat-icon aria-hidden="true">delete</mat-icon>Delete</button></div></td>
+                  <td><div class="referral-row-actions"><button mat-button class="btn btn-info" type="button" [attr.aria-label]="'View ' + row.referredName" (click)="openReferralDetails(row)"><mat-icon aria-hidden="true">visibility</mat-icon>View</button></div></td>
                 </tr>
               } @empty { <tr><td colspan="9"><p class="empty-state">No referrals match the selected filters.</p></td></tr> }
             </tbody>

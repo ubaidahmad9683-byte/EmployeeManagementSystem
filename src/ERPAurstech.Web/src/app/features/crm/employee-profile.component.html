@@ -1,14 +1,15 @@
 <section class="profile-page" aria-label="Employee details">
       <a class="back-link" routerLink="/crm/employees"><mat-icon>arrow_back</mat-icon> Employee records</a>
 
+      @let employee = profile();
       @if (loading()) {
         <div class="profile-loading" role="status"><mat-spinner diameter="36"></mat-spinner><span>Loading employee profile…</span></div>
-      } @else if (error() && !profile()) {
+      } @else if (error() && !employee) {
         <div class="profile-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div>
         @if (requiresSignIn()) {
           <a mat-flat-button color="primary" routerLink="/login">Sign in again</a>
         }
-      } @else if (profile(); as employee) {
+      } @else if (employee) {
         <h1 class="visually-hidden">Employee details</h1>
         @if (saved()) {
           <div class="success-banner" role="status"><mat-icon>check_circle</mat-icon> Profile saved and audit history updated.</div>

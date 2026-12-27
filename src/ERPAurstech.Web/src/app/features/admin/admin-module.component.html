@@ -1,7 +1,8 @@
 <section class="admin-module" aria-labelledby="module-title">
+      @let module = summary();
       @if (loading()) {
         <div class="loading-state" role="status">Loading module...</div>
-      } @else if (summary(); as module) {
+      } @else if (module) {
         <div class="module-heading">
           <div>
             <p class="eyebrow">Administration module</p>
@@ -34,9 +35,10 @@
                 <p>Changes apply immediately to API authorization. Permission changes are audited.</p>
               </div>
             </div>
+            @let matrix = permissionMatrix();
             @if (permissionLoadError()) {
               <p class="permission-error" role="alert">Permission settings could not be loaded. Refresh and try again.</p>
-            } @else if (permissionMatrix(); as matrix) {
+            } @else if (matrix) {
               @if (permissionSaveError()) {
                 <p class="permission-error" role="alert">The permission change was not saved. Try again.</p>
               }

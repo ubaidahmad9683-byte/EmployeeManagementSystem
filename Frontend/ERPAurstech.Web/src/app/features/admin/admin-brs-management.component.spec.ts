@@ -10,7 +10,7 @@ import { AdminBrsManagementComponent } from './admin-brs-management.component';
 describe('AdminBrsManagementComponent', () => {
   const routeData = { moduleKey: 'safety-slip-management' };
   const dialogRef = { afterClosed: () => of(undefined), close: vi.fn() };
-  const dialog = { open: vi.fn(() => dialogRef) };
+  const dialog = { open: vi.fn((_component: unknown, _config: unknown) => dialogRef) };
   const safetySlipRows = Array.from({ length: 30 }, (_, index) => {
     const hasDocuments = index % 2 === 0;
     const status = index % 2 === 0 ? 'Pending' : 'Active';
@@ -76,9 +76,41 @@ describe('AdminBrsManagementComponent', () => {
       submittedBy: 'admin@example.test',
     };
   });
+  const referralRows = [{
+    id: 'referral-1',
+    referrerEmail: 'referrer@example.test',
+    category: 'Man Power',
+    referredName: 'Taylor Candidate',
+    referredContact: '9876543210',
+    details: 'Experienced candidate',
+    status: 'Submitted',
+    submittedAt: '2026-12-24T09:00:00.000Z',
+    reviewedAt: null,
+    candidateEmail: 'taylor@example.test',
+    alternativeMobile: null,
+    gender: 'Other',
+    dateOfBirth: '1995-04-12',
+    currentLocation: 'Pune',
+    preferredLocation: 'Mumbai',
+    highestQualification: 'Bachelor degree',
+    totalExperience: '5 years',
+    relevantExperience: '3 years',
+    currentCompany: null,
+    currentCTC: null,
+    expectedCTC: '10 LPA',
+    noticePeriod: '30 days',
+    skills: 'Operations',
+    designationAppliedFor: 'Manager',
+    jobPosition: 'Operations Manager',
+    additionalComments: 'Experienced candidate',
+    stage: 'Submitted',
+    reward: null,
+  }];
   const http = {
     get: vi.fn((url: string) =>
-      url === '/api/v1/admin/safety-slips' ? of(safetySlipRows) : NEVER),
+      url === '/api/v1/admin/safety-slips' ? of(safetySlipRows)
+        : url === '/api/v1/admin/referrals' ? of(referralRows)
+        : NEVER),
   };
 
   beforeEach(async () => {
@@ -183,8 +215,29 @@ describe('AdminBrsManagementComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toContain('Referral Management');
-    expect(fixture.nativeElement.querySelector('.page-heading button')?.textContent)
-      .toContain('Add referral');
+    const actionBar = fixture.nativeElement.querySelector('.referral-create-actions') as HTMLElement;
+    expect(actionBar.textContent).toContain('Add referral');
+    expect(actionBar.querySelectorAll('button')).toHaveLength(3);
+    expect(actionBar.querySelector('.referral-export-excel')?.textContent).toContain('Excel');
+    expect(actionBar.querySelector('.referral-export-pdf')?.textContent).toContain('PDF');
     expect(http.get).toHaveBeenCalledWith('/api/v1/admin/referrals');
+  });
+
+  it('opens referral details from the grid without exposing edit or delete grid actions', () => {
+    routeData.moduleKey = 'refer-and-earn';
+    const fixture = TestBed.createComponent(AdminBrsManagementComponent);
+    fixture.detectChanges();
+
+    const row = fixture.nativeElement.querySelector('button[aria-label="View Taylor Candidate"]') as HTMLButtonElement;
+    expect(row).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Edit referral"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Delete referral"]')).toBeNull();
+
+    row.click();
+    expect(dialog.open).toHaveBeenCalledOnce();
+    expect(dialog.open.mock.calls[0]?.[1]).toEqual(expect.objectContaining({
+      ariaLabelledBy: 'referral-editor-title',
+      panelClass: 'referral-editor-dialog',
+    }));
   });
 });

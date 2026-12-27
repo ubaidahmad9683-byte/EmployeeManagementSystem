@@ -169,6 +169,20 @@ describe('OperationsManagementComponent', () => {
     expect(fixture.nativeElement.querySelector('.results-range')?.textContent).toContain('1–1 of 1');
   });
 
+  it('keeps edit, applications, cancel, and delete actions out of the job grid', () => {
+    const fixture = TestBed.createComponent(OperationsManagementComponent);
+    fixture.detectChanges();
+
+    const actions = fixture.nativeElement.querySelectorAll(
+      '.job-grid-table tbody tr:first-child .job-row-actions button',
+    ) as NodeListOf<HTMLButtonElement>;
+    const actionLabels = Array.from(actions, button => button.textContent || '');
+
+    expect(actionLabels.some(label => label.includes('View'))).toBe(true);
+    expect(actionLabels.some(label => label.includes('Publish'))).toBe(true);
+    expect(actionLabels.some(label => /Edit|Applications|Cancel|Delete/.test(label))).toBe(false);
+  });
+
   it('sorts job titles in both directions', () => {
     const fixture = TestBed.createComponent(OperationsManagementComponent);
     fixture.detectChanges();

@@ -2,8 +2,93 @@ const crypto = require("crypto");
 const fs = require("fs/promises");
 const path = require("path");
 const pool = require("../config/database");
+const { withTransaction } = require("../utils/transaction");
 
 const uploadRoot = process.env.UPLOAD_ROOT || "C:\\ERP\\Uploads";
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phonePattern = /^[+]?[0-9\s()-]{7,20}$/;
+
+function referralUpdateValues(body) {
+  const text = (key) => typeof body?.[key] === "string" ? body[key].trim() : "";
+  const values = {
+    candidateFullName: text("candidateFullName"),
+    candidateEmail: text("candidateEmail"),
+    mobileNumber: text("mobileNumber"),
+    alternativeMobileNumber: text("alternativeMobileNumber"),
+    gender: text("gender"),
+    dateOfBirth: text("dateOfBirth"),
+    currentLocation: text("currentLocation"),
+    preferredLocation: text("preferredLocation"),
+    highestQualification: text("highestQualification"),
+    totalExperience: text("totalExperience"),
+    relevantExperience: text("relevantExperience"),
+    currentCompany: text("currentCompany"),
+    currentCTC: text("currentCTC"),
+    expectedCTC: text("expectedCTC"),
+    noticePeriod: text("noticePeriod"),
+    skills: text("skills"),
+    designationAppliedFor: text("designationAppliedFor"),
+    jobPosition: text("jobPosition"),
+    additionalComments: text("additionalComments"),
+  };
+  const requiredFields = [
+    ["candidateFullName", "Candidate full name is required."],
+    ["candidateEmail", "Candidate email address is required."],
+    ["mobileNumber", "Candidate mobile number is required."],
+    ["gender", "Gender is required."],
+    ["dateOfBirth", "Date of birth is required."],
+    ["currentLocation", "Current location is required."],
+    ["preferredLocation", "Preferred location is required."],
+    ["highestQualification", "Highest qualification is required."],
+    ["totalExperience", "Total experience is required."],
+    ["relevantExperience", "Relevant experience is required."],
+    ["expectedCTC", "Expected CTC is required."],
+    ["noticePeriod", "Notice period is required."],
+    ["skills", "Skills are required."],
+    ["designationAppliedFor", "Designation applied for is required."],
+    ["jobPosition", "Job position is required."],
+  ];
+  for (const [field, message] of requiredFields) {
+    if (!values[field]) return { error: message };
+  }
+
+  if (values.candidateFullName.length > 160) return { error: "Candidate full name is too long." };
+  if (values.candidateEmail.length > 256 || !emailPattern.test(values.candidateEmail)) {
+    return { error: "Enter a valid candidate email address." };
+  }
+  if (!phonePattern.test(values.mobileNumber) ||
+      (values.alternativeMobileNumber && !phonePattern.test(values.alternativeMobileNumber))) {
+    return { error: "Enter a valid candidate mobile number." };
+  }
+  if (!["Male", "Female", "Other"].includes(values.gender)) return { error: "Choose a valid gender." };
+  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(values.dateOfBirth)
+    ? new Date(`${values.dateOfBirth}T00:00:00.000Z`)
+    : null;
+  if (!parsedDate || Number.isNaN(parsedDate.getTime()) ||
+      parsedDate.toISOString().slice(0, 10) !== values.dateOfBirth) {
+    return { error: "Enter a valid date of birth." };
+  }
+  const maxLengths = [
+    ["currentLocation", 200],
+    ["preferredLocation", 200],
+    ["highestQualification", 200],
+    ["totalExperience", 32],
+    ["relevantExperience", 32],
+    ["currentCompany", 200],
+    ["currentCTC", 32],
+    ["expectedCTC", 32],
+    ["noticePeriod", 32],
+    ["skills", 2000],
+    ["designationAppliedFor", 200],
+    ["jobPosition", 200],
+    ["additionalComments", 4000],
+  ];
+  for (const [field, maxLength] of maxLengths) {
+    if (values[field].length > maxLength) return { error: `${field} is too long.` };
+  }
+
+  return { values };
+}
 
 async function create(req, res, next) {
   let connection;
@@ -171,4 +256,107 @@ async function review(req, res, next) {
   }
 }
 
-module.exports = { create, dashboard, review };
+async function update(req, res, next) {
+  const result = referralUpdateValues(req.body || {});
+  if (result.error) return res.status(400).json({ error: result.error });
+
+  const values = result.values;
+  try {
+    const outcome = await withTransaction(pool, async connection => {
+      const [rows] = await connection.execute(
+        "SELECT Status AS status FROM Referrals WHERE Id = ? FOR UPDATE",
+        [req.params.referralId],
+      );
+      if (!rows.length) return { status: 404 };
+      if (rows[0].status !== "Submitted") return { status: 409 };
+
+      const [rewards] = await connection.execute(
+        "SELECT Id FROM ReferralRewards WHERE ReferralId = ? LIMIT 1",
+        [req.params.referralId],
+      );
+      if (rewards.length) return { status: 409, reason: "reward" };
+
+      await connection.execute(
+        `UPDATE Referrals
+         SET ReferredName = ?, ReferredContact = ?, CandidateEmail = ?, AlternativeMobile = ?,
+             Gender = ?, DateOfBirth = ?, CurrentLocation = ?, PreferredLocation = ?,
+             HighestQualification = ?, TotalExperience = ?, RelevantExperience = ?,
+             CurrentCompany = ?, CurrentCTC = ?, ExpectedCTC = ?, NoticePeriod = ?,
+             Skills = ?, DesignationAppliedFor = ?, JobPosition = ?, AdditionalComments = ?
+         WHERE Id = ? AND Status = 'Submitted'`,
+        [
+          values.candidateFullName,
+          values.mobileNumber,
+          values.candidateEmail,
+          values.alternativeMobileNumber || null,
+          values.gender,
+          values.dateOfBirth,
+          values.currentLocation,
+          values.preferredLocation,
+          values.highestQualification,
+          values.totalExperience,
+          values.relevantExperience,
+          values.currentCompany || null,
+          values.currentCTC || null,
+          values.expectedCTC,
+          values.noticePeriod,
+          values.skills,
+          values.designationAppliedFor,
+          values.jobPosition,
+          values.additionalComments,
+          req.params.referralId,
+        ],
+      );
+      return { status: 200 };
+    }, "Referral update");
+
+    if (outcome.status === 404) return res.status(404).json({ error: "Referral not found." });
+    if (outcome.status === 409) {
+      const error = outcome.reason === "reward"
+        ? "Referrals linked to a reward cannot be updated."
+        : "Only submitted referrals can be updated.";
+      return res.status(409).json({ error });
+    }
+    return res.json({ id: req.params.referralId, status: "Submitted" });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function remove(req, res, next) {
+  try {
+    const outcome = await withTransaction(pool, async connection => {
+      const [rows] = await connection.execute(
+        "SELECT Status AS status FROM Referrals WHERE Id = ? FOR UPDATE",
+        [req.params.referralId],
+      );
+      if (!rows.length) return { status: 404 };
+      if (rows[0].status !== "Submitted") return { status: 409, reason: "status" };
+
+      const [rewards] = await connection.execute(
+        "SELECT Id FROM ReferralRewards WHERE ReferralId = ? LIMIT 1",
+        [req.params.referralId],
+      );
+      if (rewards.length) return { status: 409, reason: "reward" };
+
+      const [result] = await connection.execute(
+        "DELETE FROM Referrals WHERE Id = ? AND Status = 'Submitted'",
+        [req.params.referralId],
+      );
+      return result.affectedRows ? { status: 204 } : { status: 404 };
+    }, "Referral deletion");
+
+    if (outcome.status === 404) return res.status(404).json({ error: "Referral not found." });
+    if (outcome.status === 409) {
+      const error = outcome.reason === "reward"
+        ? "Referrals linked to a reward cannot be deleted."
+        : "Only submitted referrals can be deleted.";
+      return res.status(409).json({ error });
+    }
+    return res.status(204).send();
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { create, dashboard, review, update, remove };

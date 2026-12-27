@@ -144,6 +144,9 @@ export class OperationsManagementComponent {
   protected readonly jobPageSize = signal(10);
   protected readonly jobEditingId = signal<string | null>(null);
   protected readonly jobDetailsRecord = signal<any | null>(null);
+  protected readonly jobDetailsEditing = signal(false);
+  protected readonly jobDetailsApplicationsOpen = signal(false);
+  protected readonly jobDetailsError = signal('');
   protected readonly attendanceDashboard = signal<AttendanceDashboard | null>(null);
   protected readonly dashboardLoading = signal(false);
   protected readonly attendanceEmployees = signal<AttendanceEmployeeOption[]>([]);
@@ -307,6 +310,8 @@ export class OperationsManagementComponent {
   protected readonly relatedRecords = signal<any[]>([]);
   protected readonly relatedKind = signal('');
   protected readonly relatedTitle = signal('');
+  protected readonly relatedLoading = signal(false);
+  protected readonly relatedError = signal('');
   protected readonly reportDetailRows = signal<ReportDetailRow[]>([]);
   protected readonly reportDetailTitle = signal('');
   protected readonly reportDetailLoading = signal(false);
@@ -628,6 +633,10 @@ export class OperationsManagementComponent {
     this.selectedRecord.set(job);
     this.relatedKind.set('applications');
     this.relatedTitle.set(`Applications for ${job.jobTitle}`);
+    this.jobDetailsApplicationsOpen.set(
+      this.jobDetailsDialogRef !== null &&
+      this.jobDetailsRecord()?.id === job.id,
+    );
     this.loadRelated(`/api/v1/admin/jobs/${job.id}/applications`);
   }
 
@@ -996,8 +1005,10 @@ export class OperationsManagementComponent {
         if (job) this.showApplications(job);
       },
       error: () => {
-        this.error.set('Unable to update the application status.');
-        this.notifications.error('Unable to update the application status.');
+        const message = 'Unable to update the application status.';
+        this.relatedError.set(message);
+        this.error.set(message);
+        this.notifications.error(message);
       },
     });
   }
@@ -1045,9 +1056,21 @@ export class OperationsManagementComponent {
   }
 
   private loadRelated(url: string, filter?: (item: any) => boolean): void {
+    this.relatedRecords.set([]);
+    this.relatedError.set('');
+    this.relatedLoading.set(true);
     this.http.get<any[]>(url).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: items => this.relatedRecords.set(filter ? items.filter(filter) : items),
-      error: () => { this.relatedRecords.set([]); this.error.set('Unable to load related records.'); },
+      next: items => {
+        this.relatedRecords.set(filter ? items.filter(filter) : items);
+        this.relatedLoading.set(false);
+      },
+      error: () => {
+        const message = 'Unable to load related records.';
+        this.relatedRecords.set([]);
+        this.relatedError.set(message);
+        this.relatedLoading.set(false);
+        this.error.set(message);
+      },
     });
   }
 
@@ -1079,6 +1102,32 @@ export class OperationsManagementComponent {
 
   protected editJob(record: any): void {
     if (!this.can('JobPosting.Update') || !record?.id || this.editorDialogRef) return;
+    this.prepareJobEdit(record);
+    this.editorOpen.set(true);
+    this.openEditorDialog({
+      ariaLabelledBy: 'operations-editor-title',
+      width: 'min(960px, 94vw)',
+      maxWidth: '94vw',
+    });
+  }
+
+  protected editJobFromDetails(record: any): void {
+    if (!this.can('JobPosting.Update') || !record?.id || this.loading()) return;
+    this.prepareJobEdit(record);
+    this.jobDetailsApplicationsOpen.set(false);
+    this.jobDetailsError.set('');
+    this.jobDetailsEditing.set(true);
+  }
+
+  protected cancelJobDetailsEdit(): void {
+    if (this.loading()) return;
+    this.jobDetailsEditing.set(false);
+    this.jobDetailsError.set('');
+    this.jobEditingId.set(null);
+    this.resetForm();
+  }
+
+  private prepareJobEdit(record: any): void {
     this.editorMode.set('create');
     this.jobEditingId.set(record.id);
     this.resetForm();
@@ -1099,12 +1148,6 @@ export class OperationsManagementComponent {
     this.setRequiredControls(['jobTitle', 'description', 'location', 'vacancyCount']);
     this.addJobFormValidators();
     this.error.set('');
-    this.editorOpen.set(true);
-    this.openEditorDialog({
-      ariaLabelledBy: 'operations-editor-title',
-      width: 'min(960px, 94vw)',
-      maxWidth: '94vw',
-    });
   }
 
   private addJobFormValidators(): void {
@@ -1250,7 +1293,13 @@ export class OperationsManagementComponent {
     this.http.get<any[]>(url).subscribe({
       next: data => {
         this.records.set(data);
-        if (key === 'job-management') this.jobRecordsLoadError.set('');
+        if (key === 'job-management') {
+          this.jobRecordsLoadError.set('');
+          const currentJob = this.jobDetailsRecord();
+          const updatedJob = currentJob &&
+            data.find(record => record.id === currentJob.id);
+          if (updatedJob) this.jobDetailsRecord.set(updatedJob);
+        }
         this.loading.set(false);
       },
       error: error => {
@@ -1377,10 +1426,15 @@ export class OperationsManagementComponent {
   }
 
   save(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
     const value = this.form.getRawValue();
     const key = this.moduleKey();
     const jobEditingId = this.jobEditingId();
     const isJobEdit = key === 'job-management' && jobEditingId !== null;
+    const isJobDetailsEdit = isJobEdit && this.jobDetailsEditing();
     let url = '';
     let body: any = {};
     if (this.editorMode() === 'payment') {
@@ -1459,12 +1513,32 @@ export class OperationsManagementComponent {
     const request = isJobEdit ? this.http.put(url, body) : this.http.post(url, body);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        if (isJobDetailsEdit) {
+          const current = this.jobDetailsRecord();
+          if (current) {
+            this.jobDetailsRecord.set({
+              ...current,
+              ...body,
+              departmentName: body.departmentId
+                ? this.departmentOptions().find(option => option.id === body.departmentId)?.name ?? current.departmentName
+                : '',
+              designationName: body.designationId
+                ? this.designationOptions().find(option => option.id === body.designationId)?.name ?? current.designationName
+                : '',
+            });
+          }
+          this.jobDetailsEditing.set(false);
+          this.jobDetailsError.set('');
+          this.jobEditingId.set(null);
+          this.resetForm();
+        } else {
+          this.closeEditor();
+        }
         this.notifications.success(isJobEdit ? 'Job posting updated.'
           : key === 'job-management' ? 'Job posting created.'
           : this.editorMode() === 'payment' ? 'Payment recorded.'
           : this.editorMode() === 'assignment' ? 'Employee assigned.'
           : 'Record created successfully.');
-        this.closeEditor();
         if (this.moduleKey() === 'billing-invoicing' && this.relatedKind()) this.showInvoices();
         else if (this.moduleKey() === 'manpower-management' && this.selectedRecord()) this.showAssignments(this.selectedRecord());
         else this.load();
@@ -1474,6 +1548,7 @@ export class OperationsManagementComponent {
           ? jobApiErrorMessage(error, isJobEdit ? 'Job posting could not be updated.' : 'Job posting could not be created.')
           : 'Unable to complete the operation.';
         this.error.set(message);
+        if (isJobDetailsEdit) this.jobDetailsError.set(message);
         this.notifications.error(message);
         this.loading.set(false);
       },
@@ -1486,17 +1561,30 @@ export class OperationsManagementComponent {
     this.http.post(`/api/v1/admin/jobs/${record.id}/cancel`, {}).pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
-      next: () => { this.notifications.success('Job posting cancelled.'); this.load(); },
+      next: () => {
+        if (this.jobDetailsRecord()?.id === record.id) {
+          this.jobDetailsRecord.update(job => job ? { ...job, status: 'Cancelled' } : job);
+          this.jobDetailsError.set('');
+        }
+        this.notifications.success('Job posting cancelled.');
+        this.load();
+      },
       error: () => {
-        this.error.set('Unable to cancel the job posting.');
-        this.notifications.error('Unable to cancel the job posting.');
+        const message = 'Unable to cancel the job posting.';
+        if (this.jobDetailsRecord()?.id === record.id) this.jobDetailsError.set(message);
+        this.error.set(message);
+        this.notifications.error(message);
       },
     });
   }
 
   protected viewJob(record: any): void {
     if (!this.can('JobPosting.Read') || this.jobDetailsDialogRef) return;
+    this.jobEditingId.set(null);
     this.jobDetailsRecord.set(record);
+    this.jobDetailsEditing.set(false);
+    this.jobDetailsApplicationsOpen.set(false);
+    this.jobDetailsError.set('');
     this.jobDetailsDialogRef = this.dialog.open(this.jobDetailsDialog, {
       ariaLabelledBy: 'job-details-title',
       width: 'min(760px, 94vw)',
@@ -1508,6 +1596,11 @@ export class OperationsManagementComponent {
       if (this.jobDetailsDialogRef === dialogRef) {
         this.jobDetailsDialogRef = null;
         this.jobDetailsRecord.set(null);
+        this.jobDetailsEditing.set(false);
+        this.jobDetailsApplicationsOpen.set(false);
+        this.jobDetailsError.set('');
+        this.jobEditingId.set(null);
+        this.resetForm();
       }
     });
   }
@@ -1538,10 +1631,12 @@ export class OperationsManagementComponent {
       .subscribe({
         next: () => {
           this.notifications.success('Job posting deleted.');
+          if (this.jobDetailsRecord()?.id === record.id) this.jobDetailsDialogRef?.close();
           this.load();
         },
         error: error => {
           const message = jobApiErrorMessage(error, 'Job posting could not be deleted.');
+          if (this.jobDetailsRecord()?.id === record.id) this.jobDetailsError.set(message);
           this.error.set(message);
           this.notifications.error(message);
           this.loading.set(false);

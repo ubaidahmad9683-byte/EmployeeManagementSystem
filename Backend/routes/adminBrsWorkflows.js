@@ -116,6 +116,16 @@ router.post(
   referralUpload.single("resume"),
   referrals.create,
 );
+router.put(
+  "/referrals/:referralId",
+  authorizePermission("Referral.Update", "All"),
+  referrals.update,
+);
+router.delete(
+  "/referrals/:referralId",
+  authorizePermission("Referral.Delete", "All"),
+  referrals.remove,
+);
 router.post("/referrals/:referralId/review", authorizePermission(["Referral.Update", "Referral.Approve"], "All"), referrals.review);
 router.post("/referrals/:referralId/reward", c.insert("ReferralRewards"));
 router.put("/referral-rewards/:rewardId", c.update("ReferralRewards", "Id"));

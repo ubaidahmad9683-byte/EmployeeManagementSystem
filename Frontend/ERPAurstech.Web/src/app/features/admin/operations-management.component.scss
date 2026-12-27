@@ -1446,7 +1446,7 @@
 }
 
 .job-action-cell {
-  min-width: 340px;
+  min-width: 200px;
 }
 
 .job-row-actions {
@@ -1491,12 +1491,13 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.9rem 1.1rem;
-  border-bottom: 1px solid var(--app-border);
+  background: var(--brand-primary);
+  color: var(--text-on-brand);
 }
 
 .job-details-dialog > header p {
   margin: 0 0 0.2rem;
-  color: var(--brand-primary);
+  color: rgb(255 255 255 / 82%);
   font-size: var(--font-size-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1505,12 +1506,143 @@
 
 .job-details-dialog > header h2 {
   margin: 0;
+  color: var(--text-on-brand);
   font-size: var(--font-size-title);
+}
+
+.job-details-dialog > header button {
+  color: var(--text-on-brand);
 }
 
 .job-details-content {
   overflow-y: auto;
   padding: 1rem 1.1rem;
+}
+
+.job-details-form {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.job-details-edit-content {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.job-details-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.job-details-edit-grid mat-form-field,
+.job-details-edit-grid app-date-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.job-details-edit-grid .wide,
+.job-details-edit-grid .job-posting-title-row {
+  grid-column: 1 / -1;
+}
+
+.job-details-error,
+.job-details-empty {
+  border-radius: var(--radius-card);
+  padding: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.job-details-error {
+  margin-bottom: 0.75rem;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.job-details-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.job-details-applications {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.job-application-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-card);
+  padding: 0.75rem;
+  background: var(--surface);
+}
+
+.job-application-row > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+}
+
+.job-application-row strong,
+.job-application-row span,
+.job-application-row small {
+  overflow-wrap: anywhere;
+}
+
+.job-application-row span,
+.job-application-row small {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.job-application-row .status-select {
+  flex: 0 0 180px;
+}
+
+.job-details-dialog .job-details-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--app-border);
+  background: var(--surface);
+}
+
+.job-details-dialog .job-details-actions button {
+  min-width: 120px;
+  min-height: 42px;
+  flex: 1 1 120px;
+}
+
+.job-details-dialog .job-details-actions .job-applications-action {
+  border-color: var(--info) !important;
+  background: var(--info) !important;
+  color: var(--text-on-brand) !important;
+}
+
+.job-details-dialog .job-details-actions .job-applications-action:not(:disabled):hover {
+  border-color: var(--info-hover) !important;
+  background: var(--info-hover) !important;
+}
+
+.job-details-dialog .job-details-actions .job-cancel-action {
+  border-color: var(--warning-text) !important;
+  background: var(--warning-text) !important;
+  color: var(--text-on-brand) !important;
+}
+
+.job-details-dialog .job-details-actions .job-cancel-action:not(:disabled):hover {
+  border-color: #78350F !important;
+  background: #78350F !important;
 }
 
 .job-details-content dl {
@@ -1575,6 +1707,30 @@
 
   .job-details-content .job-details-wide {
     grid-column: auto;
+  }
+
+  .job-details-edit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .job-details-edit-grid .wide,
+  .job-details-edit-grid .job-posting-title-row {
+    grid-column: auto;
+  }
+
+  .job-details-dialog .job-details-actions button {
+    min-width: 0;
+    flex-basis: calc(50% - 0.5rem);
+  }
+
+  .job-application-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .job-application-row .status-select {
+    flex-basis: auto;
+    width: 100%;
   }
 }
 

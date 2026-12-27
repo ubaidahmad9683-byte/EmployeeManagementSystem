@@ -150,9 +150,10 @@
         <mat-tab label="Permissions">
           <section class="tab-content" aria-label="Role permissions">
             <p class="section-hint">Permission changes are saved immediately and audited.</p>
+            @let matrix = permissionMatrix();
             @if (permissionError()) {
               <p class="error-message" role="alert">Permissions could not be loaded. Try again.</p>
-            } @else if (permissionMatrix(); as matrix) {
+            } @else if (matrix) {
               <div class="table-scroll permission-scroll">
                 <table class="permission-table">
                   <thead>

@@ -68,58 +68,7 @@
           } @else {
           @switch (moduleKey()) {
             @case ('job-management') {
-              <div class="job-posting-title-row">
-                <mat-form-field appearance="outline">
-                  <mat-label>Job title</mat-label>
-                  <input matInput maxlength="180" required formControlName="jobTitle">
-                  @if (form.controls.jobTitle.hasError('required') && form.controls.jobTitle.touched) {
-                    <mat-error>Job title is required.</mat-error>
-                  }
-                </mat-form-field>
-                <mat-form-field appearance="outline"><mat-label>Employment type</mat-label><mat-select formControlName="employmentType"><mat-option value="Full-Time">Full-Time</mat-option><mat-option value="Contract">Contract</mat-option><mat-option value="Part-Time">Part-Time</mat-option></mat-select></mat-form-field>
-              </div>
-              <mat-form-field appearance="outline">
-                <mat-label>Department</mat-label>
-                <mat-select formControlName="departmentId">
-                  <mat-option value="">Not specified</mat-option>
-                  @for (department of departmentOptions(); track department.id) {
-                    <mat-option [value]="department.id">{{ department.name }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Designation</mat-label>
-                <mat-select formControlName="designationId">
-                  <mat-option value="">Not specified</mat-option>
-                  @for (designation of designationOptions(); track designation.id) {
-                    <mat-option [value]="designation.id">{{ designation.name }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Location</mat-label>
-                <input matInput maxlength="200" required formControlName="location">
-                @if (form.controls.location.hasError('required') && form.controls.location.touched) {
-                  <mat-error>Location is required.</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Vacancy count</mat-label>
-                <input matInput type="number" min="1" step="1" required formControlName="vacancyCount">
-                @if (form.controls.vacancyCount.invalid && form.controls.vacancyCount.touched) {
-                  <mat-error>Enter a positive whole number of vacancies.</mat-error>
-                }
-              </mat-form-field>
-              <mat-form-field appearance="outline"><mat-label>Required experience (years)</mat-label><input matInput type="number" min="0" max="999.99" step="0.01" formControlName="requiredExperienceYears"></mat-form-field>
-              <app-date-input label="Required joining date" formControlName="requiredJoiningDate" />
-              <mat-form-field appearance="outline" class="wide"><mat-label>Compensation description</mat-label><input matInput maxlength="250" formControlName="compensationDescription"></mat-form-field>
-              <mat-form-field appearance="outline" class="wide">
-                <mat-label>Description</mat-label>
-                <textarea matInput rows="3" required formControlName="description"></textarea>
-                @if (form.controls.description.hasError('required') && form.controls.description.touched) {
-                  <mat-error>Description is required.</mat-error>
-                }
-              </mat-form-field>
+              <ng-container [ngTemplateOutlet]="jobPostingFields"></ng-container>
             }
             @case ('manpower-management') {
               <mat-form-field appearance="outline"><mat-label>Client ID</mat-label><input matInput formControlName="clientId"></mat-form-field>
@@ -143,33 +92,175 @@
         </form>
       </ng-template>
 
+      <ng-template #jobPostingFields>
+        <div class="job-posting-title-row">
+          <mat-form-field appearance="outline">
+            <mat-label>Job title</mat-label>
+            <input matInput maxlength="180" required [formControl]="form.controls.jobTitle">
+            @if (form.controls.jobTitle.hasError('required') && form.controls.jobTitle.touched) {
+              <mat-error>Job title is required.</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Employment type</mat-label><mat-select [formControl]="form.controls.employmentType"><mat-option value="Full-Time">Full-Time</mat-option><mat-option value="Contract">Contract</mat-option><mat-option value="Part-Time">Part-Time</mat-option></mat-select></mat-form-field>
+        </div>
+        <mat-form-field appearance="outline">
+          <mat-label>Department</mat-label>
+          <mat-select [formControl]="form.controls.departmentId">
+            <mat-option value="">Not specified</mat-option>
+            @for (department of departmentOptions(); track department.id) {
+              <mat-option [value]="department.id">{{ department.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Designation</mat-label>
+          <mat-select [formControl]="form.controls.designationId">
+            <mat-option value="">Not specified</mat-option>
+            @for (designation of designationOptions(); track designation.id) {
+              <mat-option [value]="designation.id">{{ designation.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Location</mat-label>
+          <input matInput maxlength="200" required [formControl]="form.controls.location">
+          @if (form.controls.location.hasError('required') && form.controls.location.touched) {
+            <mat-error>Location is required.</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Vacancy count</mat-label>
+          <input matInput type="number" min="1" step="1" required [formControl]="form.controls.vacancyCount">
+          @if (form.controls.vacancyCount.invalid && form.controls.vacancyCount.touched) {
+            <mat-error>Enter a positive whole number of vacancies.</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline"><mat-label>Required experience (years)</mat-label><input matInput type="number" min="0" max="999.99" step="0.01" [formControl]="form.controls.requiredExperienceYears"></mat-form-field>
+        <app-date-input label="Required joining date" [formControl]="form.controls.requiredJoiningDate" />
+        <mat-form-field appearance="outline" class="wide"><mat-label>Compensation description</mat-label><input matInput maxlength="250" [formControl]="form.controls.compensationDescription"></mat-form-field>
+        <mat-form-field appearance="outline" class="wide">
+          <mat-label>Description</mat-label>
+          <textarea matInput rows="3" required [formControl]="form.controls.description"></textarea>
+          @if (form.controls.description.hasError('required') && form.controls.description.touched) {
+            <mat-error>Description is required.</mat-error>
+          }
+        </mat-form-field>
+      </ng-template>
+
       <ng-template #jobDetailsDialog>
         @if (jobDetailsRecord(); as job) {
           <section class="job-details-dialog">
             <header>
               <div>
                 <p>Job posting</p>
-                <h2 id="job-details-title">{{ job.jobTitle }}</h2>
+                <h2 id="job-details-title">{{ jobDetailsApplicationsOpen() ? 'Applications' : jobDetailsEditing() ? 'Edit job posting' : job.jobTitle }}</h2>
               </div>
-              <button mat-icon-button type="button" aria-label="Close job details" mat-dialog-close>
+              <button mat-icon-button type="button" aria-label="Close job details" mat-dialog-close [disabled]="loading()">
                 <mat-icon>close</mat-icon>
               </button>
             </header>
-            <div class="job-details-content">
-              <dl>
-                <div><dt>Job Code / ID</dt><dd>{{ jobCode(job) }}</dd></div>
-                <div><dt>Status</dt><dd>{{ job.status || '—' }}</dd></div>
-                <div><dt>Department</dt><dd>{{ jobDepartmentName(job) }}</dd></div>
-                <div><dt>Designation</dt><dd>{{ jobDesignationName(job) }}</dd></div>
-                <div><dt>Location</dt><dd>{{ job.location || '—' }}</dd></div>
-                <div><dt>Employment type</dt><dd>{{ job.employmentType || '—' }}</dd></div>
-                <div><dt>Vacancies</dt><dd>{{ job.vacancyCount }}</dd></div>
-                <div><dt>Required experience</dt><dd>{{ job.requiredExperienceYears ?? '—' }}</dd></div>
-                <div><dt>Required joining date</dt><dd>{{ job.requiredJoiningDate | appDate }}</dd></div>
-                <div class="job-details-wide"><dt>Compensation</dt><dd>{{ job.compensationDescription || '—' }}</dd></div>
-                <div class="job-details-wide"><dt>Description</dt><dd class="job-description-text">{{ job.description || '—' }}</dd></div>
-              </dl>
-            </div>
+            @if (jobDetailsEditing()) {
+              <form class="job-details-form" [formGroup]="form" (ngSubmit)="save()">
+                <div class="job-details-content job-details-edit-content">
+                  @if (jobDetailsError()) {
+                    <div class="job-details-error" role="alert">{{ jobDetailsError() }}</div>
+                  }
+                  <div class="job-details-edit-grid">
+                    <ng-container [ngTemplateOutlet]="jobPostingFields"></ng-container>
+                  </div>
+                </div>
+                <mat-dialog-actions align="end" class="job-details-actions">
+                  <button mat-stroked-button type="button" (click)="cancelJobDetailsEdit()" [disabled]="loading()">Cancel</button>
+                  @if (can('JobPosting.Delete')) {
+                    <button mat-flat-button color="warn" type="button" (click)="deleteJob(job)" [disabled]="loading()">
+                      <mat-icon>delete</mat-icon>Delete
+                    </button>
+                  }
+                  <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || loading()">
+                    <mat-icon>save</mat-icon>Save changes
+                  </button>
+                </mat-dialog-actions>
+              </form>
+            } @else {
+              <div class="job-details-content">
+                @if (jobDetailsError()) {
+                  <div class="job-details-error" role="alert">{{ jobDetailsError() }}</div>
+                }
+                @if (jobDetailsApplicationsOpen()) {
+                  @if (relatedLoading()) {
+                    <div class="job-details-empty" role="status">Loading applications...</div>
+                  } @else if (relatedError()) {
+                    <div class="job-details-error" role="alert">{{ relatedError() }}</div>
+                  } @else if (relatedRecords().length === 0) {
+                    <div class="job-details-empty">No applications have been submitted for this job.</div>
+                  } @else {
+                    <div class="job-details-applications">
+                      @for (application of relatedRecords(); track application.id || $index) {
+                        <article class="job-application-row">
+                          <div>
+                            <strong>{{ application.fullName || application.applicantName || application.id }}</strong>
+                            <span>{{ application.email || '—' }}</span>
+                            <small>{{ application.status || '—' }} @if (application.appliedAt) { · {{ application.appliedAt | appDate:'dateTime' }} }</small>
+                          </div>
+                          @if (canReviewApplication(application.status)) {
+                            <mat-form-field appearance="outline" class="status-select">
+                              <mat-label>Application status</mat-label>
+                              <mat-select [value]="application.status" (selectionChange)="updateApplicationStatus(application, $event.value)">
+                                @if (can('JobApplication.Update')) { <mat-option value="Reviewing">Reviewing</mat-option> }
+                                @if (can('JobApplication.Approve')) { <mat-option value="Selected">Selected</mat-option> }
+                                @if (can('JobApplication.Reject')) { <mat-option value="Rejected">Rejected</mat-option> }
+                              </mat-select>
+                            </mat-form-field>
+                          }
+                        </article>
+                      }
+                    </div>
+                  }
+                } @else {
+                  <dl>
+                    <div><dt>Job Code / ID</dt><dd>{{ jobCode(job) }}</dd></div>
+                    <div><dt>Status</dt><dd>{{ job.status || '—' }}</dd></div>
+                    <div><dt>Department</dt><dd>{{ jobDepartmentName(job) }}</dd></div>
+                    <div><dt>Designation</dt><dd>{{ jobDesignationName(job) }}</dd></div>
+                    <div><dt>Location</dt><dd>{{ job.location || '—' }}</dd></div>
+                    <div><dt>Employment type</dt><dd>{{ job.employmentType || '—' }}</dd></div>
+                    <div><dt>Vacancies</dt><dd>{{ job.vacancyCount }}</dd></div>
+                    <div><dt>Required experience</dt><dd>{{ job.requiredExperienceYears ?? '—' }}</dd></div>
+                    <div><dt>Required joining date</dt><dd>{{ job.requiredJoiningDate | appDate }}</dd></div>
+                    <div class="job-details-wide"><dt>Compensation</dt><dd>{{ job.compensationDescription || '—' }}</dd></div>
+                    <div class="job-details-wide"><dt>Description</dt><dd class="job-description-text">{{ job.description || '—' }}</dd></div>
+                  </dl>
+                }
+              </div>
+              <mat-dialog-actions align="end" class="job-details-actions">
+                @if (jobDetailsApplicationsOpen()) {
+                  <button mat-stroked-button type="button" (click)="jobDetailsApplicationsOpen.set(false)">
+                    <mat-icon>arrow_back</mat-icon>Back to job
+                  </button>
+                } @else {
+                  @if (can('JobPosting.Update')) {
+                    <button mat-flat-button color="primary" type="button" (click)="editJobFromDetails(job)" [disabled]="loading()">
+                      <mat-icon>edit</mat-icon>Edit
+                    </button>
+                  }
+                  @if (can('JobApplication.Read')) {
+                    <button mat-stroked-button class="job-applications-action" type="button" (click)="showApplications(job)" [disabled]="loading()">
+                      <mat-icon>assignment_ind</mat-icon>Applications
+                    </button>
+                  }
+                  @if (job.status !== 'Cancelled' && can('JobPosting.Delete')) {
+                    <button mat-stroked-button class="job-cancel-action" type="button" (click)="cancel(job)" [disabled]="loading()">
+                      <mat-icon>cancel</mat-icon>Cancel posting
+                    </button>
+                  }
+                }
+                @if (can('JobPosting.Delete')) {
+                  <button mat-flat-button color="warn" type="button" (click)="deleteJob(job)" [disabled]="loading()">
+                    <mat-icon>delete</mat-icon>Delete
+                  </button>
+                }
+              </mat-dialog-actions>
+            }
           </section>
         }
       </ng-template>
@@ -661,26 +752,8 @@
                               <mat-icon aria-hidden="true">visibility</mat-icon>View
                             </button>
                           }
-                          @if (can('JobPosting.Update')) {
-                            <button class="btn btn-primary" type="button" (click)="editJob(record)">
-                              <mat-icon aria-hidden="true">edit</mat-icon>Edit
-                            </button>
-                          }
-                          @if (can('JobApplication.Read')) {
-                            <button mat-button type="button" (click)="showApplications(record)">Applications</button>
-                          }
                           @if (record.status === 'Draft' && can('JobPosting.Update') && can('JobPosting.Approve')) {
                             <button mat-button type="button" (click)="updateJobStatus(record, 'Published')">Publish</button>
-                          }
-                          @if (record.status !== 'Cancelled' && can('JobPosting.Delete')) {
-                            <button mat-icon-button type="button" [attr.aria-label]="'Cancel ' + record.jobTitle" (click)="cancel(record)">
-                              <mat-icon>cancel</mat-icon>
-                            </button>
-                          }
-                          @if (can('JobPosting.Delete')) {
-                            <button class="btn btn-danger" type="button" (click)="deleteJob(record)">
-                              <mat-icon aria-hidden="true">delete</mat-icon>Delete
-                            </button>
                           }
                         </div>
                       </td>

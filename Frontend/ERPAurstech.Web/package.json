@@ -14,14 +14,14 @@
   },
   "packageManager": "npm@10.9.3",
   "dependencies": {
-    "@angular/cdk": "^19.2.0",
-    "@angular/common": "^19.2.0",
-    "@angular/compiler": "^19.2.0",
-    "@angular/core": "^19.2.0",
-    "@angular/forms": "^19.2.0",
-    "@angular/material": "^19.2.0",
-    "@angular/platform-browser": "^19.2.0",
-    "@angular/router": "^19.2.0",
+    "@angular/cdk": "19.2.19",
+    "@angular/common": "19.2.25",
+    "@angular/compiler": "19.2.25",
+    "@angular/core": "19.2.25",
+    "@angular/forms": "19.2.25",
+    "@angular/material": "19.2.19",
+    "@angular/platform-browser": "19.2.25",
+    "@angular/router": "19.2.25",
     "@tesseract.js-data/eng": "^1.0.0",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "4.8.69",
@@ -32,12 +32,12 @@
     "zone.js": "^0.15.1"
   },
   "devDependencies": {
-    "@angular/build": "^19.2.0",
-    "@angular/cli": "^19.2.0",
-    "@angular/compiler-cli": "^19.2.0",
+    "@angular/build": "19.2.27",
+    "@angular/cli": "19.2.27",
+    "@angular/compiler-cli": "19.2.25",
     "jsdom": "26.1.0",
     "prettier": "^3.8.1",
-    "typescript": "~5.7.2",
+    "typescript": "5.8.3",
     "vitest": "^3.0.0"
   }
 }

@@ -38,7 +38,7 @@
             label="Approval status"
             placeholder="Approval status"
             [showLabel]="false"
-            [options]="['All statuses', ...statuses]"
+            [options]="statusOptions()"
             [ngModel]="statusFilter() || 'All statuses'"
             (ngModelChange)="selectApprovalStatus($event === 'All statuses' ? '' : $event)"
           />
@@ -46,7 +46,7 @@
             label="Business category"
             placeholder="Business category"
             [showLabel]="false"
-            [options]="['All categories', ...categories()]"
+            [options]="categoryOptions()"
             [ngModel]="categoryFilter() || 'All categories'"
             (ngModelChange)="categoryFilter.set($event === 'All categories' ? '' : $event); applyFilters()"
           />

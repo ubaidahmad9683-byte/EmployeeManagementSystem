@@ -151,6 +151,7 @@ export class RegistrationsComponent implements OnInit {
     'Verification In Progress', 'Clarification Required', 'Resubmitted',
     'Approval Pending', 'On Hold', 'Approved', 'Rejected', 'Suspended', 'Inactive',
   ];
+  readonly statusOptions = computed(() => ['All statuses', ...this.statuses]);
   readonly applications = signal<ClientApprovalApplication[]>([]);
   readonly reviewers = signal<ClientApprovalReviewer[]>([]);
   readonly selectedApplication = signal<ClientApprovalApplication | null>(null);
@@ -183,6 +184,7 @@ export class RegistrationsComponent implements OnInit {
   readonly categories = computed(() => [...new Set(
     this.applications().map(item => item.businessCategory).filter((value): value is string => !!value),
   )].sort());
+  readonly categoryOptions = computed(() => ['All categories', ...this.categories()]);
   readonly reviewerOptions = computed(() => [
     'All reviewers',
     ...this.reviewers()

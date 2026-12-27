@@ -13,6 +13,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { AppDateInputComponent } from '../../core/app-date-input.component';
 import { AppDatePipe } from '../../core/app-date.pipe';
+import { DeleteConfirmationDialogComponent } from '../../core/delete-confirmation-dialog.component';
 import { NotificationService } from '../../core/notification.service';
 import { PermissionsService } from '../../core/permissions.service';
 import { SearchableDropdownModule } from '../../core/searchable-dropdown.module';
@@ -366,10 +367,14 @@ export class AdminBrsManagementComponent {
   protected readonly referrals = signal<ReferralRecord[]>([]);
   protected readonly referralDashboard = signal<any | null>(null);
   protected readonly referralResume = signal<File | null>(null);
+  protected readonly selectedReferral = signal<ReferralRecord | null>(null);
+  protected readonly editingReferral = signal(false);
   protected readonly referralLink = signal(this.buildReferralLink());
   protected readonly referralStatusFilter = signal('');
   protected readonly referralDateFrom = signal('');
   protected readonly referralDateTo = signal('');
+  protected readonly referralDateFromControl = this.fb.control('');
+  protected readonly referralDateToControl = this.fb.control('');
   protected readonly referralPageIndex = signal(0);
   protected readonly referralPageSize = signal(10);
   protected readonly filteredReferrals = computed(() => {
@@ -546,6 +551,12 @@ export class AdminBrsManagementComponent {
   });
 
   constructor() {
+    this.referralDateFromControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(value => this.setReferralDateFrom(value));
+    this.referralDateToControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(value => this.setReferralDateTo(value));
     this.permissions.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       error: () => this.lookupError.set('Access permissions could not be loaded.'),
     });
@@ -606,6 +617,8 @@ export class AdminBrsManagementComponent {
   protected openEditor(): void {
     this.editingPerformanceId.set(null);
     this.rewardReferralId.set(null);
+    this.selectedReferral.set(null);
+    this.editingReferral.set(false);
     this.editorTitle.set(this.createLabel());
     if (this.moduleKey() === 'safety-slip-management') {
       this.editingSafetyId.set(null);
@@ -661,6 +674,8 @@ export class AdminBrsManagementComponent {
     this.editingSafetyId.set(null);
     this.editingPerformanceId.set(null);
     this.rewardReferralId.set(null);
+    this.selectedReferral.set(null);
+    this.editingReferral.set(false);
     this.resetSafetyFiles();
     this.performanceForm.controls.employeeId.enable();
     this.performanceForm.controls.clientId.enable();
@@ -1043,6 +1058,10 @@ export class AdminBrsManagementComponent {
   }
 
   protected submitReferral(): void {
+    if (this.selectedReferral()) {
+      this.updateReferral();
+      return;
+    }
     if (this.referralForm.invalid || this.saving()) {
       this.referralForm.markAllAsTouched();
       return;
@@ -1068,6 +1087,137 @@ export class AdminBrsManagementComponent {
         }
         this.notifications.error('Referral could not be submitted. Check the fields and permissions.');
       },
+    });
+  }
+
+  protected openReferralDetails(record: ReferralRecord): void {
+    if (this.referralEditorDialogRef) return;
+    this.selectedReferral.set(record);
+    this.editingReferral.set(false);
+    this.populateReferralForm(record);
+    this.referralResume.set(null);
+    this.editorOpen.set(true);
+    this.openReferralEditorDialog();
+  }
+
+  protected startReferralEdit(record: ReferralRecord): void {
+    if (!this.canEditReferral(record) || this.saving()) return;
+    this.populateReferralForm(record);
+    this.editingReferral.set(true);
+  }
+
+  protected cancelReferralEdit(): void {
+    const record = this.selectedReferral();
+    if (!record) return;
+    this.populateReferralForm(record);
+    this.referralResume.set(null);
+    this.editingReferral.set(false);
+  }
+
+  protected canEditReferral(record: ReferralRecord): boolean {
+    return this.allows('Referral.Update') && this.referralCanBeChanged(record);
+  }
+
+  protected canDeleteReferral(record: ReferralRecord): boolean {
+    return this.allows('Referral.Delete') && this.referralCanBeChanged(record);
+  }
+
+  protected referralCanBeChanged(record: ReferralRecord): boolean {
+    return record.status === 'Submitted' && !record.reward;
+  }
+
+  protected updateReferral(): void {
+    const record = this.selectedReferral();
+    if (!record || !this.canEditReferral(record) || this.referralForm.invalid || this.saving()) {
+      this.referralForm.markAllAsTouched();
+      return;
+    }
+    const form = this.referralForm.getRawValue();
+    const payload = Object.fromEntries(
+      Object.entries(form).map(([key, value]) => [key, String(value ?? '').trim()]),
+    );
+    this.saving.set(true);
+    this.http.put(
+      `/api/v1/admin/referrals/${encodeURIComponent(record.id)}`,
+      payload,
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.selectedReferral.set({
+          ...record,
+          referredName: form.candidateFullName.trim(),
+          referredContact: form.mobileNumber.trim(),
+          candidateEmail: form.candidateEmail.trim(),
+          alternativeMobile: form.alternativeMobileNumber.trim() || null,
+          gender: form.gender,
+          dateOfBirth: form.dateOfBirth,
+          currentLocation: form.currentLocation.trim(),
+          preferredLocation: form.preferredLocation.trim(),
+          highestQualification: form.highestQualification.trim(),
+          totalExperience: form.totalExperience.trim(),
+          relevantExperience: form.relevantExperience.trim(),
+          currentCompany: form.currentCompany.trim() || null,
+          currentCTC: form.currentCTC.trim() || null,
+          expectedCTC: form.expectedCTC.trim(),
+          noticePeriod: form.noticePeriod.trim(),
+          skills: form.skills.trim(),
+          designationAppliedFor: form.designationAppliedFor.trim(),
+          jobPosition: form.jobPosition.trim(),
+          additionalComments: form.additionalComments.trim(),
+        });
+        this.editingReferral.set(false);
+        this.referralPageIndex.set(0);
+        this.notifications.success('Referral updated.', 3500);
+        this.load();
+      },
+      error: error => {
+        this.saving.set(false);
+        const message = typeof error.error?.error === 'string'
+          ? error.error.error
+          : error.status === 403
+            ? 'You do not have permission to update referrals.'
+            : 'Referral could not be updated. Check the fields and try again.';
+        this.notifications.error(message);
+      },
+    });
+  }
+
+  protected deleteReferral(record: ReferralRecord): void {
+    if (!this.canDeleteReferral(record) || this.saving()) return;
+    this.dialog.open(DeleteConfirmationDialogComponent, {
+      width: 'min(440px, calc(100vw - 32px))',
+      maxWidth: 'calc(100vw - 32px)',
+      autoFocus: false,
+      panelClass: 'app-delete-confirmation-panel',
+      data: {
+        title: 'Delete Referral?',
+        question: 'Are you sure you want to delete this referral?',
+        recordName: record.referredName,
+        impact: 'This submitted referral will be permanently removed. Referrals linked to a reward cannot be deleted.',
+      },
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed !== true || this.saving()) return;
+      this.saving.set(true);
+      this.http.delete(`/api/v1/admin/referrals/${encodeURIComponent(record.id)}`)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: () => {
+            this.saving.set(false);
+            this.referralPageIndex.set(0);
+            this.cancelEditor();
+            this.notifications.success('Referral deleted.', 3500);
+            this.load();
+          },
+          error: error => {
+            this.saving.set(false);
+            const message = typeof error.error?.error === 'string'
+              ? error.error.error
+              : error.status === 403
+                ? 'You do not have permission to delete referrals.'
+                : 'Referral could not be deleted. It may have changed status or be linked to a reward.';
+            this.notifications.error(message);
+          },
+        });
     });
   }
 
@@ -1566,6 +1716,32 @@ export class AdminBrsManagementComponent {
       this.editorOpen.set(false);
       this.rewardReferralId.set(null);
       this.referralResume.set(null);
+      this.selectedReferral.set(null);
+      this.editingReferral.set(false);
+    });
+  }
+
+  private populateReferralForm(record: ReferralRecord): void {
+    this.referralForm.reset({
+      candidateFullName: record.referredName,
+      candidateEmail: record.candidateEmail || '',
+      mobileNumber: record.referredContact || '',
+      alternativeMobileNumber: record.alternativeMobile || '',
+      gender: record.gender || '',
+      dateOfBirth: String(record.dateOfBirth || '').slice(0, 10),
+      currentLocation: record.currentLocation || '',
+      preferredLocation: record.preferredLocation || '',
+      highestQualification: record.highestQualification || '',
+      totalExperience: record.totalExperience || '',
+      relevantExperience: record.relevantExperience || '',
+      currentCompany: record.currentCompany || '',
+      currentCTC: record.currentCTC || '',
+      expectedCTC: record.expectedCTC || '',
+      noticePeriod: record.noticePeriod || '',
+      skills: record.skills || '',
+      designationAppliedFor: record.designationAppliedFor || '',
+      jobPosition: record.jobPosition || '',
+      additionalComments: record.additionalComments ?? record.details ?? '',
     });
   }
 

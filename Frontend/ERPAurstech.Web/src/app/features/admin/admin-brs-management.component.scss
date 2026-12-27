@@ -96,9 +96,39 @@ p {
 
 .referral-create-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   width: 100%;
   margin-bottom: -0.15rem;
+}
+
+.referral-create-actions > button {
+  min-height: 42px;
+  white-space: nowrap;
+}
+
+.referral-create-actions .referral-export-excel {
+  border: 1px solid var(--success-text) !important;
+  background: var(--success-text) !important;
+  color: var(--text-on-brand) !important;
+}
+
+.referral-create-actions .referral-export-excel:not(:disabled):hover {
+  border-color: #14532D !important;
+  background: #14532D !important;
+}
+
+.referral-create-actions .referral-export-pdf {
+  border: 1px solid var(--danger-solid) !important;
+  background: var(--danger-solid) !important;
+  color: var(--text-on-brand) !important;
+}
+
+.referral-create-actions .referral-export-pdf:not(:disabled):hover {
+  border-color: #B91C1C !important;
+  background: #B91C1C !important;
 }
 
 .referral-editor-dialog .mat-mdc-dialog-surface {
@@ -361,11 +391,39 @@ p {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.referral-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .7rem;
+}
+
+.referral-details-grid > div {
+  display: grid;
+  gap: .25rem;
+  border: 1px solid var(--brs-border);
+  border-radius: var(--radius-card);
+  padding: .7rem;
+}
+
+.referral-details-grid span {
+  color: var(--brs-muted);
+  font-size: var(--font-size-xs);
+}
+
+.referral-details-grid strong {
+  overflow-wrap: anywhere;
+}
+
+.referral-details-actions {
+  justify-content: flex-end;
+}
+
 .wide-field {
   grid-column: 1 / -1;
 }
 
 .form-grid mat-form-field,
+.form-grid app-date-input,
 .manager-comments {
   width: 100%;
 }
@@ -2359,6 +2417,7 @@ p {
   .safety-form-grid,
   .performance-form-grid,
   .referral-form-grid,
+  .referral-details-grid,
   .reward-form-grid,
   .kpi-grid,
   .category-grid,

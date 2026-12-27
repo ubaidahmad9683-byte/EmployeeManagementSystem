@@ -3909,8 +3909,8 @@ body :is(table, table[mat-table], .mat-mdc-table) :is(
   .mat-mdc-header-cell,
   .mdc-data-table__header-cell,
   [role="columnheader"]
-) :is(button, .mat-sort-header-content, .mat-sort-header-arrow, mat-icon),
-body [role="columnheader"] :is(button, .mat-sort-header-content, .mat-sort-header-arrow, mat-icon) {
+) :is(button, .mat-sort-header-content, .mat-sort-header-arrow),
+body [role="columnheader"] :is(button, .mat-sort-header-content, .mat-sort-header-arrow) {
   color: var(--app-table-header-color) !important;
   font: inherit !important;
 }
@@ -4428,15 +4428,24 @@ body .btn.btn-info:focus-visible {
 
 body .app-delete-confirmation-panel .mat-mdc-dialog-surface {
   overflow: hidden;
+  border: 1px solid var(--app-border) !important;
   border-radius: var(--radius-modal) !important;
   padding: 0 !important;
-  background: var(--brand-primary) !important;
-  color: var(--text-on-brand) !important;
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+  box-shadow: var(--shadow-modal) !important;
 }
 
 body .cdk-overlay-pane.app-delete-confirmation-panel {
-  width: min(420px, calc(100vw - 32px)) !important;
+  width: min(440px, calc(100vw - 32px)) !important;
   max-width: calc(100vw - 32px) !important;
+}
+
+@media (max-width: 480px) {
+  body .cdk-overlay-pane.app-delete-confirmation-panel {
+    width: min(440px, calc(100vw - 20px)) !important;
+    max-width: calc(100vw - 20px) !important;
+  }
 }
 
 body .app-details-dialog-panel .mat-mdc-dialog-surface {
